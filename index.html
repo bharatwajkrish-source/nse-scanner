@@ -1,7 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NSE Gainer Scanner</title>
+<title>Sai</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a7a3d">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sai">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84}}
@@ -15,8 +22,17 @@ input,select{width:100%;box-sizing:border-box;background:var(--bg);color:var(--f
 th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500;cursor:pointer}
 .up{color:var(--up);font-weight:600}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hd h1{display:flex;align-items:center;gap:8px}.hd h1 img{width:28px;height:28px;border-radius:7px}
+#dl{background:#0a7a3d;color:#fff;border:0;border-radius:999px;padding:8px 14px;font:600 14px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;gap:6px}
+#dl[hidden]{display:none}
+#tip{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#tip[hidden]{display:none}
+#tip .card{max-width:420px;width:100%;margin:0}#tip ol{padding-left:20px;margin:8px 0}
+#tip button{width:100%;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;cursor:pointer}
 </style></head><body>
-<h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
+<div class="hd"><h1><img src="/icons/icon-192.png" alt="">Sai</h1>
+<button id="dl" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download app</button></div><div id="up">Loading…</div>
 <div class="card">
 <div class="row">
 <div><label>Day gain ≥ %</label><input id="d" type="number" value="10" step="0.5"></div>
@@ -29,6 +45,10 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:50
 </div>
 <div id="n" style="color:var(--mut);font-size:13px;margin-bottom:8px"></div>
 <div class="tw"><table><thead><tr><th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">Day %</th><th data-k="week_%">Week %</th><th data-k="volume">Volume</th></tr></thead><tbody id="b"></tbody></table></div>
+<div id="tip" hidden role="dialog" aria-modal="true" aria-labelledby="tt"><div class="card">
+<strong id="tt">Install Sai on your device</strong>
+<div id="ti"></div>
+<button id="tc">Got it</button></div></div>
 <script>
 const $=id=>document.getElementById(id);let all=[],sk='day_%',asc=false;
 const f=x=>(x>=0?'+':'')+x.toFixed(2);
@@ -45,4 +65,22 @@ document.querySelectorAll('th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;as
 fetch('results.json?'+Date.now()).then(r=>r.json()).then(j=>{
   all=j.rows;$('up').textContent='Data as of '+(all[0]?.date||'')+' · updated '+new Date(j.updated).toLocaleString();render();
 }).catch(()=>{$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
+
+// App install ("Download app")
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
+let deferred=null;
+if(!standalone)$('dl').hidden=false;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('dl').hidden=false});
+addEventListener('appinstalled',()=>{deferred=null;$('dl').hidden=true});
+$('dl').onclick=async()=>{
+  if(deferred){deferred.prompt();const c=await deferred.userChoice;if(c.outcome=='accepted')$('dl').hidden=true;deferred=null;return}
+  $('ti').innerHTML=ios
+    ?'<ol><li>Tap the <b>Share</b> button in Safari</li><li>Choose <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>'
+    :'<ol><li>Open your browser menu (⋮)</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b></li><li>Confirm to install</li></ol>';
+  $('tip').hidden=false;
+};
+$('tc').onclick=()=>$('tip').hidden=true;
+$('tip').onclick=e=>{if(e.target.id=='tip')$('tip').hidden=true};
 </script></body></html>
