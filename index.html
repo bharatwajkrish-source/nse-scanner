@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NSE Gainer Scanner</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84}}
+body{margin:0 auto;max-width:720px;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:20px;margin:0}#up{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;margin-bottom:8px}.row>div{flex:1}
+label{display:block;font-size:12px;color:var(--mut)}
+input,select{width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500;cursor:pointer}
+.up{color:var(--up);font-weight:600}
+</style></head><body>
+<h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
+<div class="card">
+<div class="row">
+<div><label>Day gain ≥ %</label><input id="d" type="number" value="10" step="0.5"></div>
+<div><label>Week gain ≥ %</label><input id="w" type="number" value="10" step="0.5"></div>
+</div>
+<div class="row">
+<div><label>Match</label><select id="m"><option value="or">Day OR week</option><option value="and">Day AND week</option><option value="d">Day only</option><option value="w">Week only</option></select></div>
+<div><label>Min volume</label><input id="v" type="number" value="0"></div>
+</div>
+</div>
+<div id="n" style="color:var(--mut);font-size:13px;margin-bottom:8px"></div>
+<div class="tw"><table><thead><tr><th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">Day %</th><th data-k="week_%">Week %</th><th data-k="volume">Volume</th></tr></thead><tbody id="b"></tbody></table></div>
+<script>
+const $=id=>document.getElementById(id);let all=[],sk='day_%',asc=false;
+const f=x=>(x>=0?'+':'')+x.toFixed(2);
+function render(){
+  const d=+$('d').value,w=+$('w').value,v=+$('v').value||0,m=$('m').value;
+  const r=all.filter(x=>{const a=x['day_%']>=d,b=x['week_%']>=w;
+    return x.volume>=v&&(m=='d'?a:m=='w'?b:m=='and'?a&&b:a||b)})
+   .sort((a,b)=>(a[sk]<b[sk]?-1:a[sk]>b[sk]?1:0)*(asc?1:-1));
+  $('n').textContent=r.length+' stock(s) match';
+  $('b').innerHTML=r.map(x=>`<tr><td>${x.symbol}</td><td>${x.close.toFixed(2)}</td><td class="${x['day_%']>0?'up':''}">${f(x['day_%'])}</td><td class="${x['week_%']>0?'up':''}">${f(x['week_%'])}</td><td>${x.volume.toLocaleString('en-IN')}</td></tr>`).join('');
+}
+['d','w','v','m'].forEach(i=>$(i).oninput=render);
+document.querySelectorAll('th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;asc=sk==k?!asc:k=='symbol';sk=k;render()});
+fetch('results.json?'+Date.now()).then(r=>r.json()).then(j=>{
+  all=j.rows;$('up').textContent='Data as of '+(all[0]?.date||'')+' · updated '+new Date(j.updated).toLocaleString();render();
+}).catch(()=>{$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
+</script></body></html>
