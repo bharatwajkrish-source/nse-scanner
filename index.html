@@ -2,60 +2,129 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NSE Gainer Scanner</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1a56db"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84}}
-body{margin:0 auto;max-width:720px;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
+body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
 h1{font-size:20px;margin:0}#up{color:var(--mut);font-size:13px;margin:4px 0 12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
 .row{display:flex;gap:8px;margin-bottom:8px}.row>div{flex:1}
 label{display:block;font-size:12px;color:var(--mut)}
 input,select{width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit}
-.tw{overflow-x:auto}table{width:100%;border-collapse:collapse}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
-th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500;cursor:pointer}
-.up{color:var(--up);font-weight:600}
-</style></head><body>
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg)}
+th{color:var(--mut);font-weight:500;cursor:pointer}
+.up{color:var(--up);font-weight:600}.dn{color:var(--dn)}
+.bt{display:flex;gap:8px;margin-bottom:8px}button{flex:1;background:#1a56db;color:#fff;border:0;border-radius:8px;padding:10px;font:inherit}
+.hl{background:rgba(10,122,61,.15)}#dw{margin-top:16px}tbody#b tr{cursor:pointer}</style></head><body>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
+<div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span>
+<div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
+<div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
 <div class="card">
+<div class="row"><div><label>Search a stock (symbol)</label><input id="q" placeholder="e.g. TCS, RELIANCE"></div></div>
 <div class="row">
 <div><label>Day gain ≥ %</label><input id="d" type="number" value="10" step="0.5"></div>
 <div><label>Week gain ≥ %</label><input id="w" type="number" value="10" step="0.5"></div>
 </div>
 <div class="row">
+<div><label>Min daily volume (shares)</label><input id="v" type="number" value="0" step="10000"></div>
+<div><label>Min relative volume (x)</label><input id="rv" type="number" value="0" step="0.1"></div>
+</div>
+<div class="row">
 <div><label>Match</label><select id="m"><option value="or">Day OR week</option><option value="and">Day AND week</option><option value="d">Day only</option><option value="w">Week only</option></select></div>
-<div><label>Min volume (shares)</label><input id="v" type="number" value="0" min="0" step="1000"></div>
-</div>
-<div class="row">
-<div><label>Min daily traded value (₹)</label><input id="tv" type="number" value="0" min="0" step="1000000"></div>
-<div><label>Min relative volume (× 20-day avg)</label><input id="rv" type="number" value="0" min="0" step="0.1"></div>
-</div>
-<div class="row">
-<div><label>Additional performance period</label><select id="period"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option><option value="3month">3 month</option><option value="6month">6 month</option><option value="1year">1 year</option></select></div>
-<div><label>Minimum gain for selected period (%) · 0 disables</label><input id="pg" type="number" value="0" step="0.5"></div>
+<div><label>Order flow</label><select id="fl"><option value="all">All</option><option value="buy">Buying only</option></select></div>
+<div><label>Stock type</label><select id="fo"><option value="all">All</option><option value="non">Non-F&amp;O only</option><option value="fo">F&amp;O only</option></select></div>
 </div>
 </div>
+<div class="bt"><button id="dl">Download CSV</button><button id="rp">Download report</button><button id="ins" hidden>Install app</button></div>
 <div id="n" style="color:var(--mut);font-size:13px;margin-bottom:8px"></div>
-<div class="tw"><table><thead><tr><th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">Day %</th><th data-k="week_%">Week %</th><th data-k="volume">Volume</th><th data-k="traded_value">Traded Value (₹)</th><th data-k="relative_volume">Relative Volume</th><th data-k="month_%">Month %</th><th data-k="3month_%">3 Month %</th><th data-k="6month_%">6 Month %</th><th data-k="1year_%">1 Year %</th></tr></thead><tbody id="b"></tbody></table></div>
+<div class="tw"><table><thead><tr>
+<th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">1D %</th><th data-k="week_%">1W %</th><th data-k="month_%">1M %</th><th data-k="m3_%">3M %</th><th data-k="m6_%">6M %</th><th data-k="year_%">1Y %</th><th data-k="volume">Volume</th><th data-k="rvol">RVOL</th><th data-k="vwap_%">vs VWAP %</th><th data-k="delta_%">Delta %</th><th data-k="flow">Flow</th>
+</tr></thead><tbody id="b"></tbody></table></div>
+<p style="color:var(--mut);font-size:12px">RVOL = volume ÷ 20-day average. VWAP / Delta / Flow are order-flow <i>proxies</i> built from 5-minute candles (not true bid/ask data), computed only for the top non-F&amp;O day gainers (up 3%+).</p>
+<div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
+<div class="row" style="margin-top:8px"><div><label>Stock</label><input id="s" placeholder="e.g. TCS"></div>
+<div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
+<div id="ds" style="color:var(--mut);font-size:13px;margin:6px 0"></div>
+<div class="tw" style="max-height:420px;overflow-y:auto"><table><thead><tr><th style="cursor:default">Date</th><th style="cursor:default">Close</th><th style="cursor:default">Day %</th></tr></thead><tbody id="db"></tbody></table></div></div>
 <script>
-const $=id=>document.getElementById(id);let all=[],sk='day_%',asc=false;
-const f=x=>(x>=0?'+':'')+x.toFixed(2);
+const $=id=>document.getElementById(id);let all=[],cur=[],sk='day_%',asc=false;
+const K=['day_%','week_%','month_%','m3_%','m6_%','year_%'];
+const volOk=x=>{const v=+$('v').value||0,r=+$('rv').value||0;return x.volume>=v&&(!r||(x.rvol!=null&&x.rvol>=r))};
+const foOk=x=>{const t=$('fo').value;return t=='all'||(t=='non'?x.fo===false:x.fo===true)};
+const f=x=>x==null?'–':(x>=0?'+':'')+x.toFixed(2);
+const cl=x=>x==null?'':x>0?'up':'dn';
 function render(){
-  const d=+$('d').value,w=+$('w').value,v=+$('v').value||0;
-  const tv=+$('tv').value||0,rv=+$('rv').value||0,m=$('m').value;
-  const period=$('period').value,pg=+$('pg').value||0;
-  const periodKey={day:'day_%',week:'week_%',month:'month_%','3month':'3month_%','6month':'6month_%', '1year':'1year_%'}[period];
-  const r=all.filter(x=>{const a=x['day_%']>=d,b=x['week_%']>=w;
-    return x.volume>=v&&(x.traded_value||0)>=tv&&(x.relative_volume||0)>=rv
-      &&(pg<=0||(x[periodKey]!==null&&x[periodKey]>=pg))
-      &&(m=='d'?a:m=='w'?b:m=='and'?a&&b:a||b)})
-   .sort((a,b)=>(a[sk]<b[sk]?-1:a[sk]>b[sk]?1:0)*(asc?1:-1));
-  $('n').textContent=r.length+' stock(s) match';
-  $('b').innerHTML=r.map(x=>`<tr><td>${x.symbol}</td><td>${x.close.toFixed(2)}</td><td class="${x['day_%']>0?'up':''}">${f(x['day_%'])}</td><td class="${x['week_%']>0?'up':''}">${f(x['week_%'])}</td><td>${x.volume.toLocaleString('en-IN')}</td><td>${(x.traded_value||0).toLocaleString('en-IN',{maximumFractionDigits:0})}</td><td>${(x.relative_volume||0).toFixed(2)}×</td><td>${x['month_%']===null?'—':f(x['month_%'])}</td><td>${x['3month_%']===null?'—':f(x['3month_%'])}</td><td>${x['6month_%']===null?'—':f(x['6month_%'])}</td><td>${x['1year_%']===null?'—':f(x['1year_%'])}</td></tr>`).join('');
+  const fl=$('fl').value,q=$('q').value.trim().toUpperCase(),d=+$('d').value,w=+$('w').value,v=+$('v').value||0,m=$('m').value;
+  let r=q?all.filter(x=>x.symbol.includes(q)):all.filter(x=>{const a=x['day_%']>=d,b=x['week_%']>=w;
+    return foOk(x)&&(fl=='all'||x.flow==='Buying')&&volOk(x)&&(m=='d'?a:m=='w'?b:m=='and'?a&&b:a||b)});
+  r=r.sort((a,b)=>{let x=a[sk],y=b[sk];if(x==null)x=-1e9;if(y==null)y=-1e9;return (x<y?-1:x>y?1:0)*(asc?1:-1)});
+  cur=r;$('n').textContent=r.length+' stock(s) '+(q?'found':'match');
+  $('b').innerHTML=r.map(x=>`<tr><td>${x.symbol}</td><td>${x.close.toFixed(2)}</td>${K.map(k=>`<td class="${cl(x[k])}">${f(x[k])}</td>`).join('')}<td>${x.volume.toLocaleString('en-IN')}</td><td>${x.rvol==null?'–':x.rvol.toFixed(1)+'x'}</td><td class="${cl(x['vwap_%'])}">${f(x['vwap_%'])}</td><td class="${cl(x['delta_%'])}">${f(x['delta_%'])}</td><td class="${x.flow=='Buying'?'up':x.flow=='Selling'?'dn':''}">${x.flow??'–'}</td></tr>`).join('');
 }
-['d','w','v','tv','rv','m','period','pg'].forEach(i=>$(i).oninput=render);
-document.querySelectorAll('th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;asc=sk==k?!asc:k=='symbol';sk=k;render()});
-fetch('results.json?'+Date.now()).then(r=>r.json()).then(j=>{
-  all=j.rows;$('up').textContent='Data as of '+(all[0]?.date||'')+' · updated '+new Date(j.updated).toLocaleString();render();
+['q','d','w','v','rv','m'].forEach(i=>$(i).oninput=render);
+$('fo').onchange=()=>{render();breadth()};
+$('fl').onchange=render;
+document.querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{const k=h.dataset.k;asc=sk==k?!asc:k=='symbol';sk=k;render()});
+$('dl').onclick=()=>{
+  const c=['symbol','close',...K,'volume'],t=c.join(',')+'\n'+cur.map(x=>c.map(k=>x[k]??'').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));
+  a.download='nse-gainers.csv';document.body.appendChild(a);a.click();a.remove();
+};
+let ip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;$('ins').hidden=false});
+$('ins').onclick=()=>{if(ip){ip.prompt();ip=null;$('ins').hidden=true}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+const PER=[['Day','day_%'],['Week','week_%'],['Month','month_%'],['3 Months','m3_%'],['6 Months','m6_%'],['1 Year','year_%']];
+function breadth(){
+  const v=+$('v').value||0,t=+$('bt').value,m='style="color:var(--mut);font-size:12px"';
+  $('bb').innerHTML=PER.map(([n,k])=>{
+    const a=all.filter(x=>foOk(x)&&volOk(x)&&x[k]!=null),N=a.length;
+    if(!N)return `<tr><td>${n}</td><td colspan="3">–</td></tr>`;
+    const g=a.filter(x=>x[k]>0).length,b=a.filter(x=>x[k]>=t).length,avg=a.reduce((s,x)=>s+x[k],0)/N;
+    return `<tr><td>${n}</td><td><b>${(g/N*100).toFixed(1)}%</b> <span ${m}>${g}/${N}</span></td><td>${(b/N*100).toFixed(1)}% <span ${m}>${b}</span></td><td class="${cl(avg)}">${f(avg)}</td></tr>`}).join('');
+}
+['bt','v','rv'].forEach(i=>$(i).addEventListener('input',breadth));
+let H=null;const RAWH='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/history.json';
+const loadH=()=>H?Promise.resolve(H):fetch(RAWH+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('history.json?'+Date.now()).then(r=>r.json())).then(j=>H=j);
+function showDW(){
+  const sym=$('s').value.trim().toUpperCase(),n=+$('p').value;
+  if(!sym){$('ds').textContent='';$('db').innerHTML='';return}
+  $('ds').textContent='Loading…';
+  loadH().then(h=>{
+    const c=h.closes[sym],D=h.dates;
+    if(!c){$('ds').textContent=sym+' not found.';$('db').innerHTML='';return}
+    const L=c.length,thr=+$('d').value,rows=[];let up=0,dn=0,best=null,worst=null;
+    for(let i=Math.max(1,L-n);i<L;i++){
+      if(c[i]==null||c[i-1]==null)continue;
+      const g=(c[i]/c[i-1]-1)*100;rows.push({d:D[i],c:c[i],g});
+      g>0?up++:g<0&&dn++;
+      if(!best||g>best.g)best=rows[rows.length-1];if(!worst||g<worst.g)worst=rows[rows.length-1];
+    }
+    const base=c[Math.max(0,L-1-n)],tot=base?(c[L-1]/base-1)*100:null;
+    $('ds').innerHTML=`<b>${sym}</b> · ${f(tot)}% over period · ${up} up days, ${dn} down days`+(best?` · best ${f(best.g)}% (${best.d}) · worst ${f(worst.g)}% (${worst.d})`:'');
+    $('db').innerHTML=rows.reverse().map(r=>`<tr class="${r.g>=thr?'hl':''}"><td>${r.d}</td><td>${r.c.toFixed(2)}</td><td class="${cl(r.g)}">${f(r.g)}</td></tr>`).join('');
+  }).catch(()=>{$('ds').textContent='No history yet — run the GitHub Action once.'});
+}
+$('s').oninput=showDW;$('p').onchange=showDW;
+$('b').onclick=e=>{const t=e.target.closest('tr');if(t){$('s').value=t.firstChild.textContent;showDW();$('dw').scrollIntoView({behavior:'smooth'})}};
+$('rp').onclick=()=>{
+  const v=+$('v').value||0,bt=+$('bt').value,base=all.filter(x=>foOk(x)&&volOk(x)),q=[];
+  q.push('NSE report',new Date().toLocaleString(),'Stock type: '+$('fo').selectedOptions[0].text+' | min volume '+v+' | min RVOL '+($('rv').value||0)+'x','','MARKET BREADTH','period,gainers %,gainers,big gainers (>='+bt+'%) %,avg %');
+  PER.forEach(([n,k])=>{const a=base.filter(x=>x[k]!=null),N=a.length;if(!N)return;
+    const g=a.filter(x=>x[k]>0).length,b=a.filter(x=>x[k]>=bt).length;
+    q.push([n,(g/N*100).toFixed(1),g+'/'+N,(b/N*100).toFixed(1),(a.reduce((s,x)=>s+x[k],0)/N).toFixed(2)].join(','))});
+  PER.forEach(([n,k])=>{
+    q.push('','TOP 25 GAINERS - '+n.toUpperCase(),'symbol,close,1D %,1W %,1M %,3M %,6M %,1Y %,rvol,flow');
+    base.filter(x=>x[k]!=null).sort((a,b)=>b[k]-a[k]).slice(0,25).forEach(x=>q.push([x.symbol,x.close,...K.map(c=>x[c]??''),x.rvol??'',x.flow??''].join(',')))});
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([q.join('\n')],{type:'text/csv'}));
+  a.download='nse-report.csv';document.body.appendChild(a);a.click();a.remove();
+};
+const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/results.json';
+fetch(RAW+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('results.json?'+Date.now()).then(r=>r.json())).then(j=>{
+  all=j.rows;if(all.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}$('up').textContent='Data as of '+(all[0]?.date||'')+' · updated '+new Date(j.updated).toLocaleString();render();breadth();
 }).catch(()=>{$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
 </script></body></html>

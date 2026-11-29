@@ -1,15 +1,10 @@
-# Sai — NSE Gainer Scanner (Netlify + GitHub Actions)
+# NSE Scanner (Netlify + GitHub Actions)
 
-1. Create a new GitHub repo and push everything in this folder (keep the .github folder).
-2. GitHub repo -> Actions tab -> "Daily NSE scan" -> Run workflow (creates results.json).
-3. Netlify -> Add new site -> Import from Git -> pick the repo. No build command; publish directory ".".
-4. Done. The Action reruns Mon-Fri at 4:00 PM IST; each commit auto-redeploys the site.
+Upload ALL files in this folder to your GitHub repo (replace existing ones).
+The workflow file must live at .github/workflows/scan.yml - if the web upload skips
+the .github folder, create it with Add file > Create new file and paste scan-workflow.yml.
 
-Test locally: pip install -r requirements.txt && python scan.py --json results.json
-then: python -m http.server  (open http://localhost:8000)
+Then: Actions tab > Daily NSE scan > Run workflow. Netlify serves index.html;
+the page reads results.json / history.json from GitHub, so data refreshes without redeploys.
 
-If the NSE symbol list download is blocked from GitHub's servers, add a symbols.txt
-(one symbol per line) and change the workflow command to: python scan.py --symbols symbols.txt --json results.json
-
-Install as an app: open the site on your phone or computer and tap "Download app"
-(on iPhone/iPad: Safari Share button -> Add to Home Screen).
+Schedule: daily 4:00 PM IST. For intraday refresh, use the cron line shown in the workflow comment.
