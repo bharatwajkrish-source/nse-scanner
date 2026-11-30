@@ -94,23 +94,51 @@ def load_fo(path=None):
     return None
 
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _bars(d, rule):
+    """Resample 1-minute candles into larger candles (e.g. 3 minutes)."""
+    return (d.resample(rule).agg({"Open": "first", "High": "max", "Low": "min",
+                                  "Close": "last", "Volume": "sum"}).dropna(subset=["Close"]))
+
+
 def intraday_flow(symbols):
-    """Order-flow PROXIES from the latest session's 5-minute candles (not true bid/ask data).
-    Returns {symbol: {vwap_%, delta_%, clv, orb, flow}}."""
+    """Order-flow PROXIES (not true bid/ask data).
+    Scanner timeframe: 3-minute candles built from 1-minute data (falls back to 5-minute).
+    Trend confirmation: 5-minute EMA9 / EMA20. Returns {symbol: {...}}."""
     import yfinance as yf
     out = {}
     for i in range(0, len(symbols), 50):
         part = symbols[i:i + 50]
         tickers = [s + ".NS" for s in part]
-        try:
-            data = yf.download(tickers, period="5d", interval="5m", group_by="ticker",
-                               auto_adjust=False, threads=True, progress=False)
-        except Exception:
-            continue
+        many = len(tickers) > 1
+        data = {}
+        for iv in ("1m", "5m"):
+            try:
+                data[iv] = yf.download(tickers, period="5d", interval=iv, group_by="ticker",
+                                       auto_adjust=False, threads=True, progress=False)
+            except Exception:
+                data[iv] = None
+
+        def get(iv, t):
+            try:
+                d = data[iv][t] if many else data[iv]
+                return d.dropna(subset=["Close"])
+            except Exception:
+                return None
+
         for s, t in zip(part, tickers):
             try:
-                d = (data[t] if len(tickers) > 1 else data).dropna(subset=["Close"])
-                day = d[d.index.date == d.index[-1].date()]
+                b5, b1 = get("5m", t), get("1m", t)
+                bars, tf = b5, 5
+                if b1 is not None and len(b1):
+                    b3 = _bars(b1, "3min")
+                    if len(b3[b3.index.date == b3.index[-1].date()]) >= 3:
+                        bars, tf = b3, 3
+                if bars is None or not len(bars):
+                    continue
+                day = bars[bars.index.date == bars.index[-1].date()]
                 if len(day) < 3:
                     continue
                 h, l, c, v = day["High"], day["Low"], day["Close"], day["Volume"]
@@ -123,9 +151,46 @@ def intraday_flow(symbols):
                 last, hi, lo = float(c.iloc[-1]), float(h.max()), float(l.min())
                 flow = ("Buying" if delta > 10 and last > vwap
                         else "Selling" if delta < -10 and last < vwap else "Mixed")
+                trend = None
+                if b5 is not None and len(b5) >= 25:
+                    cc = b5["Close"]
+                    e9, e20 = cc.ewm(span=9, adjust=False).mean().iloc[-1], cc.ewm(span=20, adjust=False).mean().iloc[-1]
+                    trend = ("Up" if cc.iloc[-1] > e20 and e9 > e20
+                             else "Down" if cc.iloc[-1] < e20 and e9 < e20 else "Flat")
                 out[s] = {"vwap_%": round((last / vwap - 1) * 100, 2), "delta_%": round(delta, 1),
                           "clv": round((last - lo) / (hi - lo), 2) if hi > lo else 0.5,
-                          "orb": bool(last > float(h.iloc[:3].max())), "flow": flow}
+                          "orb": bool(last > float(h.iloc[:5 if tf == 3 else 3].max())),
+                          "flow": flow, "tf": tf, "trend5": trend}
+            except Exception:
+                continue
+    return out
+
+
+def daily_levels(symbols):
+    """ATR(14), 5-day swing low and 20-day swing high from completed daily candles."""
+    import yfinance as yf
+    out = {}
+    now = datetime.now(IST)
+    include_today = now.weekday() < 5 and (now.hour, now.minute) >= (15, 45)
+    for i in range(0, len(symbols), 100):
+        part = symbols[i:i + 100]
+        tickers = [s + ".NS" for s in part]
+        try:
+            data = yf.download(tickers, period="3mo", interval="1d", group_by="ticker",
+                               auto_adjust=False, threads=True, progress=False)
+        except Exception:
+            continue
+        for s, t in zip(part, tickers):
+            try:
+                d = (data[t] if len(tickers) > 1 else data).dropna(subset=["Close"])
+                d = d[[x <= now.date() if include_today else x < now.date() for x in d.index.date]]
+                if len(d) < 21:
+                    continue
+                h, l, c = d["High"], d["Low"], d["Close"]
+                tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+                out[s] = {"atr": round(float(tr.tail(14).mean()), 2),
+                          "sl5": round(float(l.tail(5).min()), 2),
+                          "sh20": round(float(h.tail(20).max()), 2)}
             except Exception:
                 continue
     return out
@@ -175,7 +240,7 @@ def dhan_ids():
 def write_base(H, avgvol, ids, path):
     """base.json for the live Netlify function: previous close + period base prices + avg volume.
     Uses completed sessions only (drops today's row until the market has closed)."""
-    now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    now = datetime.now(IST)
     done = H
     if now.weekday() < 5 and (now.hour, now.minute) < (15, 45):
         done = H[[d < now.date() for d in H.index.date]]
@@ -275,11 +340,14 @@ def main():
         cand = cand.sort_values("day_%", ascending=False).head(80)
         print(f"Fetching 5-minute data for {len(cand)} candidates (order-flow proxies)...")
         fl = intraday_flow(list(cand["symbol"]))
+        lv = daily_levels(list(cand["symbol"]))
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
-        fl = {}
-    for col in ("vwap_%", "delta_%", "clv", "orb", "flow"):
+        fl, lv = {}, {}
+    for col in ("vwap_%", "delta_%", "clv", "orb", "flow", "tf", "trend5"):
         df[col] = df["symbol"].map(lambda s, c=col: fl.get(s, {}).get(c))
+    for col in ("atr", "sl5", "sh20"):
+        df[col] = df["symbol"].map(lambda s, c=col: lv.get(s, {}).get(c))
 
     if a.json:
         with open(a.json, "w") as f:
