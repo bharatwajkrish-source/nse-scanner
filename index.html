@@ -124,7 +124,15 @@ $('rp').onclick=()=>{
   a.download='nse-report.csv';document.body.appendChild(a);a.click();a.remove();
 };
 const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/results.json';
-fetch(RAW+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('results.json?'+Date.now()).then(r=>r.json())).then(j=>{
-  all=j.rows;if(all.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}$('up').textContent='Data as of '+(all[0]?.date||'')+' · updated '+new Date(j.updated).toLocaleString();render();breadth();
-}).catch(()=>{$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
+let firstLoad=true;
+function load(){
+  return fetch(RAW+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('results.json?'+Date.now()).then(r=>r.json())).then(j=>{
+    all=j.rows;
+    if(firstLoad){firstLoad=false;if(all.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}}
+    $('up').textContent='Data as of '+(all[0]?.date||'')+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
+    render();breadth();
+  }).catch(()=>{if(firstLoad)$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
+}
+load();setInterval(load,300000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 </script></body></html>

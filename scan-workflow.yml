@@ -1,8 +1,7 @@
-name: Daily NSE scan
+name: NSE scan
 on:
   schedule:
-    - cron: "30 10 * * 1-5"   # 4:00 PM IST, Mon-Fri (after market close)
-    # For intraday refresh instead, use: - cron: "*/20 4-10 * * 1-5"
+    - cron: "*/20 4-10 * * 1-5"   # every 20 min, ~9:30 AM to 4:20 PM IST, Mon-Fri
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -17,7 +16,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python scan.py --json results.json --history history.json --out gainers.csv
+      - name: Scan
+        run: |
+          HIST=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%H%M)" -ge 1040 ]; then HIST="--history history.json"; fi
+          python scan.py --json results.json $HIST --out gainers.csv
       - name: Commit results
         run: |
           git config user.name "scanner-bot"
