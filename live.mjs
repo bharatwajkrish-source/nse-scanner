@@ -1,5 +1,3 @@
-// Live NSE quotes via Dhan Market Quote API. Runs on Netlify's servers, so your Dhan
-// token never reaches the browser. The page calls /.netlify/functions/live every few seconds.
 const DHAN = "https://api.dhan.co/v2/marketfeed/quote";
 const REPO = process.env.GH_REPO || "bharatwajkrish-source/nse-scanner";
 let baseCache = null, baseAt = 0;
@@ -17,7 +15,7 @@ async function creds() {
     const { getStore } = await import("@netlify/blobs");
     const v = await getStore({ name: "dhan-config", consistency: "strong" }).get("dhan", { type: "json" });
     if (v && v.token) return v;
-  } catch (e) { /* blobs not available - fall back to env vars */ }
+  } catch (e) {}
   if (process.env.DHAN_ACCESS_TOKEN)
     return { clientId: process.env.DHAN_CLIENT_ID, token: process.env.DHAN_ACCESS_TOKEN };
   return null;
@@ -46,14 +44,14 @@ export default async (req) => {
   try { base = await loadBase(); } catch (e) { return json({ error: String(e.message || e) }, 502); }
 
   const min = Number(new URL(req.url).searchParams.get("min") ?? 3);
-  const entries = Object.entries(base.s); // [symbol, [id, prev, c5, c21, c63, c126, c250, avgvol]]
+  const entries = Object.entries(base.s);
   const idToSym = {};
   for (const [s, a] of entries) idToSym[a[0]] = s;
   const ids = entries.map(([, a]) => a[0]);
 
   const quotes = {};
   for (let i = 0; i < ids.length; i += 1000) {
-    if (i) await sleep(1100); // Dhan quote limit: 1 request per second
+    if (i) await sleep(1100);
     const r = await fetch(DHAN, {
       method: "POST",
       headers: {
@@ -99,3 +97,4 @@ export default async (req) => {
   rows.sort((a, b) => b.d1 - a.d1);
   return json({ ts: Date.now(), asof: base.asof, total, rows });
 };
+  
