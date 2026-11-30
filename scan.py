@@ -12,14 +12,20 @@ Options: --mode  or | and | day | week   (default: or)
 import argparse
 import io
 import json
+import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import requests
 import yfinance as yf
 
-NSE_LIST_URL = "https://archives.nseindia.com/content/equities/EQUITY_L.csv"
+NSE_LIST_URLS = ["https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
+                 "https://archives.nseindia.com/content/equities/EQUITY_L.csv"]
+FO_URLS = ["https://nsearchives.nseindia.com/content/fo/fo_mktlots.csv",
+           "https://archives.nseindia.com/content/fo/fo_mktlots.csv"]
+LOCAL_FO_FILES = ["fo_mktlots.csv", "fo.txt"]   # optional fallback files placed next to the script
+HDR = {"User-Agent": "Mozilla/5.0"}
 # trading days back for each period
 PERIODS = {"week_%": 5, "month_%": 21, "m3_%": 63, "m6_%": 126, "year_%": 250}
 CHUNK = 200
@@ -27,18 +33,20 @@ CHUNK = 200
 
 def load_symbols(path=None):
     if path:
-        with open(path) as f:
-            return sorted({l.strip().upper() for l in f if l.strip()})
-    headers = {"User-Agent": "Mozilla/5.0"}
-    r = requests.get(NSE_LIST_URL, headers=headers, timeout=30)
-    r.raise_for_status()
-    df = pd.read_csv(io.StringIO(r.text))
-    df.columns = [c.strip() for c in df.columns]
-    df = df[df["SERIES"].str.strip() == "EQ"]
-    return sorted(df["SYMBOL"].str.strip().unique())
-
-
-FO_URL = "https://archives.nseindia.com/content/fo/fo_mktlots.csv"
+        return sorted({l.strip().upper() for l in open(path) if l.strip()})
+    last = None
+    for url in NSE_LIST_URLS:
+        try:
+            r = requests.get(url, headers=HDR, timeout=30)
+            r.raise_for_status()
+            df = pd.read_csv(io.StringIO(r.text))
+            df.columns = [c.strip() for c in df.columns]
+            df = df[df["SERIES"].str.strip() == "EQ"]
+            if len(df) > 500:
+                return sorted(df["SYMBOL"].str.strip().unique())
+        except Exception as e:
+            last = e
+    raise RuntimeError(f"NSE symbol list unavailable ({last})")
 
 
 def parse_fo(text):
@@ -46,21 +54,44 @@ def parse_fo(text):
     i = next(k for k, l in enumerate(lines) if "SYMBOL" in l.upper())
     df = pd.read_csv(io.StringIO("\n".join(lines[i:])))
     col = next(c for c in df.columns if "SYMBOL" in c.upper())
-    return {str(x).strip().upper() for x in df[col].dropna()}
+    syms = {str(x).strip().upper() for x in df[col].dropna()}
+    if len(syms) < 50:
+        raise ValueError("F&O list looks wrong")
+    return syms
+
+
+def _fo_from_file(p):
+    txt = open(p).read()
+    if p.lower().endswith(".csv"):
+        return parse_fo(txt)
+    return {l.strip().upper() for l in txt.splitlines() if l.strip()}
 
 
 def load_fo(path=None):
-    """Set of F&O stock symbols, or None if it can't be loaded."""
-    try:
-        if path:
-            with open(path) as f:
-                return {l.strip().upper() for l in f if l.strip()}
-        r = requests.get(FO_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
-        r.raise_for_status()
-        return parse_fo(r.text)
-    except Exception as e:
-        print(f"WARNING: could not load F&O list ({e}); F&O filter will be unavailable.")
-        return None
+    """Set of F&O stock symbols, or None if unavailable."""
+    if path:
+        try:
+            return _fo_from_file(path)
+        except Exception as e:
+            print(f"WARNING: could not read {path} ({e})")
+            return None
+    err = None
+    for url in FO_URLS:
+        try:
+            r = requests.get(url, headers=HDR, timeout=30)
+            r.raise_for_status()
+            return parse_fo(r.text)
+        except Exception as e:
+            err = e
+    for p in LOCAL_FO_FILES:
+        if os.path.exists(p):
+            try:
+                print(f"NSE download failed; using local {p}")
+                return _fo_from_file(p)
+            except Exception as e:
+                err = e
+    print(f"WARNING: could not load F&O list ({type(err).__name__}: {err}). F&O filter will be unavailable.")
+    return None
 
 
 def intraday_flow(symbols):
@@ -98,6 +129,69 @@ def intraday_flow(symbols):
             except Exception:
                 continue
     return out
+
+
+DHAN_MASTER_URLS = ["https://images.dhan.co/api-data/api-scrip-master.csv",
+                    "https://images.dhan.co/api-data/api-scrip-master-detailed.csv"]
+
+
+def dhan_ids():
+    """{NSE symbol: Dhan security id} for NSE equities, or {} if unavailable.
+    (Optional: put Dhan's instrument list next to this script as dhan_master.csv.)"""
+    texts = []
+    if os.path.exists("dhan_master.csv"):
+        texts.append(open("dhan_master.csv", encoding="utf-8").read())
+    for u in DHAN_MASTER_URLS:
+        try:
+            r = requests.get(u, timeout=90)
+            r.raise_for_status()
+            texts.append(r.text)
+        except Exception as e:
+            print(f"WARNING: Dhan instrument list: {e}")
+    for txt in texts:
+        try:
+            df = pd.read_csv(io.StringIO(txt), low_memory=False)
+            cols = {c.strip().upper(): c for c in df.columns}
+            pick = lambda *n: next((cols[x] for x in n if x in cols), None)
+            exch, seg = pick("SEM_EXM_EXCH_ID", "EXCH_ID"), pick("SEM_SEGMENT", "SEGMENT")
+            sid = pick("SEM_SMST_SECURITY_ID", "SECURITY_ID")
+            sym = pick("SEM_TRADING_SYMBOL", "UNDERLYING_SYMBOL", "SYMBOL_NAME")
+            inst, ser = pick("SEM_INSTRUMENT_NAME", "INSTRUMENT"), pick("SEM_SERIES", "SERIES")
+            m = df[(df[exch].astype(str).str.upper() == "NSE") & (df[seg].astype(str).str.upper() == "E")]
+            if inst:
+                m = m[m[inst].astype(str).str.upper() == "EQUITY"]
+            if ser:
+                m = m[m[ser].astype(str).str.strip().str.upper() == "EQ"]
+            out = {}
+            for s_, i in zip(m[sym].astype(str).str.strip().str.upper(), m[sid]):
+                out.setdefault(s_, int(i))
+            if len(out) > 500:
+                return out
+        except Exception as e:
+            print(f"WARNING: could not parse Dhan instrument list: {e}")
+    return {}
+
+
+def write_base(H, avgvol, ids, path):
+    """base.json for the live Netlify function: previous close + period base prices + avg volume.
+    Uses completed sessions only (drops today's row until the market has closed)."""
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
+    done = H
+    if now.weekday() < 5 and (now.hour, now.minute) < (15, 45):
+        done = H[[d < now.date() for d in H.index.date]]
+    out = {}
+    for sym in done.columns:
+        c = done[sym].dropna()
+        if sym not in ids or len(c) < 6:
+            continue
+        g = lambda n: round(float(c.iloc[-n]), 2) if len(c) >= n else None
+        av = avgvol.get(sym)
+        out[sym] = [ids[sym], g(1), g(5), g(21), g(63), g(126), g(250),
+                    None if av is None or av != av else round(float(av))]
+    top = sorted(out.items(), key=lambda kv: -(kv[1][7] or 0))[:2000]   # 2 quote calls max
+    with open(path, "w") as f:
+        json.dump({"asof": str(done.index[-1].date()), "s": dict(top)}, f, separators=(",", ":"))
+    print(f"Wrote {len(top)} stocks to {path} (base date {done.index[-1].date()})")
 
 
 def fetch_chunk(symbols):
@@ -143,6 +237,7 @@ def main():
     ap.add_argument("--symbols", default=None)
     ap.add_argument("--history", default=None, help="write day-by-day closes (last ~1 year) to this JSON file")
     ap.add_argument("--fo-file", default=None, help="text file of F&O symbols (one per line) if NSE download fails")
+    ap.add_argument("--base", default=None, help="write base.json for the live Netlify function")
     ap.add_argument("--json", default=None, help="write ALL rows to this JSON file (for the web app)")
     a = ap.parse_args()
 
@@ -171,6 +266,7 @@ def main():
 
     df["rvol"] = (df["volume"] / pd.to_numeric(df["avgvol20"], errors="coerce")).replace(
         [float("inf")], float("nan")).round(2)
+    avgvol = dict(zip(df["symbol"], pd.to_numeric(df["avgvol20"], errors="coerce")))
     df = df.drop(columns=["avgvol20"])
     try:
         cand = df[df["day_%"] >= 3]
@@ -192,6 +288,12 @@ def main():
 
     if a.history and hist:
         H = pd.DataFrame(hist).sort_index().tail(251).round(2)
+        if a.base:
+            ids = dhan_ids()
+            if ids:
+                write_base(H, avgvol, ids, a.base)
+            else:
+                print("WARNING: Dhan instrument list unavailable - base.json not written (live mode needs it).")
         H = H.astype(object).where(H.notna(), None)
         with open(a.history, "w") as f:
             json.dump({"dates": [d.date().isoformat() for d in H.index],

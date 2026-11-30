@@ -1,10 +1,12 @@
-# NSE Scanner (Netlify + GitHub Actions)
+# NSE Scanner (Netlify + GitHub Actions + optional live Dhan mode)
 
-Upload ALL files in this folder to your GitHub repo (replace existing ones).
-The workflow file must live at .github/workflows/scan.yml - if the web upload skips
-the .github folder, create it with Add file > Create new file and paste scan-workflow.yml.
+Upload ALL files/folders here to your GitHub repo (replace existing ones), including the
+netlify/ folder and package.json. Put the text of scan-workflow.yml into .github/workflows/scan.yml.
 
-Then: Actions tab > Daily NSE scan > Run workflow. Netlify serves index.html;
-the page reads results.json / history.json from GitHub, so data refreshes without redeploys.
-
-Schedule: daily 4:00 PM IST. For intraday refresh, use the cron line shown in the workflow comment.
+Live mode setup (Netlify):
+1. Site configuration > Environment variables > add APP_PASSWORD (any strong password). Do this BEFORE deploying.
+2. After the GitHub upload, Netlify redeploys. Deploys > Functions should list "live" and "token".
+3. GitHub > Actions > NSE scan > Run workflow (creates base.json).
+4. Open the app > Live mode box: enter the app password, open "Save / renew Dhan token",
+   enter Dhan Client ID + access token, Save, then choose Data = Live (Dhan).
+Renew the Dhan token on the page whenever it expires - no redeploy needed.

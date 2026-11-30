@@ -39,10 +39,18 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div><label>Stock type</label><select id="fo"><option value="all">All</option><option value="non">Non-F&amp;O only</option><option value="fo">F&amp;O only</option></select></div>
 </div>
 </div>
+<div class="card" id="lv"><b>Live mode (Dhan)</b><span style="color:var(--mut);font-size:12px"> — near real-time prices from your Dhan account</span>
+<div class="row" style="margin-top:8px"><div><label>Data</label><select id="md2"><option value="scan">Scan (every 20 min)</option><option value="live">Live (Dhan)</option></select></div>
+<div><label>Refresh every (sec)</label><input id="ls" type="number" value="30" min="15"></div></div>
+<div class="row"><div><label>App password</label><input id="pw" type="password" autocomplete="off"></div></div>
+<details><summary style="color:var(--mut);font-size:13px;cursor:pointer">Save / renew Dhan token</summary>
+<div class="row" style="margin-top:8px"><div><label>Dhan Client ID</label><input id="cid" autocomplete="off"></div><div><label>Dhan access token</label><input id="tk" type="password" autocomplete="off"></div></div>
+<div class="bt"><button id="sv">Save token</button></div></details>
+<div id="lm" style="color:var(--mut);font-size:13px;margin-top:6px"></div></div>
 <div class="bt"><button id="dl">Download CSV</button><button id="rp">Download report</button><button id="ins" hidden>Install app</button></div>
 <div id="n" style="color:var(--mut);font-size:13px;margin-bottom:8px"></div>
 <div class="tw"><table><thead><tr>
-<th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">1D %</th><th data-k="week_%">1W %</th><th data-k="month_%">1M %</th><th data-k="m3_%">3M %</th><th data-k="m6_%">6M %</th><th data-k="year_%">1Y %</th><th data-k="volume">Volume</th><th data-k="rvol">RVOL</th><th data-k="vwap_%">vs VWAP %</th><th data-k="delta_%">Delta %</th><th data-k="flow">Flow</th>
+<th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">1D %</th><th data-k="week_%">1W %</th><th data-k="month_%">1M %</th><th data-k="m3_%">3M %</th><th data-k="m6_%">6M %</th><th data-k="year_%">1Y %</th><th data-k="volume">Volume</th><th data-k="rvol">RVOL</th><th data-k="vwap_%">vs VWAP %</th><th data-k="imb">Bid/Ask %</th><th data-k="delta_%">Delta %</th><th data-k="flow">Flow</th>
 </tr></thead><tbody id="b"></tbody></table></div>
 <p style="color:var(--mut);font-size:12px">RVOL = volume ÷ 20-day average. VWAP / Delta / Flow are order-flow <i>proxies</i> built from 5-minute candles (not true bid/ask data), computed only for the top non-F&amp;O day gainers (up 3%+).</p>
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
@@ -63,7 +71,7 @@ function render(){
     return foOk(x)&&(fl=='all'||x.flow==='Buying')&&volOk(x)&&(m=='d'?a:m=='w'?b:m=='and'?a&&b:a||b)});
   r=r.sort((a,b)=>{let x=a[sk],y=b[sk];if(x==null)x=-1e9;if(y==null)y=-1e9;return (x<y?-1:x>y?1:0)*(asc?1:-1)});
   cur=r;$('n').textContent=r.length+' stock(s) '+(q?'found':'match');
-  $('b').innerHTML=r.map(x=>`<tr><td>${x.symbol}</td><td>${x.close.toFixed(2)}</td>${K.map(k=>`<td class="${cl(x[k])}">${f(x[k])}</td>`).join('')}<td>${x.volume.toLocaleString('en-IN')}</td><td>${x.rvol==null?'–':x.rvol.toFixed(1)+'x'}</td><td class="${cl(x['vwap_%'])}">${f(x['vwap_%'])}</td><td class="${cl(x['delta_%'])}">${f(x['delta_%'])}</td><td class="${x.flow=='Buying'?'up':x.flow=='Selling'?'dn':''}">${x.flow??'–'}</td></tr>`).join('');
+  $('b').innerHTML=r.map(x=>`<tr><td>${x.symbol}</td><td>${x.close.toFixed(2)}</td>${K.map(k=>`<td class="${cl(x[k])}">${f(x[k])}</td>`).join('')}<td>${x.volume.toLocaleString('en-IN')}</td><td>${x.rvol==null?'–':x.rvol.toFixed(1)+'x'}</td><td class="${cl(x['vwap_%'])}">${f(x['vwap_%'])}</td><td class="${cl(x.imb)}">${f(x.imb)}</td><td class="${cl(x['delta_%'])}">${f(x['delta_%'])}</td><td class="${x.flow=='Buying'?'up':x.flow=='Selling'?'dn':''}">${x.flow??'–'}</td></tr>`).join('');
 }
 ['q','d','w','v','rv','m'].forEach(i=>$(i).oninput=render);
 $('fo').onchange=()=>{render();breadth()};
@@ -82,7 +90,7 @@ const PER=[['Day','day_%'],['Week','week_%'],['Month','month_%'],['3 Months','m3
 function breadth(){
   const v=+$('v').value||0,t=+$('bt').value,m='style="color:var(--mut);font-size:12px"';
   $('bb').innerHTML=PER.map(([n,k])=>{
-    const a=all.filter(x=>foOk(x)&&volOk(x)&&x[k]!=null),N=a.length;
+    const a=scanAll.filter(x=>foOk(x)&&volOk(x)&&x[k]!=null),N=a.length;
     if(!N)return `<tr><td>${n}</td><td colspan="3">–</td></tr>`;
     const g=a.filter(x=>x[k]>0).length,b=a.filter(x=>x[k]>=t).length,avg=a.reduce((s,x)=>s+x[k],0)/N;
     return `<tr><td>${n}</td><td><b>${(g/N*100).toFixed(1)}%</b> <span ${m}>${g}/${N}</span></td><td>${(b/N*100).toFixed(1)}% <span ${m}>${b}</span></td><td class="${cl(avg)}">${f(avg)}</td></tr>`}).join('');
@@ -112,7 +120,7 @@ function showDW(){
 $('s').oninput=showDW;$('p').onchange=showDW;
 $('b').onclick=e=>{const t=e.target.closest('tr');if(t){$('s').value=t.firstChild.textContent;showDW();$('dw').scrollIntoView({behavior:'smooth'})}};
 $('rp').onclick=()=>{
-  const v=+$('v').value||0,bt=+$('bt').value,base=all.filter(x=>foOk(x)&&volOk(x)),q=[];
+  const v=+$('v').value||0,bt=+$('bt').value,base=scanAll.filter(x=>foOk(x)&&volOk(x)),q=[];
   q.push('NSE report',new Date().toLocaleString(),'Stock type: '+$('fo').selectedOptions[0].text+' | min volume '+v+' | min RVOL '+($('rv').value||0)+'x','','MARKET BREADTH','period,gainers %,gainers,big gainers (>='+bt+'%) %,avg %');
   PER.forEach(([n,k])=>{const a=base.filter(x=>x[k]!=null),N=a.length;if(!N)return;
     const g=a.filter(x=>x[k]>0).length,b=a.filter(x=>x[k]>=bt).length;
@@ -124,15 +132,64 @@ $('rp').onclick=()=>{
   a.download='nse-report.csv';document.body.appendChild(a);a.click();a.remove();
 };
 const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/results.json';
-let firstLoad=true;
+const LS={prev:{},cum:{},tv:{}};let liveT=null,liveBusy=false,scanAll=[],firstLoad=true;
+try{$('pw').value=localStorage.getItem('nsepw')||'';$('cid').value=localStorage.getItem('nsecid')||''}catch(e){}
+const isLive=()=>$('md2').value==='live';
+function liveRow(x,fm){
+  const p=LS.prev[x.s];
+  if(p&&x.vol>p.vol){
+    const dv=x.vol-p.vol,side=(x.ba&&x.ltp>=x.ba)?1:(x.bb&&x.ltp<=x.bb)?-1:x.ltp>p.ltp?1:x.ltp<p.ltp?-1:0;
+    LS.cum[x.s]=(LS.cum[x.s]||0)+side*dv;LS.tv[x.s]=(LS.tv[x.s]||0)+dv;
+  }
+  LS.prev[x.s]={vol:x.vol,ltp:x.ltp};
+  const tv=LS.tv[x.s]||0,dl=tv?(LS.cum[x.s]||0)/tv*100:null;
+  const flow=x.lock?'Locked '+x.lock:!tv?'Warming up':(x.imb>10&&dl>10&&x.vw>0)?'Buying':(x.imb<-10&&dl<-10&&x.vw<0)?'Selling':'Mixed';
+  return {symbol:x.s,close:x.ltp,'day_%':x.d1,'week_%':x.w1,'month_%':x.m1,'m3_%':x.m3,'m6_%':x.m6,'year_%':x.y1,
+    volume:x.vol,rvol:x.rvol,'vwap_%':x.vw,imb:x.imb,'delta_%':dl==null?null:+dl.toFixed(1),flow,fo:fm.get(x.s)??null};
+}
+async function liveTick(){
+  if(liveBusy||!isLive())return;liveBusy=true;
+  try{
+    try{localStorage.setItem('nsepw',$('pw').value)}catch(e){}
+    const r=await fetch('/.netlify/functions/live?min=3',{headers:{'x-app-key':$('pw').value}});
+    const j=await r.json().catch(()=>({error:'Live service not found - deploy the Netlify functions (see README)'}));
+    if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    const fm=new Map(scanAll.map(x=>[x.symbol,x.fo]));
+    all=j.rows.map(x=>liveRow(x,fm));
+    $('up').textContent='LIVE · '+new Date(j.ts).toLocaleTimeString()+' · '+all.length+' stocks up 3%+ of '+j.total+' tracked · prices vs close of '+j.asof;
+    $('lm').textContent='';render();
+  }catch(e){$('lm').textContent='Live error: '+e.message}
+  liveBusy=false;
+}
+function liveStop(){clearInterval(liveT);liveT=null}
+function liveStart(){liveStop();$('lm').textContent='Connecting…';liveTick();liveT=setInterval(liveTick,Math.max(15,+$('ls').value||30)*1000)}
+$('md2').onchange=()=>{
+  if(isLive())liveStart();
+  else{liveStop();all=scanAll;$('lm').textContent='';render();load()}
+};
+$('ls').onchange=()=>{if(isLive())liveStart()};
+$('sv').onclick=async()=>{
+  try{localStorage.setItem('nsecid',$('cid').value.trim())}catch(e){}
+  try{
+    const r=await fetch('/.netlify/functions/token',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({key:$('pw').value,clientId:$('cid').value.trim(),token:$('tk').value.trim()})});
+    const j=await r.json().catch(()=>({error:'Token service not found - deploy the Netlify functions'}));
+    $('lm').textContent=r.ok?'Token saved. Now choose Live (Dhan).':'Error: '+(j.error||r.status);
+    if(r.ok)$('tk').value='';
+  }catch(e){$('lm').textContent='Error: '+e.message}
+};
 function load(){
   return fetch(RAW+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('results.json?'+Date.now()).then(r=>r.json())).then(j=>{
-    all=j.rows;
-    if(firstLoad){firstLoad=false;if(all.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}}
-    $('up').textContent='Data as of '+(all[0]?.date||'')+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
-    render();breadth();
+    scanAll=j.rows;
+    if(firstLoad){firstLoad=false;if(scanAll.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}}
+    if(!isLive()){
+      all=scanAll;
+      $('up').textContent='Data as of '+(all[0]?.date||'')+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
+      render();
+    }
+    breadth();
   }).catch(()=>{if(firstLoad)$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
 }
 load();setInterval(load,300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!isLive())load()});
 </script></body></html>
