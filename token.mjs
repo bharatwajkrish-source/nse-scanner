@@ -1,5 +1,3 @@
-// Saves your Dhan client id + access token (server-side, in Netlify Blobs) so you can
-// renew an expired token from the page without redeploying.
 import { getStore } from "@netlify/blobs";
 
 const json = (o, status = 200) =>
