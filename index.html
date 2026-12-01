@@ -10,6 +10,7 @@ body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(-
 h1{font-size:20px;margin:0}#up{color:var(--mut);font-size:13px;margin:4px 0 12px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
 .row{display:flex;gap:8px;margin-bottom:8px}.row>div{flex:1}
+.sgw{position:relative}.sg{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--card);border:1px solid var(--bd);border-radius:8px;max-height:240px;overflow:auto;box-shadow:0 4px 14px rgba(0,0,0,.15)}.sg div{padding:9px 12px;cursor:pointer}.sg div:hover,.sg div:active{background:rgba(127,127,127,.18)}.sg b{font-weight:700}
 label{display:block;font-size:12px;color:var(--mut)}
 input,select{width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
@@ -30,7 +31,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
 <div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
 <div class="card">
-<div class="row"><div><label>Search a stock (symbol)</label><input id="q" placeholder="e.g. TCS, RELIANCE"></div></div>
+<div class="row"><div><label>Search a stock (symbol)</label><div class="sgw"><input id="q" placeholder="e.g. TCS, RELIANCE" autocomplete="off"><div class="sg" id="sgq" hidden></div></div></div></div>
 <div class="row">
 <div><label>Day gain ≥ %</label><input id="d" type="number" value="10" step="0.5"></div>
 <div><label>Week gain ≥ %</label><input id="w" type="number" value="10" step="0.5"></div>
@@ -85,7 +86,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <details class="card" id="tj"><summary style="cursor:pointer"><b>Track record</b><span style="color:var(--mut);font-size:12px"> — how past signals performed</span></summary>
 <div id="tjb" style="margin-top:8px;font-size:13px">Loading…</div></details>
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
-<div class="row" style="margin-top:8px"><div><label>Stock</label><input id="s" placeholder="e.g. TCS"></div>
+<div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="s" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgs" hidden></div></div></div>
 <div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
 <details id="chd"><summary style="cursor:pointer;font-weight:600;margin:6px 0">Show chart</summary>
 <div class="row"><div><label>Chart type</label><select id="cm2"><option value="auto">Auto</option><option value="intra">Intraday 3-min (today)</option><option value="candle">Daily candles</option><option value="line">Daily line</option></select></div></div>
@@ -327,6 +328,26 @@ function load(){
     breadth();loadJ();
   }).catch(()=>{if(firstLoad)$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
 }
+function suggest(inId,boxId){
+  const inp=$(inId),box=$(boxId),hide=()=>{box.hidden=true;box.innerHTML=''};
+  const show=()=>{
+    const q=inp.value.trim().toUpperCase();
+    if(q.length<2){hide();return}
+    const syms=[...new Set((scanAll.length?scanAll:all).map(x=>x.symbol))];
+    const a=syms.filter(x=>x.startsWith(q)).sort(),b=syms.filter(x=>!x.startsWith(q)&&x.includes(q)).sort();
+    const m=[...a,...b].slice(0,8);
+    if(!m.length||(m.length===1&&m[0]===q)){hide();return}
+    box.innerHTML=m.map(x=>{const i=x.indexOf(q);return `<div data-s="${x}">${x.slice(0,i)}<b>${q}</b>${x.slice(i+q.length)}</div>`}).join('');
+    box.hidden=false;
+  };
+  inp.addEventListener('input',show);inp.addEventListener('focus',show);
+  inp.addEventListener('blur',()=>setTimeout(hide,200));
+  box.addEventListener('pointerdown',e=>{
+    const d=e.target.closest('div[data-s]');if(!d)return;e.preventDefault();
+    inp.value=d.dataset.s;hide();inp.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+}
+suggest('q','sgq');suggest('s','sgs');
 load();setInterval(load,300000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!isLive())load()});
 </script></body></html>
