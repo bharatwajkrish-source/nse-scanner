@@ -435,6 +435,23 @@ def drop_stale(df):
     return df[~stale].reset_index(drop=True), latest
 
 
+def fill_from_intraday(d, intra):
+    """Yahoo sometimes returns the newest daily row with Volume but an empty Close.
+    Rebuild that row from the same day's intraday candles."""
+    d = d.copy()
+    for idx in d.index[d["Close"].isna()]:
+        day = intra[intra.index.date == idx.date()].dropna(subset=["Close"])
+        if not len(day):
+            continue
+        d.loc[idx, "Open"] = float(day["Open"].iloc[0])
+        d.loc[idx, "High"] = float(day["High"].max())
+        d.loc[idx, "Low"] = float(day["Low"].min())
+        d.loc[idx, "Close"] = float(day["Close"].iloc[-1])
+        if not (d.loc[idx, "Volume"] > 0):
+            d.loc[idx, "Volume"] = float(day["Volume"].sum())
+    return d
+
+
 def fetch_chunk(symbols):
     tickers = [s + ".NS" for s in symbols]
     data = yf.download(
@@ -446,6 +463,22 @@ def fetch_chunk(symbols):
                              auto_adjust=False, threads=True, progress=False)
     except Exception:
         recent = None
+    many = len(tickers) > 1
+    gap = []   # stocks whose newest daily row has no Close
+    for t in tickers:
+        try:
+            dd = data[t] if many else data
+            if len(dd) and dd["Close"].isna().iloc[-1]:
+                gap.append(t)
+        except Exception:
+            pass
+    intra = None
+    if gap:
+        try:
+            intra = yf.download(gap, period="5d", interval="5m", group_by="ticker",
+                                auto_adjust=False, threads=True, progress=False)
+        except Exception:
+            intra = None
     if "RELIANCE" in symbols:   # diagnostic: what does Yahoo really return?
         for nm, dd in (("14mo", data), ("5d", recent)):
             try:
@@ -463,6 +496,11 @@ def fetch_chunk(symbols):
                     r = r[r.index > d["Close"].dropna().index[-1]]
                     if len(r):
                         d = pd.concat([d, r[[c for c in d.columns if c in r.columns]]])
+                except Exception:
+                    pass
+            if intra is not None and t in gap:
+                try:
+                    d = fill_from_intraday(d, intra[t] if len(gap) > 1 else intra)
                 except Exception:
                     pass
             close = d["Close"].dropna()
