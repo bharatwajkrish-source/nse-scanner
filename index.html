@@ -93,6 +93,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 const $=id=>document.getElementById(id);let all=[],cur=[],sk='day_%',asc=false;
 const K=['day_%','week_%','month_%','m3_%','m6_%','year_%'];
 const volOk=x=>{const v=+$('v').value||0,r=+$('rv').value||0,t=+$('tv').value||0,p=+$('mp').value||0;return x.volume>=v&&x.volume*x.close/1e7>=t&&x.close>=p&&(!r||(x.rvol!=null&&x.rvol>=r))};
+function mostDate(a){const c={};a.forEach(x=>{if(x.date)c[x.date]=(c[x.date]||0)+1});return Object.keys(c).sort((p,q)=>c[q]-c[p]||q.localeCompare(p))[0]||''}
 const num=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v};
 function sig(x){
   if(String(x.flow||'').startsWith('Locked'))return 'Locked (n/a)';
@@ -315,7 +316,7 @@ function load(){
     if(firstLoad){firstLoad=false;if(scanAll.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}}
     if(!isLive()){
       all=scanAll;
-      $('up').textContent='Data as of '+(all[0]?.date||'')+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
+      $('up').textContent='Data as of '+(j.asof||mostDate(all))+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
       render();
     }
     breadth();loadJ();

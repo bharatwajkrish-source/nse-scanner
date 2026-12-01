@@ -423,6 +423,18 @@ def update_journal(path, df, bars):
     print(f"Journal: +{len(new)} new records, {scored} scored, {len(j['recs']) - scored} pending")
 
 
+def drop_stale(df):
+    """Keep only stocks that have a candle for the market's latest session.
+    A stock that did not trade on the latest day would otherwise show an old day's move as '1D'."""
+    cnt = df["date"].value_counts()
+    big = [d for d, c in cnt.items() if c >= 100]
+    latest = max(big) if big else cnt.index[0]
+    stale = df["date"] != latest
+    if stale.any():
+        print(f"Dropped {int(stale.sum())} stocks with no {latest} candle (suspended / no trades / data lag).")
+    return df[~stale].reset_index(drop=True), latest
+
+
 def fetch_chunk(symbols):
     tickers = [s + ".NS" for s in symbols]
     data = yf.download(
@@ -490,6 +502,9 @@ def main():
     if df.empty:
         sys.exit("No data returned. Check your internet connection.")
 
+    df, asof = drop_stale(df)
+    print(f"Latest session in the data: {asof} ({len(df)} stocks)")
+
     fo = load_fo(a.fo_file)
     df["fo"] = [s in fo for s in df["symbol"]] if fo else None
     if fo:
@@ -529,7 +544,7 @@ def main():
 
     if a.json:
         with open(a.json, "w") as f:
-            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
+            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
         print(f"Wrote {len(df)} rows to {a.json}")
 
     if a.history and hist:
