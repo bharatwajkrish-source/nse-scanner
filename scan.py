@@ -446,6 +446,12 @@ def fetch_chunk(symbols):
                              auto_adjust=False, threads=True, progress=False)
     except Exception:
         recent = None
+    if "RELIANCE" in symbols:   # diagnostic: what does Yahoo really return?
+        for nm, dd in (("14mo", data), ("5d", recent)):
+            try:
+                print(f"DIAG {nm} RELIANCE last rows:\n{dd['RELIANCE.NS'][['Close', 'Volume']].tail(4)}")
+            except Exception as e:
+                print(f"DIAG {nm} unavailable: {e}")
     out = []
     hist = {}
     for s, t in zip(symbols, tickers):
