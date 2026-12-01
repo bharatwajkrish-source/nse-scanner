@@ -23,9 +23,10 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cgrid{stroke:var(--bd);stroke-width:1}.ctx{fill:var(--mut);font-size:15px}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
+.compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19)){display:none}
 </style></head><body>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
-<div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span>
+<div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
 <div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
 <div class="card">
@@ -37,6 +38,10 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="row">
 <div><label>Min daily volume (shares)</label><input id="v" type="number" value="0" step="10000"></div>
 <div><label>Min relative volume (x)</label><input id="rv" type="number" value="0" step="0.1"></div>
+</div>
+<div class="row">
+<div><label>Min turnover (₹ crore/day)</label><input id="tv" type="number" value="0" step="0.5"></div>
+<div><label>Min price (₹)</label><input id="mp" type="number" value="0" step="1"></div>
 </div>
 <div class="row">
 <div><label>Match</label><select id="m"><option value="or">Day OR week</option><option value="and">Day AND week</option><option value="d">Day only</option><option value="w">Week only</option></select></div>
@@ -65,25 +70,29 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="row" style="margin-top:8px"><div><label>Dhan Client ID</label><input id="cid" autocomplete="off"></div><div><label>Dhan access token</label><input id="tk" type="password" autocomplete="off"></div></div>
 <div class="bt"><button id="sv">Save token</button></div></details>
 <div id="lm" style="color:var(--mut);font-size:13px;margin-top:6px"></div></div>
+<div class="row"><div><label>Table view</label><select id="vw"><option value="c">Compact (key columns)</option><option value="f">Full (all columns)</option></select></div></div>
 <div class="bt"><button id="dl">Download CSV</button><button id="rp">Download report</button><button id="ins" hidden>Install app</button></div>
 <div id="n" style="color:var(--mut);font-size:13px;margin-bottom:8px"></div>
-<div class="tw"><table><thead><tr>
+<div class="tw"><table id="mt" class="compact"><thead><tr>
 <th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">1D %</th><th data-k="week_%">1W %</th><th data-k="month_%">1M %</th><th data-k="m3_%">3M %</th><th data-k="m6_%">6M %</th><th data-k="year_%">1Y %</th><th data-k="volume">Volume</th><th data-k="rvol">RVOL</th><th data-k="vwap_%">vs VWAP %</th><th data-k="imb">Bid/Ask %</th><th data-k="delta_%">Delta %</th><th data-k="flow">Flow</th><th data-k="sig">Signal</th><th data-k="trend5">Trend 5m</th><th data-k="conf">Conf</th><th data-k="stop">Stop</th><th data-k="target">Target</th><th data-k="rr">R:R</th>
 </tr></thead><tbody id="b"></tbody></table></div>
 <p style="color:var(--mut);font-size:12px">RVOL = volume ÷ 20-day average. VWAP / Delta / Flow are order-flow <i>proxies</i> built from 5-minute candles (not true bid/ask data), computed only for the top non-F&amp;O day gainers (up 3%+).</p>
 <p style="color:var(--mut);font-size:12px"><b>Signal</b> (needs high RVOL): delta near zero → <i>Neutral / absorption watch</i>; price within the VWAP band → <i>Wait for breakout</i>; positive delta and above VWAP → <i>Strong bullish</i>; negative delta and below VWAP → <i>Strong bearish</i>; otherwise <i>Mixed signals</i>. Only stocks with order-flow data get a signal. A screening aid, not advice.</p>
 <p style="color:var(--mut);font-size:12px"><b>Conf</b> = confirmations met out of 4: RVOL ≥ threshold (1.5x), delta positive, price above VWAP, 5-minute trend up. They are confirmations, not all-at-once triggers — the plan passes when enough of them (3 by default) agree <i>and</i> reward:risk is at least 1:2. Scanner candles are 3-minute (built from 1-minute data), trend is on 5-minute candles. Stop, target and R:R are estimates from daily candles, not a recommendation.</p>
+<details class="card" id="tj"><summary style="cursor:pointer"><b>Track record</b><span style="color:var(--mut);font-size:12px"> — how past signals performed</span></summary>
+<div id="tjb" style="margin-top:8px;font-size:13px">Loading…</div></details>
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><input id="s" placeholder="e.g. TCS"></div>
 <div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
-<div class="row"><div><label>Chart</label><select id="cm2"><option value="auto">Auto</option><option value="intra">Intraday 3-min (today)</option><option value="candle">Daily candles</option><option value="line">Daily line</option></select></div></div>
-<div id="cht" style="color:var(--mut);font-size:12px;min-height:16px"></div><div id="ch"></div>
+<details id="chd"><summary style="cursor:pointer;font-weight:600;margin:6px 0">Show chart</summary>
+<div class="row"><div><label>Chart type</label><select id="cm2"><option value="auto">Auto</option><option value="intra">Intraday 3-min (today)</option><option value="candle">Daily candles</option><option value="line">Daily line</option></select></div></div>
+<div id="cht" style="color:var(--mut);font-size:12px;min-height:16px"></div><div id="ch"></div></details>
 <div id="ds" style="color:var(--mut);font-size:13px;margin:6px 0"></div>
 <div class="tw" style="max-height:420px;overflow-y:auto"><table><thead><tr><th style="cursor:default">Date</th><th style="cursor:default">Close</th><th style="cursor:default">Day %</th></tr></thead><tbody id="db"></tbody></table></div></div>
 <script>
 const $=id=>document.getElementById(id);let all=[],cur=[],sk='day_%',asc=false;
 const K=['day_%','week_%','month_%','m3_%','m6_%','year_%'];
-const volOk=x=>{const v=+$('v').value||0,r=+$('rv').value||0;return x.volume>=v&&(!r||(x.rvol!=null&&x.rvol>=r))};
+const volOk=x=>{const v=+$('v').value||0,r=+$('rv').value||0,t=+$('tv').value||0,p=+$('mp').value||0;return x.volume>=v&&x.volume*x.close/1e7>=t&&x.close>=p&&(!r||(x.rvol!=null&&x.rvol>=r))};
 const num=(id,d)=>{const v=parseFloat($(id).value);return isNaN(v)?d:v};
 function sig(x){
   if(String(x.flow||'').startsWith('Locked'))return 'Locked (n/a)';
@@ -124,9 +133,10 @@ function render(){
   cur=r;$('n').textContent=r.length+' stock(s) '+(q?'found':'match');
   $('b').innerHTML=r.map(x=>`<tr><td>${x.symbol}</td><td>${x.close.toFixed(2)}</td>${K.map(k=>`<td class="${cl(x[k])}">${f(x[k])}</td>`).join('')}<td>${x.volume.toLocaleString('en-IN')}</td><td>${x.rvol==null?'–':x.rvol.toFixed(1)+'x'}</td><td class="${cl(x['vwap_%'])}">${f(x['vwap_%'])}</td><td class="${cl(x.imb)}">${f(x.imb)}</td><td class="${cl(x['delta_%'])}">${f(x['delta_%'])}</td><td class="${x.flow=='Buying'?'up':x.flow=='Selling'?'dn':''}">${x.flow??'–'}</td><td class="${sgc(x.sig)}" style="text-align:left">${x.sig}</td><td class="${x.trend5=='Up'?'up':x.trend5=='Down'?'dn':''}">${x.trend5??'–'}</td><td class="${x.conf>=num('cm',3)?'up':''}">${x.conf}/4</td><td>${x.stop==null?'–':x.stop.toFixed(2)}</td><td>${x.target==null?'–':x.target.toFixed(2)}</td><td class="${x.rr!=null&&x.rr+1e-9>=num('rr',2)?'up':''}">${x.rr==null?'–':x.rr.toFixed(1)}</td></tr>`).join('');
 }
-['q','d','w','v','rv','m','sr','sz','sn','sf','tp','cm','rr','ak','tk','hd'].forEach(i=>$(i).oninput=render);
+['q','d','w','v','rv','tv','mp','m','sr','sz','sn','sf','tp','cm','rr','ak','tk','hd'].forEach(i=>$(i).oninput=render);
 $('fo').onchange=()=>{render();breadth()};
 $('fl').onchange=render;
+$('vw').onchange=()=>{$('mt').className=$('vw').value==='c'?'compact':''};
 document.querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{const k=h.dataset.k;asc=sk==k?!asc:k=='symbol';sk=k;render()});
 $('dl').onclick=()=>{
   const c=['symbol','close',...K,'volume','rvol','vwap_%','imb','delta_%','flow','sig','trend5','conf','stop','target','rr'],t=c.join(',')+'\n'+cur.map(x=>c.map(k=>x[k]??'').join(',')).join('\n');
@@ -145,8 +155,10 @@ function breadth(){
     if(!N)return `<tr><td>${n}</td><td colspan="3">–</td></tr>`;
     const g=a.filter(x=>x[k]>0).length,b=a.filter(x=>x[k]>=t).length,avg=a.reduce((s,x)=>s+x[k],0)/N;
     return `<tr><td>${n}</td><td><b>${(g/N*100).toFixed(1)}%</b> <span ${m}>${g}/${N}</span></td><td>${(b/N*100).toFixed(1)}% <span ${m}>${b}</span></td><td class="${cl(avg)}">${f(avg)}</td></tr>`}).join('');
+  {const d=scanAll.filter(x=>foOk(x)&&volOk(x)&&x['day_%']!=null),p=d.length?d.filter(x=>x['day_%']>0).length/d.length*100:null;
+   $('bm').textContent=p==null?'':'Market mood today: '+(p>=55?'supportive':p<=40?'weak':'neutral')+' ('+p.toFixed(0)+'% of stocks up) — long setups usually work better when most stocks are rising.'}
 }
-['bt','v','rv'].forEach(i=>$(i).addEventListener('input',breadth));
+['bt','v','rv','tv','mp'].forEach(i=>$(i).addEventListener('input',breadth));
 let H=null;const RAWH='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/history.json';
 const loadH=()=>H?Promise.resolve(H):fetch(RAWH+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('history.json?'+Date.now()).then(r=>r.json())).then(j=>H=j);
 let CH=null,CHS=null;
@@ -281,6 +293,21 @@ $('sv').onclick=async()=>{
     if(r.ok)$('tk').value='';
   }catch(e){$('lm').textContent='Error: '+e.message}
 };
+const RAWJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/journal.json';
+const SIGS=['Strong bullish','Strong bearish','Neutral / absorption watch','Wait for breakout','Mixed signals','Low RVOL'];
+function jstats(list){const d=list.filter(r=>r.res&&r.res.R!=null),n=d.length,w=d.filter(r=>r.res.R>0).length,t=d.reduce((s,r)=>s+r.res.R,0);return {n,pend:list.length-n,win:n?w/n*100:null,avg:n?t/n:null,tot:t}}
+function renderJ(j){
+  const R=j.recs||[],seen=R.filter(r=>r.kind==='seen'),pass=R.filter(r=>r.kind==='pass');
+  const groups=[['Plan passes',pass],['All candidates (baseline)',seen],...SIGS.map(s=>[s,seen.filter(r=>r.signal===s)]),['Confirmations 3–4 of 4',seen.filter(r=>r.conf>=3)],['Confirmations 0–2 of 4',seen.filter(r=>r.conf<3)]];
+  const rows=groups.map(([n,l])=>{const s=jstats(l);return `<tr><td>${n}</td><td>${s.n}</td><td>${s.win==null?'–':s.win.toFixed(0)+'%'}</td><td class="${cl(s.avg)}">${s.avg==null?'–':f(s.avg)}</td><td class="${cl(s.n?s.tot:null)}">${s.n?f(s.tot):'–'}</td><td>${s.pend}</td></tr>`}).join('');
+  const ps=jstats(pass),recent=R.filter(r=>r.res&&r.res.R!=null).sort((a,b)=>(b.res.on||'').localeCompare(a.res.on||'')).slice(0,10)
+    .map(r=>`${r.sym} · ${r.date}${r.kind==='pass'?' · plan':''} · ${r.res.status} · <span class="${cl(r.res.R)}">${f(r.res.R)}R</span>`).join('<br>');
+  $('tjb').innerHTML=`<div style="color:var(--mut);margin-bottom:6px">Every scan saves the candidate stocks with their entry, stop and target. After up to 3 trading days each one is scored: target hit = +R, stop hit = −1R (a gap can be worse), otherwise exit at the day-3 close. If a day touches both, the stop is assumed first. R = reward measured in units of the risk taken.</div>
+  <div class="tw"><table><thead><tr><th style="cursor:default">Group</th><th style="cursor:default">Scored</th><th style="cursor:default">Win %</th><th style="cursor:default">Avg R</th><th style="cursor:default">Total R</th><th style="cursor:default">Pending</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div style="margin-top:8px;color:var(--mut)">${ps.n<30?'Only '+ps.n+' scored plan trades so far — too few to trust. Aim for 50+ before relying on these numbers. ':''}Entries are the price at scan time (data can be delayed) and ignore brokerage, slippage and circuit limits, so real results will be worse. Past results do not predict future ones.</div>
+  ${recent?'<div style="margin-top:8px"><b>Latest scored</b><br>'+recent+'</div>':''}`;
+}
+function loadJ(){return fetch(RAWJ+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('journal.json?'+Date.now()).then(r=>r.json())).then(renderJ).catch(()=>{$('tjb').textContent='No track record yet. It starts after the next scan runs with the updated scan.py and workflow.'})}
 function load(){
   return fetch(RAW+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('results.json?'+Date.now()).then(r=>r.json())).then(j=>{
     scanAll=j.rows;CH=null;
@@ -291,7 +318,7 @@ function load(){
       $('up').textContent='Data as of '+(all[0]?.date||'')+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
       render();
     }
-    breadth();
+    breadth();loadJ();
   }).catch(()=>{if(firstLoad)$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
 }
 load();setInterval(load,300000);
