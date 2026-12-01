@@ -450,6 +450,8 @@ def fyers_quotes(symbols, app_id, token):
                     continue
                 sym = q["n"][4:-3]
                 out[sym] = {"lp": float(v["lp"]), "prev": float(v.get("prev_close_price") or 0) or None,
+                            "o": float(v.get("open_price") or 0) or None, "h": float(v.get("high_price") or 0) or None,
+                            "l": float(v.get("low_price") or 0) or None,
                             "volume": int(v.get("volume") or 0),
                             "date": datetime.fromtimestamp(float(v["tt"]), IST).date()}
             except Exception:
@@ -465,6 +467,10 @@ def apply_quotes(df, hist, quotes):
     num = ["close", "day_%"] + list(PERIODS)
     df[num] = df[num].astype("float64")
     df["date"] = df["date"].astype(object)
+    for k in ("open", "high", "low"):
+        if k not in df:
+            df[k] = float("nan")
+        df[k] = df[k].astype("float64")
     for i, r in df.iterrows():
         q = quotes.get(r["symbol"])
         c = hist.get(r["symbol"])
@@ -482,6 +488,9 @@ def apply_quotes(df, hist, quotes):
         for key, n in PERIODS.items():
             df.at[i, key] = round((lp / float(prior.iloc[-n]) - 1) * 100, 2) if len(prior) >= n else None
         df.at[i, "volume"] = q["volume"]
+        for k in ("open", "high", "low"):
+            if q.get(k[0]):
+                df.at[i, k] = q[k[0]]
         df.at[i, "date"] = q["date"].isoformat()
         changed += 1
     print(f"Fyers: refreshed {changed} stocks with live prices.")
@@ -584,6 +593,12 @@ def fetch_chunk(symbols):
             row["volume"] = int(vol.iloc[-1]) if len(vol) else 0
             row["avgvol20"] = float(vol.iloc[-21:-1].mean()) if len(vol) > 21 else None
             row["date"] = close.index[-1].date().isoformat()
+            for k, col in (("open", "Open"), ("high", "High"), ("low", "Low")):
+                try:
+                    x = d[col].loc[close.index[-1]]
+                    row[k] = round(float(x), 2) if x == x else None
+                except Exception:
+                    row[k] = None
             out.append(row)
         except Exception:
             continue
