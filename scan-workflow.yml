@@ -1,7 +1,7 @@
 name: NSE scan
 on:
   schedule:
-    - cron: "*/20 4-10 * * 1-5"   # every 20 min, ~9:30 AM to 4:20 PM IST, Mon-Fri
+    - cron: "7,27,47 4-10 * * 1-5"  # every 20 min, ~9:30 AM to 4:20 PM IST, Mon-Fri
   workflow_dispatch: {}
 permissions:
   contents: write
