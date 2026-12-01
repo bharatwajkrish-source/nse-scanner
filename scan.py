@@ -103,7 +103,7 @@ def _bars(d, rule):
                                   "Close": "last", "Volume": "sum"}).dropna(subset=["Close"]))
 
 
-def intraday_flow(symbols):
+def intraday_flow(symbols, store=None):
     """Order-flow PROXIES (not true bid/ask data).
     Scanner timeframe: 3-minute candles built from 1-minute data (falls back to 5-minute).
     Trend confirmation: 5-minute EMA9 / EMA20. Returns {symbol: {...}}."""
@@ -141,6 +141,8 @@ def intraday_flow(symbols):
                 day = bars[bars.index.date == bars.index[-1].date()]
                 if len(day) < 3:
                     continue
+                if store is not None:
+                    store[s] = day
                 h, l, c, v = day["High"], day["Low"], day["Close"], day["Volume"]
                 tot = float(v.sum())
                 if tot <= 0:
@@ -166,7 +168,7 @@ def intraday_flow(symbols):
     return out
 
 
-def daily_levels(symbols):
+def daily_levels(symbols, store=None):
     """ATR(14), 5-day swing low and 20-day swing high from completed daily candles."""
     import yfinance as yf
     out = {}
@@ -176,7 +178,7 @@ def daily_levels(symbols):
         part = symbols[i:i + 100]
         tickers = [s + ".NS" for s in part]
         try:
-            data = yf.download(tickers, period="3mo", interval="1d", group_by="ticker",
+            data = yf.download(tickers, period="6mo", interval="1d", group_by="ticker",
                                auto_adjust=False, threads=True, progress=False)
         except Exception:
             continue
@@ -186,6 +188,8 @@ def daily_levels(symbols):
                 d = d[[x <= now.date() if include_today else x < now.date() for x in d.index.date]]
                 if len(d) < 21:
                     continue
+                if store is not None:
+                    store[s] = d
                 h, l, c = d["High"], d["Low"], d["Close"]
                 tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
                 out[s] = {"atr": round(float(tr.tail(14).mean()), 2),
@@ -259,6 +263,34 @@ def write_base(H, avgvol, ids, path):
     print(f"Wrote {len(top)} stocks to {path} (base date {done.index[-1].date()})")
 
 
+def _num(x, nd=2):
+    return None if pd.isna(x) else round(float(x), nd)
+
+
+def write_charts(path, bars, daily, symbols):
+    """charts.json for the web app: daily candles (~100 sessions) + today's intraday candles + VWAP."""
+    out = {"ts": datetime.now(IST).isoformat(), "d": {}, "i": {}}
+    for s in symbols:
+        d = daily.get(s)
+        if d is not None and len(d):
+            d = d.tail(100)
+            out["d"][s] = {"t": [x.strftime("%Y-%m-%d") for x in d.index],
+                           "o": [_num(x) for x in d["Open"]], "h": [_num(x) for x in d["High"]],
+                           "l": [_num(x) for x in d["Low"]], "c": [_num(x) for x in d["Close"]],
+                           "v": [int(x) if x == x else 0 for x in d["Volume"]]}
+        b = bars.get(s)
+        if b is not None and len(b):
+            typ = (b["High"] + b["Low"] + b["Close"]) / 3
+            vw = (typ * b["Volume"]).cumsum() / b["Volume"].cumsum().replace(0, float("nan"))
+            out["i"][s] = {"t": [x.strftime("%H:%M") for x in b.index],
+                           "o": [_num(x) for x in b["Open"]], "h": [_num(x) for x in b["High"]],
+                           "l": [_num(x) for x in b["Low"]], "c": [_num(x) for x in b["Close"]],
+                           "v": [int(x) if x == x else 0 for x in b["Volume"]], "w": [_num(x) for x in vw]}
+    with open(path, "w") as f:
+        json.dump(out, f, separators=(",", ":"))
+    print(f"Wrote charts for {len(out['d'])} daily / {len(out['i'])} intraday stocks to {path}")
+
+
 def fetch_chunk(symbols):
     tickers = [s + ".NS" for s in symbols]
     data = yf.download(
@@ -302,6 +334,7 @@ def main():
     ap.add_argument("--symbols", default=None)
     ap.add_argument("--history", default=None, help="write day-by-day closes (last ~1 year) to this JSON file")
     ap.add_argument("--fo-file", default=None, help="text file of F&O symbols (one per line) if NSE download fails")
+    ap.add_argument("--charts", default=None, help="write charts.json (candles + VWAP) for the web app")
     ap.add_argument("--base", default=None, help="write base.json for the live Netlify function")
     ap.add_argument("--json", default=None, help="write ALL rows to this JSON file (for the web app)")
     a = ap.parse_args()
@@ -333,14 +366,16 @@ def main():
         [float("inf")], float("nan")).round(2)
     avgvol = dict(zip(df["symbol"], pd.to_numeric(df["avgvol20"], errors="coerce")))
     df = df.drop(columns=["avgvol20"])
+    bars, dly, chart_syms = {}, {}, []
     try:
         cand = df[df["day_%"] >= 3]
         if fo:
             cand = cand[cand["fo"] == False]  # noqa: E712
         cand = cand.sort_values("day_%", ascending=False).head(80)
+        chart_syms = list(cand["symbol"])[:40]
         print(f"Fetching 5-minute data for {len(cand)} candidates (order-flow proxies)...")
-        fl = intraday_flow(list(cand["symbol"]))
-        lv = daily_levels(list(cand["symbol"]))
+        fl = intraday_flow(list(cand["symbol"]), bars)
+        lv = daily_levels(list(cand["symbol"]), dly)
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
         fl, lv = {}, {}
@@ -348,6 +383,11 @@ def main():
         df[col] = df["symbol"].map(lambda s, c=col: fl.get(s, {}).get(c))
     for col in ("atr", "sl5", "sh20"):
         df[col] = df["symbol"].map(lambda s, c=col: lv.get(s, {}).get(c))
+    if a.charts and (bars or dly):
+        try:
+            write_charts(a.charts, bars, dly, chart_syms)
+        except Exception as e:
+            print(f"WARNING: charts.json not written ({e})")
 
     if a.json:
         with open(a.json, "w") as f:

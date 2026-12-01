@@ -18,7 +18,12 @@ th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:
 th{color:var(--mut);font-weight:500;cursor:pointer}
 .up{color:var(--up);font-weight:600}.dn{color:var(--dn)}
 .bt{display:flex;gap:8px;margin-bottom:8px}button{flex:1;background:#1a56db;color:#fff;border:0;border-radius:8px;padding:10px;font:inherit}
-.hl{background:rgba(10,122,61,.15)}#dw{margin-top:16px}tbody#b tr{cursor:pointer}</style></head><body>
+.hl{background:rgba(10,122,61,.15)}#dw{margin-top:16px}tbody#b tr{cursor:pointer}.chs{width:100%;height:auto;display:block;touch-action:pan-y}
+.cu{fill:var(--up);stroke:var(--up);stroke-width:1}.cd{fill:var(--dn);stroke:var(--dn);stroke-width:1}.cv{opacity:.45}
+.cgrid{stroke:var(--bd);stroke-width:1}.ctx{fill:var(--mut);font-size:15px}
+.cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
+.cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
+</style></head><body>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
@@ -71,6 +76,8 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><input id="s" placeholder="e.g. TCS"></div>
 <div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
+<div class="row"><div><label>Chart</label><select id="cm2"><option value="auto">Auto</option><option value="intra">Intraday 3-min (today)</option><option value="candle">Daily candles</option><option value="line">Daily line</option></select></div></div>
+<div id="cht" style="color:var(--mut);font-size:12px;min-height:16px"></div><div id="ch"></div>
 <div id="ds" style="color:var(--mut);font-size:13px;margin:6px 0"></div>
 <div class="tw" style="max-height:420px;overflow-y:auto"><table><thead><tr><th style="cursor:default">Date</th><th style="cursor:default">Close</th><th style="cursor:default">Day %</th></tr></thead><tbody id="db"></tbody></table></div></div>
 <script>
@@ -142,13 +149,64 @@ function breadth(){
 ['bt','v','rv'].forEach(i=>$(i).addEventListener('input',breadth));
 let H=null;const RAWH='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/history.json';
 const loadH=()=>H?Promise.resolve(H):fetch(RAWH+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('history.json?'+Date.now()).then(r=>r.json())).then(j=>H=j);
+let CH=null,CHS=null;
+const RAWC='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/charts.json';
+function loadC(){return CH?Promise.resolve(CH):fetch(RAWC+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('charts.json?'+Date.now()).then(r=>r.json())).then(j=>CH=j).catch(()=>({d:{},i:{}}))}
+const sma=(a,n)=>a.map((_,i)=>i+1<n?null:a.slice(i+1-n,i+1).reduce((s,x)=>s+x,0)/n);
+function chartSVG(T,O,H,L,C,V,ov,hl,line){
+  const W=700,PH=280,VH=60,G=16,ML=6,MR=58,n=C.length,bw=(W-ML-MR)/n;
+  const vals=line?C.slice():[...H,...L];ov.forEach(o=>o.a.forEach(v=>v!=null&&vals.push(v)));hl.forEach(l=>vals.push(l.y));
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.04||1;lo-=pad;hi+=pad;
+  const X=i=>ML+(i+0.5)*bw,Y=v=>6+(hi-v)/(hi-lo)*(PH-12);
+  let s=`<svg viewBox="0 0 ${W} ${PH+G+VH+24}" class="chs" role="img">`;
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);s+=`<line x1="${ML}" x2="${W-MR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="cgrid"/><text x="${W-MR+4}" y="${(y+5).toFixed(1)}" class="ctx">${v.toFixed(2)}</text>`}
+  if(line)s+=`<polyline points="${C.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}" class="cline"/>`;
+  else for(let i=0;i<n;i++){const cls=C[i]>=O[i]?'cu':'cd',x=X(i),w=Math.max(1,bw*0.7);
+    s+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(H[i]).toFixed(1)}" y2="${Y(L[i]).toFixed(1)}" class="${cls}"/><rect x="${(x-w/2).toFixed(1)}" y="${Y(Math.max(O[i],C[i])).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1,Math.abs(Y(O[i])-Y(C[i]))).toFixed(1)}" class="${cls}"/>`}
+  ov.forEach(o=>{let d='',pen=false;o.a.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1);pen=true});s+=`<path d="${d}" class="${o.cls}" stroke-width="2"/>`});
+  hl.forEach(l=>{const y=Y(l.y).toFixed(1);s+=`<line x1="${ML}" x2="${W-MR}" y1="${y}" y2="${y}" class="${l.cls}" stroke-width="1.5"/><text x="${ML+4}" y="${(y-5)}" class="ctx">${l.name} ${l.y.toFixed(2)}</text>`});
+  if(V&&!line){const vm=Math.max(...V,1),base=PH+G+VH;for(let i=0;i<n;i++){const hh=V[i]/vm*VH;s+=`<rect x="${(X(i)-bw*0.35).toFixed(1)}" y="${(base-hh).toFixed(1)}" width="${Math.max(1,bw*0.7).toFixed(1)}" height="${hh.toFixed(1)}" class="${C[i]>=O[i]?'cu':'cd'} cv"/>`}}
+  [[0,'start'],[Math.floor((n-1)/2),'middle'],[n-1,'end']].forEach(([i,a])=>{s+=`<text x="${a=='start'?ML:a=='end'?W-MR:X(i).toFixed(1)}" y="${PH+G+VH+20}" text-anchor="${a}" class="ctx">${T[i]}</text>`});
+  CHS={T,O,H,L,C,V,n,W,ML,MR,line};
+  return s+'</svg>';
+}
+function drawChart(sym,h,c){
+  const n=+$('p').value,row=scanAll.find(x=>x.symbol===sym)||all.find(x=>x.symbol===sym);
+  const I=c.i[sym],D=c.d[sym];let kind=$('cm2').value||'auto',note='';
+  if(kind==='auto')kind=I?'intra':D?'candle':'line';
+  if(kind==='intra'&&!I){kind=D?'candle':'line';note='Intraday candles are only prepared for the top non-F&O day gainers (up 3%+). '}
+  if(kind==='candle'&&!D){kind='line';note+='Daily candles are only prepared for the top non-F&O day gainers (up 3%+); showing a line from daily closes. '}
+  const ov=[],hl=[],pl=row&&row.atr?calc(row):null;let svg,title;
+  if(kind==='intra'){
+    const pc=row&&row['day_%']!=null?row.close/(1+row['day_%']/100):null;if(pc)hl.push({y:pc,cls:'cg',name:'prev close'});
+    ov.push({a:I.w,cls:'cw'});
+    svg=chartSVG(I.t,I.o,I.h,I.l,I.c,I.v,ov,hl,false);title='3-minute candles, latest session · yellow line = VWAP'+(pc?' · grey dashed = previous close':'');
+  }else if(kind==='candle'){
+    const k=Math.min(D.c.length,Math.max(n,20)),s20=sma(D.c,20),s50=sma(D.c,50),f=a=>a.slice(-k);
+    ov.push({a:f(s20),cls:'c20'},{a:f(s50),cls:'c50'});
+    if(pl&&pl.stop!=null){hl.push({y:pl.stop,cls:'cs',name:'stop'},{y:pl.target,cls:'ct',name:'target'})}
+    svg=chartSVG(f(D.t),f(D.o),f(D.h),f(D.l),f(D.c),f(D.v),ov,hl,false);title='Daily candles · yellow = 20-day average · purple = 50-day average'+(pl&&pl.stop!=null?' · dashed red = stop, green = target':'');
+  }else{
+    const cl=h.closes[sym],pairs=h.dates.map((d,i)=>[d,cl[i]]).filter(p=>p[1]!=null),k=Math.min(pairs.length,n+1),cc=pairs.map(p=>p[1]);
+    const f=a=>a.slice(-k);ov.push({a:f(sma(cc,20)),cls:'c20'},{a:f(sma(cc,50)),cls:'c50'});
+    if(pl&&pl.stop!=null){hl.push({y:pl.stop,cls:'cs',name:'stop'},{y:pl.target,cls:'ct',name:'target'})}
+    const P=f(pairs);svg=chartSVG(P.map(p=>p[0]),null,null,null,P.map(p=>p[1]),null,ov,hl,true);title='Daily closes · yellow = 20-day average · purple = 50-day average';
+  }
+  $('ch').innerHTML=svg;$('cht').textContent=note+title+(c.ts?' · chart data from '+new Date(c.ts).toLocaleTimeString():'')+' · tap the chart to see values';
+}
+$('ch').onpointermove=$('ch').onpointerdown=e=>{
+  if(!CHS)return;const r=e.currentTarget.getBoundingClientRect(),S=CHS;
+  const i=Math.max(0,Math.min(S.n-1,Math.floor(((e.clientX-r.left)/r.width*S.W-S.ML)/(S.W-S.ML-S.MR)*S.n)));
+  $('cht').textContent=S.line?`${S.T[i]}  close ${S.C[i].toFixed(2)}`:`${S.T[i]}  O ${(+S.O[i]).toFixed(2)}  H ${(+S.H[i]).toFixed(2)}  L ${(+S.L[i]).toFixed(2)}  C ${(+S.C[i]).toFixed(2)}  Vol ${S.V[i].toLocaleString('en-IN')}`;
+};
+$('cm2').onchange=()=>showDW();
 function showDW(){
   const sym=$('s').value.trim().toUpperCase(),n=+$('p').value;
-  if(!sym){$('ds').textContent='';$('db').innerHTML='';return}
+  if(!sym){$('ds').textContent='';$('db').innerHTML='';$('ch').innerHTML='';$('cht').textContent='';return}
   $('ds').textContent='Loading…';
   loadH().then(h=>{
     const c=h.closes[sym],D=h.dates;
-    if(!c){$('ds').textContent=sym+' not found.';$('db').innerHTML='';return}
+    if(!c){$('ds').textContent=sym+' not found.';$('db').innerHTML='';$('ch').innerHTML='';return}
     const L=c.length,thr=+$('d').value,rows=[];let up=0,dn=0,best=null,worst=null;
     for(let i=Math.max(1,L-n);i<L;i++){
       if(c[i]==null||c[i-1]==null)continue;
@@ -159,6 +217,7 @@ function showDW(){
     const base=c[Math.max(0,L-1-n)],tot=base?(c[L-1]/base-1)*100:null;
     $('ds').innerHTML=`<b>${sym}</b> · ${f(tot)}% over period · ${up} up days, ${dn} down days`+(best?` · best ${f(best.g)}% (${best.d}) · worst ${f(worst.g)}% (${worst.d})`:'');
     $('db').innerHTML=rows.reverse().map(r=>`<tr class="${r.g>=thr?'hl':''}"><td>${r.d}</td><td>${r.c.toFixed(2)}</td><td class="${cl(r.g)}">${f(r.g)}</td></tr>`).join('');
+    loadC().then(cc=>drawChart(sym,h,cc));
   }).catch(()=>{$('ds').textContent='No history yet — run the GitHub Action once.'});
 }
 $('s').oninput=showDW;$('p').onchange=showDW;
@@ -224,7 +283,8 @@ $('sv').onclick=async()=>{
 };
 function load(){
   return fetch(RAW+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('results.json?'+Date.now()).then(r=>r.json())).then(j=>{
-    scanAll=j.rows;
+    scanAll=j.rows;CH=null;
+    {const sym=$('s').value.trim().toUpperCase();if(sym&&H)loadC().then(cc=>drawChart(sym,H,cc))}
     if(firstLoad){firstLoad=false;if(scanAll.some(x=>x.fo!=null))$('fo').value='non';else{$('fo').value='all';$('fo').disabled=true}}
     if(!isLive()){
       all=scanAll;
