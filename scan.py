@@ -441,11 +441,24 @@ def fetch_chunk(symbols):
         tickers, period="14mo", interval="1d", group_by="ticker",
         auto_adjust=False, threads=True, progress=False,
     )
+    try:   # short window: Yahoo's long-range reply can miss the newest session
+        recent = yf.download(tickers, period="5d", interval="1d", group_by="ticker",
+                             auto_adjust=False, threads=True, progress=False)
+    except Exception:
+        recent = None
     out = []
     hist = {}
     for s, t in zip(symbols, tickers):
         try:
             d = data[t] if len(tickers) > 1 else data
+            if recent is not None:
+                try:
+                    r = (recent[t] if len(tickers) > 1 else recent).dropna(subset=["Close"])
+                    r = r[r.index > d["Close"].dropna().index[-1]]
+                    if len(r):
+                        d = pd.concat([d, r[[c for c in d.columns if c in r.columns]]])
+                except Exception:
+                    pass
             close = d["Close"].dropna()
             if len(close) < 6:
                 continue
