@@ -62,12 +62,12 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div><label>Hold (trading days)</label><input id="hd" type="number" value="3" min="1"></div></div>
 <div id="pl" style="color:var(--mut);font-size:12px;margin-top:4px"></div></details>
 </div>
-<div class="card" id="lv"><b>Live mode (Dhan)</b><span style="color:var(--mut);font-size:12px"> — near real-time prices from your Dhan account</span>
-<div class="row" style="margin-top:8px"><div><label>Data</label><select id="md2"><option value="scan">Scan (every 20 min)</option><option value="live">Live (Dhan)</option></select></div>
+<div class="card" id="lv"><b>Live mode (Dhan / Fyers)</b><span style="color:var(--mut);font-size:12px"> — near real-time prices from your broker account</span>
+<div class="row" style="margin-top:8px"><div><label>Data</label><select id="md2"><option value="scan">Scan (every 20 min)</option><option value="live">Live (Dhan)</option><option value="fyers">Live (Fyers)</option></select></div>
 <div><label>Refresh every (sec)</label><input id="ls" type="number" value="30" min="15"></div></div>
 <div class="row"><div><label>App password</label><input id="pw" type="password" autocomplete="off"></div></div>
-<details><summary style="color:var(--mut);font-size:13px;cursor:pointer">Save / renew Dhan token</summary>
-<div class="row" style="margin-top:8px"><div><label>Dhan Client ID</label><input id="cid" autocomplete="off"></div><div><label>Dhan access token</label><input id="tk" type="password" autocomplete="off"></div></div>
+<details><summary style="color:var(--mut);font-size:13px;cursor:pointer">Save / renew token</summary>
+<div class="row" style="margin-top:8px"><div><label>Dhan Client ID / Fyers App ID</label><input id="cid" autocomplete="off"></div><div><label>Access token</label><input id="tk" type="password" autocomplete="off"></div></div>
 <div class="bt"><button id="sv">Save token</button></div></details>
 <div id="lm" style="color:var(--mut);font-size:13px;margin-top:6px"></div></div>
 <div class="row"><div><label>Table view</label><select id="vw"><option value="c">Compact (key columns)</option><option value="f">Full (all columns)</option></select></div></div>
@@ -250,7 +250,7 @@ $('rp').onclick=()=>{
 const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/results.json';
 const LS={prev:{},cum:{},tv:{}};let liveT=null,liveBusy=false,scanAll=[],firstLoad=true;
 try{$('pw').value=localStorage.getItem('nsepw')||'';$('cid').value=localStorage.getItem('nsecid')||''}catch(e){}
-const isLive=()=>$('md2').value==='live';
+const isLive=()=>$('md2').value!=='scan';const isFy=()=>$('md2').value==='fyers';
 function liveRow(x,fm){
   const p=LS.prev[x.s];
   if(p&&x.vol>p.vol){
@@ -259,7 +259,7 @@ function liveRow(x,fm){
   }
   LS.prev[x.s]={vol:x.vol,ltp:x.ltp};
   const tv=LS.tv[x.s]||0,dl=tv?(LS.cum[x.s]||0)/tv*100:null;
-  const flow=x.lock?'Locked '+x.lock:!tv?'Warming up':(x.imb>10&&dl>10&&x.vw>0)?'Buying':(x.imb<-10&&dl<-10&&x.vw<0)?'Selling':'Mixed';
+  const ib=x.imb==null?dl:x.imb,flow=x.lock?'Locked '+x.lock:!tv?'Warming up':(ib>10&&dl>10&&x.vw>0)?'Buying':(ib<-10&&dl<-10&&x.vw<0)?'Selling':'Mixed';
   return {symbol:x.s,close:x.ltp,'day_%':x.d1,'week_%':x.w1,'month_%':x.m1,'m3_%':x.m3,'m6_%':x.m6,'year_%':x.y1,
     volume:x.vol,rvol:x.rvol,'vwap_%':x.vw,imb:x.imb,'delta_%':dl==null?null:+dl.toFixed(1),flow,fo:fm.get(x.s)??null};
 }
@@ -267,18 +267,18 @@ async function liveTick(){
   if(liveBusy||!isLive())return;liveBusy=true;
   try{
     try{localStorage.setItem('nsepw',$('pw').value)}catch(e){}
-    const r=await fetch('/.netlify/functions/live?min=3',{headers:{'x-app-key':$('pw').value}});
+    const r=await fetch('/.netlify/functions/'+(isFy()?'fyers-live':'live')+'?min=3',{headers:{'x-app-key':$('pw').value}});
     const j=await r.json().catch(()=>({error:'Live service not found - deploy the Netlify functions (see README)'}));
     if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
     const fm=new Map(scanAll.map(x=>[x.symbol,x.fo]));
     all=j.rows.map(x=>liveRow(x,fm));
-    $('up').textContent='LIVE · '+new Date(j.ts).toLocaleTimeString()+' · '+all.length+' stocks up 3%+ of '+j.total+' tracked · prices vs close of '+j.asof;
+    $('up').textContent='LIVE · '+new Date(j.ts).toLocaleTimeString()+' · '+all.length+' stocks up 3%+ of '+j.total+' tracked'+(isFy()?' (most liquid)':'')+' · prices vs close of '+j.asof;
     $('lm').textContent='';render();
   }catch(e){$('lm').textContent='Live error: '+e.message}
   liveBusy=false;
 }
 function liveStop(){clearInterval(liveT);liveT=null}
-function liveStart(){liveStop();$('lm').textContent='Connecting…';liveTick();liveT=setInterval(liveTick,Math.max(15,+$('ls').value||30)*1000)}
+function liveStart(){liveStop();$('lm').textContent='Connecting…';liveTick();liveT=setInterval(liveTick,Math.max(isFy()?20:15,+$('ls').value||30)*1000)}
 $('md2').onchange=()=>{
   if(isLive())liveStart();
   else{liveStop();all=scanAll;$('lm').textContent='';render();load()}
@@ -288,9 +288,9 @@ $('sv').onclick=async()=>{
   try{localStorage.setItem('nsecid',$('cid').value.trim())}catch(e){}
   try{
     const r=await fetch('/.netlify/functions/token',{method:'POST',headers:{'content-type':'application/json'},
-      body:JSON.stringify({key:$('pw').value,clientId:$('cid').value.trim(),token:$('tk').value.trim()})});
+      body:JSON.stringify({provider:isFy()?'fyers':'dhan',key:$('pw').value,clientId:$('cid').value.trim(),token:$('tk').value.trim()})});
     const j=await r.json().catch(()=>({error:'Token service not found - deploy the Netlify functions'}));
-    $('lm').textContent=r.ok?'Token saved. Now choose Live (Dhan).':'Error: '+(j.error||r.status);
+    $('lm').textContent=r.ok?'Token saved. Now choose Live ('+(isFy()?'Fyers':'Dhan')+').':'Error: '+(j.error||r.status);
     if(r.ok)$('tk').value='';
   }catch(e){$('lm').textContent='Error: '+e.message}
 };

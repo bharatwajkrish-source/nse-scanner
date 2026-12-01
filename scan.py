@@ -423,6 +423,71 @@ def update_journal(path, df, bars):
     print(f"Journal: +{len(new)} new records, {scored} scored, {len(j['recs']) - scored} pending")
 
 
+FYERS_URL = "https://api-t1.fyers.in/data/quotes"
+
+
+def fyers_quotes(symbols, app_id, token):
+    """{symbol: {lp, prev, volume, date}} from the Fyers Quotes API (free plan: 50 symbols per request,
+    50 requests per minute). Stops at the first rate-limit/auth error so the daily quota is never burned."""
+    import time
+    out, hdr = {}, {"Authorization": f"{app_id}:{token}"}
+    for i in range(0, len(symbols), 50):
+        part = symbols[i:i + 50]
+        try:
+            r = requests.get(FYERS_URL, headers=hdr, timeout=30,
+                             params={"symbols": ",".join(f"NSE:{x}-EQ" for x in part)})
+            j = r.json()
+        except Exception as e:
+            print(f"WARNING: Fyers request failed ({e}); using Yahoo data only.")
+            break
+        if j.get("s") != "ok" or not isinstance(j.get("d"), list):
+            print(f"WARNING: Fyers said: {str(j)[:200]} - using Yahoo data only (token expired? Generate a new one).")
+            break
+        for q in j["d"]:
+            try:
+                v = q["v"]
+                if q.get("s") != "ok" or not v.get("lp") or not float(v.get("tt") or 0):
+                    continue
+                sym = q["n"][4:-3]
+                out[sym] = {"lp": float(v["lp"]), "prev": float(v.get("prev_close_price") or 0) or None,
+                            "volume": int(v.get("volume") or 0),
+                            "date": datetime.fromtimestamp(float(v["tt"]), IST).date()}
+            except Exception:
+                continue
+        time.sleep(1.4)   # stay under 50 requests/minute
+    return out
+
+
+def apply_quotes(df, hist, quotes):
+    """Overwrite close / 1D / period % / volume with live Fyers prices for stocks that traded on a session
+    newer than (or equal to) the one Yahoo has."""
+    changed = 0
+    num = ["close", "day_%"] + list(PERIODS)
+    df[num] = df[num].astype("float64")
+    df["date"] = df["date"].astype(object)
+    for i, r in df.iterrows():
+        q = quotes.get(r["symbol"])
+        c = hist.get(r["symbol"])
+        if q is None or c is None:
+            continue
+        c = c.dropna()
+        if not len(c) or q["date"] < c.index[-1].date():
+            continue
+        prior = c[[x < q["date"] for x in c.index.date]]
+        if len(prior) < 6:
+            continue
+        lp, prev = q["lp"], q["prev"] or float(prior.iloc[-1])
+        df.at[i, "close"] = round(lp, 2)
+        df.at[i, "day_%"] = round((lp / prev - 1) * 100, 2)
+        for key, n in PERIODS.items():
+            df.at[i, key] = round((lp / float(prior.iloc[-n]) - 1) * 100, 2) if len(prior) >= n else None
+        df.at[i, "volume"] = q["volume"]
+        df.at[i, "date"] = q["date"].isoformat()
+        changed += 1
+    print(f"Fyers: refreshed {changed} stocks with live prices.")
+    return df
+
+
 def drop_stale(df):
     """Keep only stocks that have a candle for the market's latest session.
     A stock that did not trade on the latest day would otherwise show an old day's move as '1D'."""
@@ -559,6 +624,13 @@ def main():
     if df.empty:
         sys.exit("No data returned. Check your internet connection.")
 
+    fy_id, fy_tok = os.environ.get("FYERS_APP_ID", "").strip(), os.environ.get("FYERS_TOKEN", "").strip()
+    if fy_id and fy_tok:
+        print("Fyers token found - fetching live quotes...")
+        try:
+            df = apply_quotes(df, hist, fyers_quotes(list(df["symbol"]), fy_id, fy_tok))
+        except Exception as e:
+            print(f"WARNING: Fyers step skipped ({e})")
     df, asof = drop_stale(df)
     print(f"Latest session in the data: {asof} ({len(df)} stocks)")
 

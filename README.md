@@ -10,3 +10,9 @@ Live mode setup (Netlify):
 4. Open the app > Live mode box: enter the app password, open "Save / renew Dhan token",
    enter Dhan Client ID + access token, Save, then choose Data = Live (Dhan).
 Renew the Dhan token on the page whenever it expires - no redeploy needed.
+
+## Live mode with Fyers (free)
+1. Netlify site must be linked to the GitHub repo (functions folder: netlify/functions) and have the env var APP_PASSWORD.
+2. In the page: Live box -> choose "Live (Fyers)", type the app password, open "Save / renew token", enter the
+   Fyers App ID + today's access token (from fyers_token.py), tap Save token.
+3. Prices refresh about every 20-30 s for the 600 most liquid stocks (Fyers free limit: 50 requests/minute).

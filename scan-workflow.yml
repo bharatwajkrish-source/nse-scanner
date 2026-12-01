@@ -1,7 +1,7 @@
 name: NSE scan
 on:
   schedule:
-    - cron: "7,27,47 4-10 * * 1-5"  # every 20 min, ~9:30 AM to 4:20 PM IST, Mon-Fri
+    - cron: "7,27,47 4-10 * * 1-5"   # every 20 min (off-peak minutes), ~9:30 AM to 4:20 PM IST, Mon-Fri
   workflow_dispatch: {}
 permissions:
   contents: write
@@ -17,6 +17,9 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Scan
+        env:
+          FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
+          FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
         run: |
           HIST=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%H%M)" -ge 1040 ]; then HIST="--history history.json --base base.json"; fi
