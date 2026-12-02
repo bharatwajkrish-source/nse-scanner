@@ -1,8 +1,17 @@
 name: NSE scan
 on:
   schedule:
-    - cron: "7,27,47 4-10 * * 1-5"   # every 20 min (off-peak minutes), ~9:30 AM to 4:20 PM IST, Mon-Fri
-  workflow_dispatch: {}
+    - cron: "7,27,47 4-10 * * 1-5"   # GitHub's own timer (often late) - kept as a backup
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: "Keep scanning every ~10 min until 4:20 PM IST (start once in the morning)"
+        type: boolean
+        default: false
+      full:
+        description: "Also rebuild history.json and base.json (tick only when needed)"
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -10,32 +19,50 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - name: Scan
+      - name: Scan and save
         env:
           FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
           FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
-        run: |
-          HIST=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$(date -u +%H%M)" -ge 1040 ]; then HIST="--history history.json --base base.json"; fi
-          python scan.py --json results.json --charts charts.json --journal journal.json $HIST --out gainers.csv
-      - name: Commit results
+          LOOP: ${{ github.event.inputs.loop }}
+          FULL: ${{ github.event.inputs.full }}
         run: |
           git config user.name "scanner-bot"
           git config user.email "bot@users.noreply.github.com"
-          mkdir -p /tmp/out && cp -f results.json charts.json journal.json history.json base.json /tmp/out/ 2>/dev/null || true
-          for i in 1 2 3 4; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp -f /tmp/out/* .
-            git add results.json charts.json journal.json history.json base.json
-            git diff --staged --quiet && break
-            git commit -m "Update results [skip ci]"
-            git push && break
-            sleep 6
-          done
+
+          run_once() {
+            HIST=""
+            if [ "$FULL" = "true" ] || [ "$(date -u +%H%M)" -ge 1040 ]; then HIST="--history history.json --base base.json"; fi
+            python scan.py --json results.json --charts charts.json --journal journal.json $HIST --out gainers.csv || return 0
+            rm -rf /tmp/out && mkdir -p /tmp/out && cp -f results.json charts.json journal.json history.json base.json /tmp/out/ 2>/dev/null || true
+            for i in 1 2 3 4; do
+              git fetch origin main
+              git reset --hard origin/main
+              cp -f /tmp/out/* .
+              git add results.json charts.json journal.json history.json base.json
+              git diff --staged --quiet && break
+              git commit -m "Update results [skip ci]"
+              git push && break
+              sleep 6
+            done
+          }
+
+          if [ "$LOOP" = "true" ]; then
+            END=$(date -u -d "10:50" +%s)               # 4:20 PM IST
+            LIMIT=$(( $(date +%s) + 19800 ))            # stay under GitHub's 6-hour job limit
+            [ "$LIMIT" -lt "$END" ] && END=$LIMIT
+            while true; do
+              run_once
+              [ "$(date +%s)" -ge "$END" ] && break
+              sleep 240
+              [ "$(date +%s)" -ge "$END" ] && break
+            done
+          else
+            run_once
+          fi
