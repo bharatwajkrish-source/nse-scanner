@@ -25,7 +25,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
 .compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(25),:nth-child(26)){display:none}
-#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style></head><body>
+#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style></head><body>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
@@ -94,9 +94,10 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div id="cb" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
 <button data-k="3">3 min</button><button data-k="5">5 min</button><button data-k="15">15 min</button><button data-k="60">60 min</button><button data-k="D" class="on">Day</button><button data-k="W">Week</button><button data-k="M">Month</button><button data-k="Y">1 Year</button></div>
 <div id="cst" style="color:var(--mut);font-size:12px;margin-bottom:4px"></div>
-<div id="chv"></div>
+<div id="zb" style="display:flex;gap:6px;margin-bottom:4px"><button data-z="in">+</button><button data-z="out">−</button><button data-z="l">◀</button><button data-z="r">▶</button><button data-z="all">Reset</button></div>
+<div id="chv" style="touch-action:pan-y;user-select:none"></div>
 <div id="chh" style="color:var(--mut);font-size:12px;min-height:18px;margin-top:4px">Tap the chart to see the values of a candle.</div>
-<p style="color:var(--mut);font-size:12px;margin:6px 0 0">Daily, weekly, monthly and 1-year candles are available for every stock (from the scan's own data). 3 / 5 / 15 / 60-minute candles are prepared for the day's top non-F&amp;O gainers (up 3%+) only. <a id="tvl" href="https://www.tradingview.com/chart/" target="_blank" rel="noopener">Open in TradingView</a> for any other stock or live NSE data on your own plan. A chart is a view, not advice.</p></div>
+<p style="color:var(--mut);font-size:12px;margin:6px 0 0">Pinch, double-tap or use + / − to zoom; drag to move left or right. <a id="tvl" href="https://www.tradingview.com/chart/" target="_blank" rel="noopener">Open in TradingView</a></p></div>
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="s" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgs" hidden></div></div></div>
 <div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
@@ -398,11 +399,18 @@ function toBars(S){const o=[];S.dates.forEach((d,i)=>{if(S.c[i]!=null&&S.o[i]!=n
 function patchToday(bars,row){if(!row||!row.date||row.high==null||row.open==null||!bars.length)return;const L=bars[bars.length-1];
   if(row.date>L.t)bars.push({t:row.date,o:row.open,h:row.high,l:row.low,c:row.close,v:row.volume||0});
   else if(row.date===L.t){L.c=row.close;L.h=Math.max(L.h,row.high);L.l=Math.min(L.l,row.low);if(row.volume>L.v)L.v=row.volume}}
-function show(bars,ov,hl,title){
+let FULL=null,VW={n:0,e:0};
+function draw(){
+  if(!FULL)return;const N=FULL.bars.length;VW.n=Math.max(8,Math.min(N,VW.n));VW.e=Math.max(VW.n,Math.min(N,VW.e));
+  const s=VW.e-VW.n,bars=FULL.bars.slice(s,VW.e);
   const T=bars.map(b=>b.t),O=bars.map(b=>b.o),H=bars.map(b=>b.h),L=bars.map(b=>b.l),C=bars.map(b=>b.c),V=bars.map(b=>b.v);
-  const f=a=>a.slice(-bars.length);
-  $('chv').innerHTML=chartSVG(T,O,H,L,C,V,ov.map(o=>({a:f(o.a),cls:o.cls})),hl,false);MY=CHS;
+  $('chv').innerHTML=chartSVG(T,O,H,L,C,V,FULL.ov.map(o=>({a:o.a.slice(s,VW.e),cls:o.cls})),FULL.hl,false);MY=CHS}
+function show(bars,ov,hl,title){
+  ov=ov.map(o=>({a:o.a.slice(-bars.length),cls:o.cls}));FULL={bars,ov,hl};VW={n:bars.length,e:bars.length};draw();
   say(title);const l=bars[bars.length-1];hint(`Last candle ${l.t}: O ${l.o.toFixed(2)}  H ${l.h.toFixed(2)}  L ${l.l.toFixed(2)}  C ${l.c.toFixed(2)}  Vol ${l.v.toLocaleString('en-IN')} · tap the chart for other candles`)}
+function zoom(f,ctr){if(!FULL)return;const N=FULL.bars.length,s=VW.e-VW.n,c=ctr==null?VW.e-VW.n/2:s+ctr*VW.n;
+  const nn=Math.max(8,Math.min(N,Math.round(VW.n*f)));VW.e=Math.min(N,Math.round(c+nn/2));VW.n=nn;if(VW.e<nn)VW.e=nn;draw()}
+function pan(k){if(!FULL)return;VW.e=Math.max(VW.n,Math.min(FULL.bars.length,VW.e+Math.round(k)));draw()}
 function intra(n,s,row){
   return loadC().then(c=>{
     const m=c.m&&c.m[s],i=c.i&&c.i[s],src=m||i,base=m?1:3;
@@ -443,10 +451,24 @@ $('cb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
 $('cs').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
 $('sgc').addEventListener('pointerdown',()=>setTimeout(go,50));
 $('b').addEventListener('click',e=>{const t=e.target.closest('tr');if(t)$('cs').value=t.firstChild.textContent});
-const hv=e=>{if(!MY)return;const r=e.currentTarget.getBoundingClientRect(),S=MY;
-  const i=Math.max(0,Math.min(S.n-1,Math.floor(((e.clientX-r.left)/r.width*S.W-S.ML)/(S.W-S.ML-S.MR)*S.n)));
+const fr=e=>{const r=$('chv').getBoundingClientRect(),S=MY;return Math.max(0,Math.min(1,((e.clientX-r.left)/r.width*S.W-S.ML)/(S.W-S.ML-S.MR)))};
+const hv=e=>{if(!MY)return;const S=MY,i=Math.max(0,Math.min(S.n-1,Math.floor(fr(e)*S.n)));
   hint(S.line?`${S.T[i]}  close ${S.C[i].toFixed(2)}`:`${S.T[i]}  O ${(+S.O[i]).toFixed(2)}  H ${(+S.H[i]).toFixed(2)}  L ${(+S.L[i]).toFixed(2)}  C ${(+S.C[i]).toFixed(2)}  Vol ${(+S.V[i]).toLocaleString('en-IN')}`)};
-$('chv').addEventListener('pointermove',hv);$('chv').addEventListener('pointerdown',hv);
+const P=new Map();let d0=0,x0=0,moved=false,lastTap=0;
+const el=$('chv');
+el.addEventListener('pointerdown',e=>{if(!MY)return;P.set(e.pointerId,e);x0=e.clientX;moved=false;
+  if(P.size===2){const [a,b]=[...P.values()];d0=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+  const t=Date.now();if(P.size===1&&t-lastTap<350){zoom(0.5,fr(e));lastTap=0}else lastTap=t;hv(e)});
+el.addEventListener('pointermove',e=>{if(!MY||!P.has(e.pointerId))return;P.set(e.pointerId,e);
+  if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    if(d0&&d/d0>1.25){zoom(0.7);d0=d}else if(d0&&d/d0<0.8){zoom(1.4);d0=d}return}
+  const dx=e.clientX-x0,bw=el.getBoundingClientRect().width/Math.max(1,MY.n);
+  if(Math.abs(dx)>bw*1.5&&FULL&&VW.n<FULL.bars.length){pan(-Math.round(dx/bw));x0=e.clientX;moved=true}
+  if(!moved&&e.pointerType==='mouse')hv(e)});
+const up=e=>{P.delete(e.pointerId);d0=0};['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,up));
+el.addEventListener('wheel',e=>{if(!MY)return;e.preventDefault();zoom(e.deltaY<0?0.8:1.25,fr(e))},{passive:false});
+$('zb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const z=b.dataset.z;
+  if(z==='in')zoom(0.6);else if(z==='out')zoom(1.6);else if(z==='l')pan(-VW.n/3);else if(z==='r')pan(VW.n/3);else if(FULL){VW={n:FULL.bars.length,e:FULL.bars.length};draw()}});
 }catch(e){console.error(e)}})();
 suggest('cs','sgc');
 </script>
