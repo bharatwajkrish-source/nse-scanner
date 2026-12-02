@@ -78,7 +78,8 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="row"><div><label>Table view</label><select id="vw"><option value="c">Compact (key columns)</option><option value="f">Full (all columns)</option></select></div></div>
 <div class="bt"><button id="dl">Download CSV</button><button id="rp">Download report</button><button id="ins" hidden>Install app</button></div>
 <div id="n" style="color:var(--mut);font-size:13px;margin-bottom:8px"></div>
-<div class="tw"><table id="mt" class="compact"><thead><tr>
+<div class="tw" id="tws" style="overflow-x:auto;overflow-y:hidden;height:16px;margin-bottom:2px"><div id="twsi" style="height:1px"></div></div>
+<div class="tw" id="twm"><table id="mt" class="compact"><thead><tr>
 <th data-k="symbol">Symbol</th><th data-k="close">Close</th><th data-k="day_%">1D %</th><th data-k="week_%">1W %</th><th data-k="month_%">1M %</th><th data-k="m3_%">3M %</th><th data-k="m6_%">6M %</th><th data-k="year_%">1Y %</th><th data-k="volume">Volume</th><th data-k="rvol">RVOL</th><th data-k="vwap_%">vs VWAP %</th><th data-k="imb">Bid/Ask %</th><th data-k="delta_%">Delta %</th><th data-k="flow">Flow</th><th data-k="sig">Signal</th><th data-k="trend5">Trend 5m</th><th data-k="conf">Conf</th><th data-k="stop">Stop</th><th data-k="target">Target</th><th data-k="rr">R:R</th><th data-k="open">Open</th><th data-k="pat">Open pattern</th><th data-k="op_%">vs Open %</th><th data-k="rsi">RSI 14</th><th data-k="sma20_%">vs 20D avg %</th><th data-k="sma50_%">vs 50D avg %</th>
 </tr></thead><tbody id="b"></tbody></table></div>
 <p style="color:var(--mut);font-size:12px">RVOL = volume ÷ 20-day average. VWAP / Delta / Flow are order-flow <i>proxies</i> built from 5-minute candles (not true bid/ask data), computed only for the top non-F&amp;O day gainers (up 3%+).</p>
@@ -360,4 +361,16 @@ function suggest(inId,boxId){
 suggest('q','sgq');suggest('s','sgs');
 load();setInterval(load,300000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!isLive())load()});
-</script></body></html>
+</script><script>
+(function(){try{
+var top=document.getElementById("tws"),main=document.getElementById("twm"),inner=document.getElementById("twsi"),t=document.getElementById("mt");
+if(!top||!main||!inner||!t)return;
+function size(){inner.style.width=t.scrollWidth+"px";top.style.display=t.scrollWidth>main.clientWidth+2?"block":"none"}
+var lock=false;
+top.addEventListener("scroll",function(){if(lock){lock=false;return}lock=true;main.scrollLeft=top.scrollLeft});
+main.addEventListener("scroll",function(){if(lock){lock=false;return}lock=true;top.scrollLeft=main.scrollLeft});
+if(window.ResizeObserver)new ResizeObserver(size).observe(t);
+window.addEventListener("resize",size);setInterval(size,1500);size();
+}catch(e){}})();
+</script>
+</body></html>
