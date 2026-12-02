@@ -620,6 +620,12 @@ def fetch_chunk(symbols):
             row["avgvol20"] = float(vol.iloc[-21:-1].mean()) if len(vol) > 21 else None
             row["date"] = close.index[-1].date().isoformat()
             row.update(indicators(close))
+            try:   # 52-week high / low from daily candles (about 250 sessions)
+                hh = d["High"].dropna().tail(250); ll = d["Low"].dropna().tail(250)
+                row["hi52"] = round(float(max(hh.max(), close.tail(250).max())), 2) if len(hh) else None
+                row["lo52"] = round(float(min(ll.min(), close.tail(250).min())), 2) if len(ll) else None
+            except Exception:
+                row["hi52"], row["lo52"] = None, None
             for k, col in (("open", "Open"), ("high", "High"), ("low", "Low")):
                 try:
                     x = d[col].loc[close.index[-1]]
