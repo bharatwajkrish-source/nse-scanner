@@ -576,6 +576,7 @@ def fetch_chunk(symbols):
                     r = r[r.index > d["Close"].dropna().index[-1]]
                     if len(r):
                         d = pd.concat([d, r[[c for c in d.columns if c in r.columns]]])
+                    d = d[~d.index.duplicated(keep="last")].sort_index()   # one row per date
                 except Exception:
                     pass
             if intra is not None and t in gap:
