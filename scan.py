@@ -515,6 +515,25 @@ def drop_stale(df):
     return df[~stale].reset_index(drop=True), latest
 
 
+def indicators(close):
+    """RSI(14, Wilder) and 20/50-day simple averages from daily closes (latest values)."""
+    c = close.dropna()
+    out = {"rsi": None, "sma20": None, "sma50": None}
+    if len(c) >= 15:
+        v = c.to_numpy(dtype=float)
+        dlt = v[1:] - v[:-1]
+        gain, loss = dlt.clip(min=0), (-dlt).clip(min=0)
+        ag, al = gain[:14].mean(), loss[:14].mean()       # Wilder: seed with a simple average
+        for g_, l_ in zip(gain[14:], loss[14:]):
+            ag, al = (ag * 13 + g_) / 14, (al * 13 + l_) / 14
+        out["rsi"] = 100.0 if al == 0 else round(float(100 - 100 / (1 + ag / al)), 1)
+    if len(c) >= 20:
+        out["sma20"] = round(float(c.tail(20).mean()), 2)
+    if len(c) >= 50:
+        out["sma50"] = round(float(c.tail(50).mean()), 2)
+    return out
+
+
 def fill_from_intraday(d, intra):
     """Yahoo sometimes returns the newest daily row with Volume but an empty Close.
     Rebuild that row from the same day's intraday candles."""
@@ -600,6 +619,7 @@ def fetch_chunk(symbols):
             row["volume"] = int(vol.iloc[-1]) if len(vol) else 0
             row["avgvol20"] = float(vol.iloc[-21:-1].mean()) if len(vol) > 21 else None
             row["date"] = close.index[-1].date().isoformat()
+            row.update(indicators(close))
             for k, col in (("open", "Open"), ("high", "High"), ("low", "Low")):
                 try:
                     x = d[col].loc[close.index[-1]]
