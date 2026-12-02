@@ -464,6 +464,10 @@ def apply_quotes(df, hist, quotes):
     """Overwrite close / 1D / period % / volume with live Fyers prices for stocks that traded on a session
     newer than (or equal to) the one Yahoo has."""
     changed = 0
+    now = datetime.now(IST)
+    pre_open = (now.hour, now.minute) < (9, 16)   # before the session starts, Fyers echoes yesterday's prices
+    if pre_open:
+        print("Market has not opened yet - Fyers quotes dated today are ignored (they only repeat yesterday's data).")
     num = ["close", "day_%"] + list(PERIODS)
     df[num] = df[num].astype("float64")
     df["date"] = df["date"].astype(object)
@@ -478,6 +482,8 @@ def apply_quotes(df, hist, quotes):
             continue
         c = c.dropna()
         if not len(c) or q["date"] < c.index[-1].date():
+            continue
+        if pre_open and q["date"] == now.date():
             continue
         prior = c[[x < q["date"] for x in c.index.date]]
         if len(prior) < 6:
@@ -721,6 +727,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-    
-        
