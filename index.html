@@ -92,10 +92,11 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="card" id="chc"><b>Chart</b><span style="color:var(--mut);font-size:12px"> — type a symbol, pick the candle size</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="cs" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgc" hidden></div></div></div></div>
 <div id="cb" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
-<button data-i="3" data-r="1D">3 min</button><button data-i="5" data-r="1D">5 min</button><button data-i="15" data-r="5D">15 min</button><button data-i="60" data-r="1M">60 min</button><button data-i="D" data-r="6M">Day</button><button data-i="W" data-r="12M">Week</button><button data-i="M" data-r="60M">Month</button><button data-i="D" data-r="12M" data-y="1">1 Year</button></div>
-<div id="cst" style="color:var(--mut);font-size:12px;margin-bottom:6px"></div>
-<div id="tvc" style="height:520px"></div>
-<p style="color:var(--mut);font-size:12px;margin:6px 0 0">Chart by TradingView. The free widget may be delayed on NSE. <a id="tvl" href="https://www.tradingview.com/chart/" target="_blank" rel="noopener">Open in TradingView</a> for your own plan's data. A chart is a view, not advice.</p></div>
+<button data-k="3">3 min</button><button data-k="5">5 min</button><button data-k="15">15 min</button><button data-k="60">60 min</button><button data-k="D" class="on">Day</button><button data-k="W">Week</button><button data-k="M">Month</button><button data-k="Y">1 Year</button></div>
+<div id="cst" style="color:var(--mut);font-size:12px;margin-bottom:4px"></div>
+<div id="chv"></div>
+<div id="chh" style="color:var(--mut);font-size:12px;min-height:18px;margin-top:4px">Tap the chart to see the values of a candle.</div>
+<p style="color:var(--mut);font-size:12px;margin:6px 0 0">Daily, weekly, monthly and 1-year candles are available for every stock (from the scan's own data). 3 / 5 / 15 / 60-minute candles are prepared for the day's top non-F&amp;O gainers (up 3%+) only. <a id="tvl" href="https://www.tradingview.com/chart/" target="_blank" rel="noopener">Open in TradingView</a> for any other stock or live NSE data on your own plan. A chart is a view, not advice.</p></div>
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="s" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgs" hidden></div></div></div>
 <div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
@@ -386,28 +387,67 @@ window.addEventListener("resize",size);setInterval(size,1500);size();
 </script>
 <script>
 (function(){try{
-var cur={i:"D",r:"6M"},sym="",tvOk=null;
-function ld(cb){if(window.TradingView)return cb();var s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";s.onload=cb;s.onerror=function(){document.getElementById("cst").textContent="Could not load the chart. Check your internet, or use Open in TradingView."};document.head.appendChild(s)}
-function tvs(x){return "NSE:"+x.replace(/-/g,"_")}
-function draw(){
-  if(!sym){document.getElementById("cst").textContent="Type a stock symbol first.";return}
-  document.getElementById("tvl").href="https://www.tradingview.com/chart/?symbol="+encodeURIComponent(tvs(sym))+"&interval="+cur.i;
-  document.getElementById("cst").textContent=sym+" - candle: "+(document.querySelector('#cb button.on')||{textContent:""}).textContent;
-  ld(function(){
-    document.getElementById("tvc").innerHTML="";
-    var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;
-    new TradingView.widget({container_id:"tvc",autosize:true,symbol:tvs(sym),interval:cur.i,range:cur.r,timezone:"Asia/Kolkata",theme:dark?"dark":"light",style:"1",locale:"en",allow_symbol_change:false,hide_side_toolbar:false,withdateranges:true,studies:["MASimple@tv-basicstudies","RSI@tv-basicstudies","Volume@tv-basicstudies"]});
-  });
-}
-function go(){var v=document.getElementById("cs").value.trim().toUpperCase();if(v){sym=v;draw()}}
-document.getElementById("cb").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
-  [].forEach.call(document.querySelectorAll("#cb button"),function(x){x.classList.remove("on")});b.classList.add("on");
-  cur={i:b.dataset.i,r:b.dataset.r};go()});
-document.getElementById("cs").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go()}});
-document.getElementById("sgc").addEventListener("pointerdown",function(){setTimeout(go,50)});
-document.getElementById("b").addEventListener("click",function(e){var t=e.target.closest("tr");if(t)document.getElementById("cs").value=t.firstChild.textContent});
-document.querySelector('#cb button[data-i="D"]').classList.add("on");
-}catch(e){}})();
+const RAWO='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/ohlc/';
+let K='D',sym='',OC={},MY=null;
+const fj=(u,l)=>fetch(u+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch(l+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}));
+const loadO=s=>{const g=/^[A-Z]/.test(s)?s[0]:'_';return OC[g]?Promise.resolve(OC[g]):fj(RAWO+g+'.json','ohlc/'+g+'.json').then(j=>OC[g]=j)};
+const say=t=>$('cst').textContent=t,hint=t=>$('chh').textContent=t;
+function agg(bars,keyf){const out=[];let cur=null,ck=null;for(const b of bars){const k=keyf(b);if(k!==ck){cur={t:b.t,o:b.o,h:b.h,l:b.l,c:b.c,v:b.v};out.push(cur);ck=k}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c;cur.v+=b.v}}return out}
+function weekKey(d){const t=new Date(d+'T00:00:00Z'),w=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-w);return t.toISOString().slice(0,10)}
+function toBars(S){const o=[];S.dates.forEach((d,i)=>{if(S.c[i]!=null&&S.o[i]!=null&&S.h[i]!=null&&S.l[i]!=null)o.push({t:d,o:S.o[i],h:S.h[i],l:S.l[i],c:S.c[i],v:S.v[i]||0})});return o}
+function patchToday(bars,row){if(!row||!row.date||row.high==null||row.open==null||!bars.length)return;const L=bars[bars.length-1];
+  if(row.date>L.t)bars.push({t:row.date,o:row.open,h:row.high,l:row.low,c:row.close,v:row.volume||0});
+  else if(row.date===L.t){L.c=row.close;L.h=Math.max(L.h,row.high);L.l=Math.min(L.l,row.low);if(row.volume>L.v)L.v=row.volume}}
+function show(bars,ov,hl,title){
+  const T=bars.map(b=>b.t),O=bars.map(b=>b.o),H=bars.map(b=>b.h),L=bars.map(b=>b.l),C=bars.map(b=>b.c),V=bars.map(b=>b.v);
+  const f=a=>a.slice(-bars.length);
+  $('chv').innerHTML=chartSVG(T,O,H,L,C,V,ov.map(o=>({a:f(o.a),cls:o.cls})),hl,false);MY=CHS;
+  say(title);const l=bars[bars.length-1];hint(`Last candle ${l.t}: O ${l.o.toFixed(2)}  H ${l.h.toFixed(2)}  L ${l.l.toFixed(2)}  C ${l.c.toFixed(2)}  Vol ${l.v.toLocaleString('en-IN')} · tap the chart for other candles`)}
+function intra(n,s,row){
+  return loadC().then(c=>{
+    const m=c.m&&c.m[s],i=c.i&&c.i[s],src=m||i,base=m?1:3;
+    if(!src){say('Intraday candles are prepared only for the day\'s top non-F&O gainers (up 3%+), and '+s+' is not one of them right now. Use Day / Week / Month, or Open in TradingView.');$('chv').innerHTML='';hint('');return}
+    if(n%base){say('This stock only has 3-minute candles in the current data; pick 3, 15 or 60 min.');$('chv').innerHTML='';return}
+    let bars=src.t.map((t,j)=>({t,o:src.o[j],h:src.h[j],l:src.l[j],c:src.c[j],v:src.v[j]||0,m:+t.slice(0,2)*60+ +t.slice(3)-555})).filter(b=>b.m>=0&&b.c!=null);
+    bars=agg(bars,b=>Math.floor(b.m/n));
+    let cv=0,cvv=0;const vw=bars.map(b=>{const tp=(b.h+b.l+b.c)/3;cv+=tp*b.v;cvv+=b.v;return cvv?cv/cvv:null});
+    const pc=row&&row['day_%']!=null?row.close/(1+row['day_%']/100):null,hl=pc?[{y:pc,cls:'cg',name:'prev close'}]:[];
+    show(bars,[{a:vw,cls:'cw'}],hl,`${s} · ${n}-minute candles, latest session · yellow line = VWAP`+(pc?' · grey dashed = previous close':'')+(c.ts?' · data from '+new Date(c.ts).toLocaleTimeString():''))})}
+function daily(s,row){
+  return loadO(s).then(J=>{
+    const S=J.s[s];if(!S)throw 0;let bars=toBars({dates:J.dates,...S});patchToday(bars,row);
+    if(bars.length<3)throw 0;
+    let nb=bars,ov=[],title,k=nb.length;
+    const sm=(a,n)=>a.map((_,i)=>i+1<n?null:a.slice(i+1-n,i+1).reduce((x,y)=>x+y,0)/n);
+    if(K==='W'){nb=agg(bars,b=>weekKey(b.t));const cc=nb.map(b=>b.c);ov=[{a:sm(cc,10),cls:'c20'},{a:sm(cc,20),cls:'c50'}];title=s+' · weekly candles · yellow = 10-week average · purple = 20-week average'}
+    else if(K==='M'){nb=agg(bars,b=>b.t.slice(0,7));title=s+' · monthly candles (about 1 year of data)'}
+    else{const cc=bars.map(b=>b.c);ov=[{a:sm(cc,20),cls:'c20'},{a:sm(cc,50),cls:'c50'}];k=K==='Y'?bars.length:Math.min(120,bars.length);
+      title=s+(K==='Y'?' · 1 year of daily candles':' · daily candles (last 120 sessions)')+' · yellow = 20-day average · purple = 50-day average'}
+    const view=nb.slice(-k),pl=row&&row.atr&&(K==='D'||K==='Y')?calc(row):null,hl=[];
+    if(pl&&pl.stop!=null){hl.push({y:pl.stop,cls:'cs',name:'stop'},{y:pl.target,cls:'ct',name:'target'});title+=' · dashed red = stop, green = target'}
+    ov=ov.map(o=>({a:o.a.slice(-view.length),cls:o.cls}));
+    show(view,ov,hl,title)})}
+function fallback(s){
+  return loadH().then(h=>{const c=h.closes[s];if(!c){say(s+' not found.');$('chv').innerHTML='';return}
+    const P=h.dates.map((d,i)=>[d,c[i]]).filter(p=>p[1]!=null).slice(-250);
+    $('chv').innerHTML=chartSVG(P.map(p=>p[0]),null,null,null,P.map(p=>p[1]),null,[],[],true);MY=CHS;
+    say(s+' · daily closes only (candle data for all stocks appears after the next full scan run)');hint('')})}
+function go(){
+  const v=$('cs').value.trim().toUpperCase();if(!v){say('Type a stock symbol first.');return}
+  sym=v;$('tvl').href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent('NSE:'+sym.replace(/-/g,'_'));
+  const row=(scanAll.find(x=>x.symbol===sym))||all.find(x=>x.symbol===sym);say('Loading '+sym+'…');
+  if(/^\d+$/.test(K)||K==='60')intra(+K,sym,row).catch(()=>say('Could not load intraday data.'));
+  else daily(sym,row).catch(()=>fallback(sym).catch(()=>say('No data for '+sym+' yet — run the GitHub Action once.')))}
+$('cb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  document.querySelectorAll('#cb button').forEach(x=>x.classList.remove('on'));b.classList.add('on');K=b.dataset.k;go()});
+$('cs').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}});
+$('sgc').addEventListener('pointerdown',()=>setTimeout(go,50));
+$('b').addEventListener('click',e=>{const t=e.target.closest('tr');if(t)$('cs').value=t.firstChild.textContent});
+const hv=e=>{if(!MY)return;const r=e.currentTarget.getBoundingClientRect(),S=MY;
+  const i=Math.max(0,Math.min(S.n-1,Math.floor(((e.clientX-r.left)/r.width*S.W-S.ML)/(S.W-S.ML-S.MR)*S.n)));
+  hint(S.line?`${S.T[i]}  close ${S.C[i].toFixed(2)}`:`${S.T[i]}  O ${(+S.O[i]).toFixed(2)}  H ${(+S.H[i]).toFixed(2)}  L ${(+S.L[i]).toFixed(2)}  C ${(+S.C[i]).toFixed(2)}  Vol ${(+S.V[i]).toLocaleString('en-IN')}`)};
+$('chv').addEventListener('pointermove',hv);$('chv').addEventListener('pointerdown',hv);
+}catch(e){console.error(e)}})();
 suggest('cs','sgc');
 </script>
 </body></html>

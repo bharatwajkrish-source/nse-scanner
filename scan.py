@@ -97,13 +97,16 @@ def load_fo(path=None):
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
+OHLC = {}   # daily candles per symbol (filled by fetch_chunk, written to ohlc.json)
+
+
 def _bars(d, rule):
     """Resample 1-minute candles into larger candles (e.g. 3 minutes)."""
     return (d.resample(rule).agg({"Open": "first", "High": "max", "Low": "min",
                                   "Close": "last", "Volume": "sum"}).dropna(subset=["Close"]))
 
 
-def intraday_flow(symbols, store=None):
+def intraday_flow(symbols, store=None, store1=None):
     """Order-flow PROXIES (not true bid/ask data).
     Scanner timeframe: 3-minute candles built from 1-minute data (falls back to 5-minute).
     Trend confirmation: 5-minute EMA9 / EMA20. Returns {symbol: {...}}."""
@@ -138,6 +141,8 @@ def intraday_flow(symbols, store=None):
                         bars, tf = b3, 3
                 if bars is None or not len(bars):
                     continue
+                if store1 is not None and b1 is not None and len(b1):
+                    store1[s] = b1[b1.index.date == b1.index[-1].date()]   # 1-minute candles for the chart page
                 day = bars[bars.index.date == bars.index[-1].date()]
                 if len(day) < 3:
                     continue
@@ -267,9 +272,48 @@ def _num(x, nd=2):
     return None if pd.isna(x) else round(float(x), nd)
 
 
-def write_charts(path, bars, daily, symbols):
+def write_ohlc(folder):
+    """ohlc/<first letter>.json: ~1 year of daily candles for EVERY stock (chart page loads only the file it needs).
+    Rewritten once per trading day (and once more after the close) so the repository does not bloat."""
+    if not OHLC:
+        return
+    os.makedirs(folder, exist_ok=True)
+    cols = {f: pd.DataFrame({s: d[f] for s, d in OHLC.items()}).sort_index().tail(250)
+            for f in ("Open", "High", "Low", "Close", "Volume")}
+    idx = cols["Close"].index
+    last = idx[-1].date().isoformat()
+    now = datetime.now(IST)
+    final = now.date().isoformat() == last and (now.hour, now.minute) >= (15, 35)
+    meta = os.path.join(folder, "meta.json")
+    try:
+        with open(meta) as f:
+            old = json.load(f)
+        if old.get("last") == last and (old.get("final") or not final):
+            print(f"ohlc already holds {last}; not rewritten.")
+            return
+    except Exception:
+        pass
+
+    def lst(df, c, ints=False):
+        return [None if x != x else (int(x) if ints else round(float(x), 2)) for x in df[c].tolist()]
+    groups = {}
+    for sym in cols["Close"].columns:
+        g = sym[0].upper() if sym[:1].isalpha() else "_"
+        groups.setdefault(g, {})[sym] = {"o": lst(cols["Open"], sym), "h": lst(cols["High"], sym),
+                                         "l": lst(cols["Low"], sym), "c": lst(cols["Close"], sym),
+                                         "v": lst(cols["Volume"], sym, True)}
+    dates = [x.date().isoformat() for x in idx]
+    for g, body in groups.items():
+        with open(os.path.join(folder, g + ".json"), "w") as f:
+            json.dump({"dates": dates, "s": body}, f, separators=(",", ":"))
+    with open(meta, "w") as f:
+        json.dump({"last": last, "final": final, "files": sorted(groups)}, f)
+    print(f"Wrote ohlc/: {sum(len(b) for b in groups.values())} stocks x {len(idx)} sessions in {len(groups)} files (last {last}, final={final})")
+
+
+def write_charts(path, bars, daily, symbols, m1=None):
     """charts.json for the web app: daily candles (~100 sessions) + today's intraday candles + VWAP."""
-    out = {"ts": datetime.now(IST).isoformat(), "d": {}, "i": {}}
+    out = {"ts": datetime.now(IST).isoformat(), "d": {}, "i": {}, "m": {}}
     for s in symbols:
         d = daily.get(s)
         if d is not None and len(d):
@@ -286,6 +330,12 @@ def write_charts(path, bars, daily, symbols):
                            "o": [_num(x) for x in b["Open"]], "h": [_num(x) for x in b["High"]],
                            "l": [_num(x) for x in b["Low"]], "c": [_num(x) for x in b["Close"]],
                            "v": [int(x) if x == x else 0 for x in b["Volume"]], "w": [_num(x) for x in vw]}
+        m = (m1 or {}).get(s)
+        if m is not None and len(m):
+            out["m"][s] = {"t": [x.strftime("%H:%M") for x in m.index],
+                           "o": [_num(x) for x in m["Open"]], "h": [_num(x) for x in m["High"]],
+                           "l": [_num(x) for x in m["Low"]], "c": [_num(x) for x in m["Close"]],
+                           "v": [int(x) if x == x else 0 for x in m["Volume"]]}
     with open(path, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"Wrote charts for {len(out['d'])} daily / {len(out['i'])} intraday stocks to {path}")
@@ -607,6 +657,7 @@ def fetch_chunk(symbols):
             if len(close) < 6:
                 continue
             hist[s] = d["Close"]
+            OHLC[s] = d[["Open", "High", "Low", "Close", "Volume"]].tail(252)
             last = close.iloc[-1]
             vol = d["Volume"].dropna()
             row = {
@@ -650,6 +701,7 @@ def main():
     ap.add_argument("--fo-file", default=None, help="text file of F&O symbols (one per line) if NSE download fails")
     ap.add_argument("--journal", default=None, help="track-record journal file (journal.json)")
     ap.add_argument("--charts", default=None, help="write charts.json (candles + VWAP) for the web app")
+    ap.add_argument("--ohlc", default=None, help="folder for ohlc/*.json (daily candles for every stock) for the chart page")
     ap.add_argument("--base", default=None, help="write base.json for the live Netlify function")
     ap.add_argument("--json", default=None, help="write ALL rows to this JSON file (for the web app)")
     a = ap.parse_args()
@@ -691,15 +743,15 @@ def main():
         [float("inf")], float("nan")).round(2)
     avgvol = dict(zip(df["symbol"], pd.to_numeric(df["avgvol20"], errors="coerce")))
     df = df.drop(columns=["avgvol20"])
-    bars, dly, chart_syms = {}, {}, []
+    bars, dly, m1, chart_syms = {}, {}, {}, []
     try:
         cand = df[df["day_%"] >= 3]
         if fo:
             cand = cand[cand["fo"] == False]  # noqa: E712
         cand = cand.sort_values("day_%", ascending=False).head(80)
-        chart_syms = list(cand["symbol"])[:40]
+        chart_syms = list(cand["symbol"])
         print(f"Fetching 5-minute data for {len(cand)} candidates (order-flow proxies)...")
-        fl = intraday_flow(list(cand["symbol"]), bars)
+        fl = intraday_flow(list(cand["symbol"]), bars, m1)
         lv = daily_levels(list(cand["symbol"]), dly)
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
@@ -715,7 +767,7 @@ def main():
             print(f"WARNING: journal not updated ({e})")
     if a.charts and (bars or dly):
         try:
-            write_charts(a.charts, bars, dly, chart_syms)
+            write_charts(a.charts, bars, dly, chart_syms, m1)
         except Exception as e:
             print(f"WARNING: charts.json not written ({e})")
 
@@ -737,6 +789,11 @@ def main():
             json.dump({"dates": [d.date().isoformat() for d in H.index],
                        "closes": {c: H[c].tolist() for c in H.columns}}, f, separators=(",", ":"))
         print(f"Wrote history for {H.shape[1]} stocks to {a.history}")
+        if a.ohlc:
+            try:
+                write_ohlc(a.ohlc)
+            except Exception as e:
+                print(f"WARNING: ohlc.json not written ({e})")
 
     d_ok, w_ok = df["day_%"] >= a.day, df["week_%"] >= a.week
     mask = {"or": d_ok | w_ok, "and": d_ok & w_ok, "day": d_ok, "week": w_ok}[a.mode]
