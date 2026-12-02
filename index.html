@@ -25,7 +25,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
 .compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(25),:nth-child(26)){display:none}
-</style></head><body>
+#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style></head><body>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
@@ -89,6 +89,13 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <p style="color:var(--mut);font-size:12px"><b>Conf</b> = confirmations met out of 4: RVOL ≥ threshold (1.5x), delta positive, price above VWAP, 5-minute trend up. They are confirmations, not all-at-once triggers — the plan passes when enough of them (3 by default) agree <i>and</i> reward:risk is at least 1:2. Scanner candles are 3-minute (built from 1-minute data), trend is on 5-minute candles. Stop, target and R:R are estimates from daily candles, not a recommendation.</p>
 <details class="card" id="tj"><summary style="cursor:pointer"><b>Track record</b><span style="color:var(--mut);font-size:12px"> — how past signals performed</span></summary>
 <div id="tjb" style="margin-top:8px;font-size:13px">Loading…</div></details>
+<div class="card" id="chc"><b>Chart</b><span style="color:var(--mut);font-size:12px"> — type a symbol, pick the candle size</span>
+<div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="cs" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgc" hidden></div></div></div></div>
+<div id="cb" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
+<button data-i="3" data-r="1D">3 min</button><button data-i="5" data-r="1D">5 min</button><button data-i="15" data-r="5D">15 min</button><button data-i="60" data-r="1M">60 min</button><button data-i="D" data-r="6M">Day</button><button data-i="W" data-r="12M">Week</button><button data-i="M" data-r="60M">Month</button><button data-i="D" data-r="12M" data-y="1">1 Year</button></div>
+<div id="cst" style="color:var(--mut);font-size:12px;margin-bottom:6px"></div>
+<div id="tvc" style="height:520px"></div>
+<p style="color:var(--mut);font-size:12px;margin:6px 0 0">Chart by TradingView. The free widget may be delayed on NSE. <a id="tvl" href="https://www.tradingview.com/chart/" target="_blank" rel="noopener">Open in TradingView</a> for your own plan's data. A chart is a view, not advice.</p></div>
 <div class="card" id="dw"><b>Day-wise performance</b><span style="color:var(--mut);font-size:12px"> — tap a stock above or type a symbol</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="s" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgs" hidden></div></div></div>
 <div><label>Period</label><select id="p"><option value="5">1 week</option><option value="21" selected>1 month</option><option value="63">3 months</option><option value="126">6 months</option><option value="250">1 year</option></select></div></div>
@@ -376,5 +383,31 @@ main.addEventListener("scroll",function(){if(lock){lock=false;return}lock=true;t
 if(window.ResizeObserver)new ResizeObserver(size).observe(t);
 window.addEventListener("resize",size);setInterval(size,1500);size();
 }catch(e){}})();
+</script>
+<script>
+(function(){try{
+var cur={i:"D",r:"6M"},sym="",tvOk=null;
+function ld(cb){if(window.TradingView)return cb();var s=document.createElement("script");s.src="https://s3.tradingview.com/tv.js";s.onload=cb;s.onerror=function(){document.getElementById("cst").textContent="Could not load the chart. Check your internet, or use Open in TradingView."};document.head.appendChild(s)}
+function tvs(x){return "NSE:"+x.replace(/-/g,"_")}
+function draw(){
+  if(!sym){document.getElementById("cst").textContent="Type a stock symbol first.";return}
+  document.getElementById("tvl").href="https://www.tradingview.com/chart/?symbol="+encodeURIComponent(tvs(sym))+"&interval="+cur.i;
+  document.getElementById("cst").textContent=sym+" - candle: "+(document.querySelector('#cb button.on')||{textContent:""}).textContent;
+  ld(function(){
+    document.getElementById("tvc").innerHTML="";
+    var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;
+    new TradingView.widget({container_id:"tvc",autosize:true,symbol:tvs(sym),interval:cur.i,range:cur.r,timezone:"Asia/Kolkata",theme:dark?"dark":"light",style:"1",locale:"en",allow_symbol_change:false,hide_side_toolbar:false,withdateranges:true,studies:["MASimple@tv-basicstudies","RSI@tv-basicstudies","Volume@tv-basicstudies"]});
+  });
+}
+function go(){var v=document.getElementById("cs").value.trim().toUpperCase();if(v){sym=v;draw()}}
+document.getElementById("cb").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+  [].forEach.call(document.querySelectorAll("#cb button"),function(x){x.classList.remove("on")});b.classList.add("on");
+  cur={i:b.dataset.i,r:b.dataset.r};go()});
+document.getElementById("cs").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();go()}});
+document.getElementById("sgc").addEventListener("pointerdown",function(){setTimeout(go,50)});
+document.getElementById("b").addEventListener("click",function(e){var t=e.target.closest("tr");if(t)document.getElementById("cs").value=t.firstChild.textContent});
+document.querySelector('#cb button[data-i="D"]').classList.add("on");
+}catch(e){}})();
+suggest('cs','sgc');
 </script>
 </body></html>
