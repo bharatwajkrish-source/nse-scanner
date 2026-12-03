@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Index option helper for Nifty and Sensex (option BUYING ideas, indicative only).
+
+For each index it works out a direction (Call / Put / Wait) from the index's own movement, then lists the
+ATM, ATM+1, ATM+2 and ATM+3 strikes on the matching side with live premiums from Fyers.
+Needs FYERS_APP_ID and FYERS_TOKEN (same as the stock scan). Writes options.json for options.html.
+"""
+import argparse
+import json
+import os
+import sys
+from datetime import date, datetime, timedelta, timezone
+
+import pandas as pd
+import requests
+
+IST = timezone(timedelta(hours=5, minutes=30))
+FY = "https://api-t1.fyers.in/data"
+INDICES = {
+    "NIFTY": dict(name="Nifty 50", fy_index="NSE:NIFTY50-INDEX", yf="^NSEI", step=50, exch="NSE",
+                  prefix="NIFTY", expiry_weekday=1),      # weekly expiry: Tuesday
+    "SENSEX": dict(name="Sensex", fy_index="BSE:SENSEX-INDEX", yf="^BSESN", step=100, exch="BSE",
+                   prefix="SENSEX", expiry_weekday=3),    # weekly expiry: Thursday
+}
+LEVELS = [("ATM", 0), ("ATM+1", 1), ("ATM+2", 2), ("ATM+3", 3)]
+
+
+# ---------------------------------------------------------------- Fyers helpers
+def fy_get(path, params, app_id, token):
+    r = requests.get(f"{FY}/{path}", headers={"Authorization": f"{app_id}:{token}"}, params=params, timeout=30)
+    return r.json()
+
+
+def fy_quotes(symbols, app_id, token):
+    """{symbol: quote dict} from the Fyers quotes API (max 50 symbols per call)."""
+    out = {}
+    for i in range(0, len(symbols), 50):
+        j = fy_get("quotes", {"symbols": ",".join(symbols[i:i + 50])}, app_id, token)
+        if j.get("s") != "ok" or not isinstance(j.get("d"), list):
+            raise RuntimeError(f"Fyers quotes said: {str(j)[:200]}")
+        for q in j["d"]:
+            if q.get("s") == "ok" and isinstance(q.get("v"), dict):
+                out[q.get("n")] = q["v"]
+    return out
+
+
+def parse_chain(j):
+    """Rows from Fyers' option-chain reply. Tolerant about missing fields."""
+    d = j.get("data") or {}
+    rows = []
+    for o in d.get("optionsChain") or []:
+        ot, k = o.get("option_type"), o.get("strike_price")
+        if ot in ("CE", "PE") and k and float(k) > 0:
+            rows.append(dict(type=ot, strike=float(k), symbol=o.get("symbol"), ltp=o.get("ltp"), bid=o.get("bid"),
+                             ask=o.get("ask"), oi=o.get("oi"), oich=o.get("oich"), vol=o.get("volume")))
+    exp = [e.get("date") for e in d.get("expiryData") or [] if e.get("date")]
+    return rows, exp
+
+
+def fy_chain(index_symbol, app_id, token, count=10):
+    j = fy_get("options-chain-v3", {"symbol": index_symbol, "strikecount": count}, app_id, token)
+    if j.get("s") != "ok" and j.get("code") != 200:
+        raise RuntimeError(f"Fyers option chain said: {str(j)[:200]}")
+    return parse_chain(j)
+
+
+# ---------------------------------------------------------------- symbol building (fallback)
+def next_expiry(weekday, now):
+    d = now.date()
+    while d.weekday() != weekday:
+        d += timedelta(1)
+    if d == now.date() and (now.hour, now.minute) >= (15, 30):
+        d += timedelta(7)
+    return d
+
+
+def is_last_of_month(d):
+    return (d + timedelta(7)).month != d.month
+
+
+def opt_symbol(cfg, exp, strike, ot):
+    yy = exp.year % 100
+    if is_last_of_month(exp):
+        mid = f"{yy:02d}{exp.strftime('%b').upper()}"
+    else:
+        m = str(exp.month) if exp.month <= 9 else {10: "O", 11: "N", 12: "D"}[exp.month]
+        mid = f"{yy:02d}{m}{exp.day:02d}"
+    return f"{cfg['exch']}:{cfg['prefix']}{mid}{int(strike)}{ot}"
+
+
+def front_future(cfg, now):
+    """Front-month futures symbol, e.g. NSE:NIFTY26DECFUT (expiry = last weekday of the month)."""
+    y, m = now.year, now.month
+    last = max(d for d in (date(y, m, 1) + timedelta(i) for i in range(31)) if d.month == m and d.weekday() == cfg["expiry_weekday"])
+    if now.date() > last:
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return f"{cfg['exch']}:{cfg['prefix']}{y % 100:02d}{date(y, m, 1).strftime('%b').upper()}FUT"
+
+
+# ---------------------------------------------------------------- indicators
+def ema(v, n):
+    return float(pd.Series(v).ewm(span=n, adjust=False).mean().iloc[-1])
+
+
+def rsi14(v):
+    v = list(map(float, v))
+    if len(v) < 15:
+        return None
+    dl = [b - a for a, b in zip(v, v[1:])]
+    g, l = [max(x, 0) for x in dl], [max(-x, 0) for x in dl]
+    ag, al = sum(g[:14]) / 14, sum(l[:14]) / 14
+    for x, y in zip(g[14:], l[14:]):
+        ag, al = (ag * 13 + x) / 14, (al * 13 + y) / 14
+    return 100.0 if al == 0 else round(100 - 100 / (1 + ag / al), 1)
+
+
+def index_candles(yf_symbol):
+    """5-minute candles (IST) for the last few sessions from Yahoo."""
+    import yfinance as yf
+    d = yf.download(yf_symbol, period="5d", interval="5m", progress=False, auto_adjust=False)
+    if isinstance(d.columns, pd.MultiIndex):
+        d.columns = d.columns.get_level_values(0)
+    d = d.dropna(subset=["Close"])
+    idx = d.index.tz_localize("UTC") if d.index.tz is None else d.index
+    d.index = idx.tz_convert(IST)
+    return d
+
+
+# ---------------------------------------------------------------- signal
+def decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now):
+    bull = bear = 0
+    why = []
+
+    def add(cond_up, cond_dn, up_txt, dn_txt):
+        nonlocal bull, bear
+        if cond_up:
+            bull += 1
+            why.append(("+", up_txt))
+        elif cond_dn:
+            bear += 1
+            why.append(("-", dn_txt))
+        else:
+            why.append(("0", "neutral: " + up_txt.split(" (")[0].lower() + " not decisive"))
+
+    add(orh is not None and spot > orh, orl is not None and spot < orl,
+        f"Above the opening-range high ({orh})", f"Below the opening-range low ({orl})")
+    add(vwap is not None and spot > vwap, vwap is not None and spot < vwap,
+        f"Above VWAP ({vwap})", f"Below VWAP ({vwap})")
+    add(e9 is not None and e9 > e20, e9 is not None and e9 < e20,
+        "5-minute trend up (EMA9 above EMA20)", "5-minute trend down (EMA9 below EMA20)")
+    add(rsi is not None and rsi >= 55, rsi is not None and rsi <= 45,
+        f"RSI strong ({rsi})", f"RSI weak ({rsi})")
+    add(prev is not None and spot > prev, prev is not None and spot < prev,
+        "Above previous close", "Below previous close")
+    hm = (now.hour, now.minute)
+    if hm < (9, 30):
+        return "WAIT", "Opening range still forming (wait until after 9:30)", bull, bear, why
+    if hm >= (14, 45):
+        return "WAIT", "Too late for new buys (option premiums decay fast near the close)", bull, bear, why
+    if bull >= 4 and bear <= 1:
+        return "CE", "Call (CE) bias: buyers in control", bull, bear, why
+    if bear >= 4 and bull <= 1:
+        return "PE", "Put (PE) bias: sellers in control", bull, bear, why
+    return "WAIT", "Mixed signals - no clear direction", bull, bear, why
+
+
+def pick_rows(rows, atm, step, side):
+    """ATM, ATM+1.. ATM+3 on one side (CE: higher strikes, PE: lower strikes)."""
+    out = []
+    for label, n in LEVELS:
+        strike = atm + n * step if side == "CE" else atm - n * step
+        m = [r for r in rows if r["type"] == side and abs(r["strike"] - strike) < 1e-6]
+        row = dict(m[0]) if m else {"symbol": None}
+        row.update(level=label, strike=strike)
+        out.append(row)
+    return out
+
+
+SL_PTS, T1_PTS, T2_PTS = 36, 54, 72   # option premium points
+
+
+def plan(r, side, spot, orh, orl, vwap):
+    ask = r.get("ask") or 0
+    ltp = r.get("ltp") or 0
+    entry = ask if ask else ltp
+    if not entry:
+        return {}
+    if side == "CE":
+        below = [x for x in (orl, vwap) if x is not None and x < spot]
+        inval = max(below) if below else orl
+    else:
+        above = [x for x in (orh, vwap) if x is not None and x > spot]
+        inval = min(above) if above else orh
+    bid = r.get("bid") or 0
+    return dict(entry=round(entry, 2), stop=round(max(entry - SL_PTS, 0.05), 2), t1=round(entry + T1_PTS, 2), t2=round(entry + T2_PTS, 2),
+                spot_exit=inval, spread_pct=round((ask - bid) / ask * 100, 1) if ask and bid else None)
+
+
+# ---------------------------------------------------------------- one index
+def run_index(key, cfg, app_id, token, now):
+    res = dict(key=key, name=cfg["name"], step=cfg["step"])
+    d = index_candles(cfg["yf"])
+    day = d[d.index.date == d.index[-1].date()]
+    if not len(day):
+        raise RuntimeError("no candles")
+    res["session"] = day.index[-1].date().isoformat()
+    res["lastbar"] = day.index[-1].strftime("%H:%M")
+    res["stale"] = res["session"] != now.date().isoformat()
+    first = day[(day.index.hour * 60 + day.index.minute) < 570]
+    orh = round(float(first["High"].max()), 2) if len(first) else None
+    orl = round(float(first["Low"].min()), 2) if len(first) else None
+    closes = d["Close"].astype(float).tolist()
+    e9, e20, rsi = ema(closes, 9), ema(closes, 20), rsi14(closes)
+    prev_days = d[d.index.date < day.index[-1].date()]
+    prev = round(float(prev_days["Close"].iloc[-1]), 2) if len(prev_days) else None
+
+    qs = {}
+    fut = front_future(cfg, now)
+    try:
+        qs = fy_quotes([cfg["fy_index"], fut], app_id, token)
+    except Exception as e:
+        res["warning"] = f"Fyers index quote failed ({str(e)[:90]}); using Yahoo prices"
+    iq, fq = qs.get(cfg["fy_index"], {}), qs.get(fut, {})
+    spot = float(iq.get("lp") or day["Close"].iloc[-1])
+    if iq.get("prev_close_price"):
+        prev = round(float(iq["prev_close_price"]), 2)
+    vwap, vsrc = None, ""
+    if fq.get("atp"):
+        vwap, vsrc = round(float(fq["atp"]), 2), "futures average price"
+    else:
+        tp = (day["High"] + day["Low"] + day["Close"]) / 3
+        vwap, vsrc = round(float(tp.mean()), 2), "average of candle prices (no volume for indices)"
+    res.update(spot=round(spot, 2), prev=prev, orh=orh, orl=orl, vwap=vwap, vwap_src=vsrc,
+               ema9=round(e9, 2), ema20=round(e20, 2), rsi=rsi,
+               change_pct=round((spot / prev - 1) * 100, 2) if prev else None)
+    direction, headline, bull, bear, why = decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now)
+    res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why)
+    exp_day = next_expiry(cfg["expiry_weekday"], now)
+    res["expiry_today"] = exp_day == now.date()
+
+    atm = round(spot / cfg["step"]) * cfg["step"]
+    res["atm"] = atm
+    rows, exps = [], []
+    try:
+        rows, exps = fy_chain(cfg["fy_index"], app_id, token)
+        res["source"] = "Fyers option chain"
+    except Exception as e:
+        res["warning"] = (res.get("warning", "") + f" Option chain failed ({str(e)[:90]}); built the symbols myself.").strip()
+    if not rows:     # fallback: build the nearest-expiry symbols and ask for quotes
+        want = [(s, side) for side in ("CE", "PE") for s in
+                ([atm + n * cfg["step"] for _, n in LEVELS] if side == "CE" else [atm - n * cfg["step"] for _, n in LEVELS])]
+        syms = {opt_symbol(cfg, exp_day, s, side): (s, side) for s, side in want}
+        try:
+            q2 = fy_quotes(list(syms), app_id, token)
+            for sym, (s, side) in syms.items():
+                v = q2.get(sym)
+                if v and v.get("lp") is not None:
+                    rows.append(dict(type=side, strike=float(s), symbol=sym, ltp=v.get("lp"), bid=v.get("bid"),
+                                     ask=v.get("ask"), oi=None, oich=None, vol=v.get("volume")))
+            res["source"] = "Fyers quotes (symbols built by the scan)"
+        except Exception as e:
+            res["warning"] = (res.get("warning", "") + f" Option quotes failed ({str(e)[:90]}).").strip()
+    res["expiry"] = exps[0] if exps else exp_day.strftime("%d-%m-%Y") + " (estimated)"
+    side_rows = {}
+    for side in ("CE", "PE"):
+        pr = pick_rows(rows, atm, cfg["step"], side)
+        for r in pr:
+            r["plan"] = plan(r, side, spot, orh, orl, vwap) if r.get("ltp") else {}
+        side_rows[side] = pr
+    res["rows"] = side_rows
+    t = day.tail(80)
+    res["candles"] = dict(t=[x.strftime("%H:%M") for x in t.index], o=[round(float(x), 2) for x in t["Open"]],
+                          h=[round(float(x), 2) for x in t["High"]], l=[round(float(x), 2) for x in t["Low"]],
+                          c=[round(float(x), 2) for x in t["Close"]])
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", default="options.json")
+    a = ap.parse_args()
+    app_id, token = os.environ.get("FYERS_APP_ID", "").strip(), os.environ.get("FYERS_TOKEN", "").strip()
+    if not (app_id and token):
+        sys.exit("FYERS_APP_ID / FYERS_TOKEN not set - the options page needs the Fyers token.")
+    now = datetime.now(IST)
+    out = dict(ts=now.isoformat(), indices=[])
+    for key, cfg in INDICES.items():
+        try:
+            out["indices"].append(run_index(key, cfg, app_id, token, now))
+            r = out["indices"][-1]
+            print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
+        except Exception as e:
+            print(f"WARNING: {key} failed: {e}")
+            out["indices"].append(dict(key=key, name=cfg["name"], error=str(e)[:200]))
+    with open(a.json, "w") as f:
+        json.dump(out, f, separators=(",", ":"))
+    print(f"Wrote {a.json}")
+
+
+if __name__ == "__main__":
+    main()

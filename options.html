@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty & Sensex Option Helper</title>
+<link rel="manifest" href="manifest-options.json"><meta name="theme-color" content="#1a56db"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
+body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:20px;margin:0}h2{font-size:17px;margin:0}#up{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.up{color:var(--up);font-weight:600}.dn{color:var(--dn);font-weight:600}.mut{color:var(--mut);font-size:12px}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:700;font-size:13px;color:#fff;background:#777}
+.badge.ce{background:var(--up)}.badge.pe{background:var(--dn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:8px 0}.grid div{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}.grid b{display:block;font-size:15px}
+.rec{outline:2px solid var(--up);border-radius:8px}.rec.pe{outline-color:var(--dn)}
+a.nav{display:inline-block;margin:0 0 8px;color:#1a56db}input{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:6px;font:inherit;width:90px}
+ul{margin:6px 0;padding-left:20px}.cu{fill:var(--up);stroke:var(--up)}.cd{fill:var(--dn);stroke:var(--dn)}.ln{stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+</style></head><body>
+<a class="nav" href="index.html">&larr; Stock scanner</a> &nbsp;·&nbsp; <a class="nav" href="guide.html">Guide</a>
+<h1>Nifty & Sensex Option Helper</h1><div id="up">Loading…</div>
+<div class="card"><b>Read this first.</b> This page suggests a <b>direction (Call or Put)</b> and shows the <b>ATM, ATM+1, ATM+2 and ATM+3</b> strikes with their premiums. It is for <b>option buying only</b>, and every level is <b>indicative</b>: the data refreshes every few minutes while option prices change in seconds. Option buyers lose money often (premium decays with time), so use very small quantities, always keep a stop-loss, and do not enter late in the day. Not advice.</div>
+<div id="app"></div>
+<div class="card mut"><b>How the call is made:</b> five checks on the index: above/below the 9:15–9:30 opening range, above/below VWAP (futures average price), 5-minute trend (EMA9 vs EMA20), RSI(14) on 5-minute candles, and above/below the previous close. <b>Call (CE)</b> needs at least 4 bullish checks (and at most 1 bearish); <b>Put (PE)</b> the opposite; otherwise <b>Wait</b>. No new signals before 9:30 or after 2:45 PM. <b>Plan:</b> buy near the ask, stop-loss 36 points below the entry premium, targets +54 points (T1) and +72 points (T2), and exit if the index falls back through the "exit level". ATM+1…+3 are strikes further out of the money: cheaper but they need a bigger move.</div>
+<script>
+const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/options.json';
+const $=id=>document.getElementById(id);
+const f=(v,d=2)=>v==null||v===''?'-':(+v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const LOT=(()=>{try{return JSON.parse(localStorage.getItem('lot')||'{}')}catch(e){return{}}})();
+let D=null;
+function chart(c,lv){if(!c||!c.t||!c.t.length)return'';
+  const W=640,Hh=190,ML=6,MR=62,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null)];
+  const mx=Math.max(...vals),mn=Math.min(...vals),pad=(mx-mn)*0.05||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
+  const Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
+  c.t.forEach((t,i)=>{const x=ML+i*pw+pw/2,up=c.c[i]>=c.o[i],cl=up?'cu':'cd';
+    s+=`<line x1="${x}" x2="${x}" y1="${Y(c.h[i])}" y2="${Y(c.l[i])}" class="${cl}"/><rect x="${x-pw*0.35}" width="${pw*0.7}" y="${Y(Math.max(c.o[i],c.c[i]))}" height="${Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))}" class="${cl}"/>`});
+  lv.forEach(l=>{if(l.y==null)return;s+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(l.y)}" y2="${Y(l.y)}" class="ln" stroke="${l.col}"/><text x="${W-MR+3}" y="${Y(l.y)+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y,0)}</text>`});
+  s+=`<text x="${ML}" y="${Hh-4}" font-size="11" fill="#888">${c.t[0]}</text><text x="${W-MR}" y="${Hh-4}" font-size="11" text-anchor="end" fill="#888">${c.t[n-1]}</text></svg>`;return s}
+function tbl(r,side,rec,lot){const cls=side==='CE'?'':'pe';
+  const rows=r.rows[side].map(x=>{const p=x.plan||{};const cost=p.entry&&lot?f(p.entry*lot,0):'-';
+    return `<tr><td>${x.level}</td><td>${f(x.strike,0)}</td><td><b>${f(x.ltp)}</b></td><td>${f(x.bid)} / ${f(x.ask)}${p.spread_pct!=null&&p.spread_pct>5?' <span class="dn">wide</span>':''}</td><td>${f(x.oi,0)}</td><td>${f(x.vol,0)}</td><td class="${rec?(side==='CE'?'up':'dn'):''}">${rec?f(p.entry):'-'}</td><td>${rec?f(p.stop):'-'}</td><td>${rec?f(p.t1):'-'}</td><td>${rec?f(p.t2):'-'}</td><td>${rec?cost:'-'}</td></tr>`}).join('');
+  return `<div class="${rec?'rec '+cls:''}" style="margin-top:8px;padding:${rec?'4px':'0'}"><b>${side==='CE'?'Calls (CE)':'Puts (PE)'}</b> ${rec?'<span class="'+(side==='CE'?'up':'dn')+'">· signalled side</span>':'<span class="mut">· not the signalled side (levels hidden)</span>'}
+<div class="tw"><table><thead><tr><th>Strike type</th><th>Strike</th><th>Premium</th><th>Bid / Ask</th><th>OI</th><th>Volume</th><th>Buy near</th><th>Stop (-36 pts)</th><th>T1 (+54 pts)</th><th>T2 (+72 pts)</th><th>Cost / lot</th></tr></thead><tbody>${rows}</tbody></table></div></div>`}
+function card(r){
+  if(r.error)return `<div class="card"><h2>${r.name}</h2><p class="dn">No data: ${r.error}</p></div>`;
+  const dir=r.direction,b=dir==='CE'?'<span class="badge ce">CALL (CE)</span>':dir==='PE'?'<span class="badge pe">PUT (PE)</span>':'<span class="badge">WAIT</span>';
+  const lot=LOT[r.key]||'';
+  const ex=dir==='CE'?`Exit the call if ${r.name} falls back below <b>${f(r.rows.CE[0].plan&&r.rows.CE[0].plan.spot_exit,0)}</b> (index level).`:dir==='PE'?`Exit the put if ${r.name} rises back above <b>${f(r.rows.PE[0].plan&&r.rows.PE[0].plan.spot_exit,0)}</b> (index level).`:'';
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2>${r.name} &nbsp;${f(r.spot)} <span class="${r.change_pct>=0?'up':'dn'}">${r.change_pct==null?'':(r.change_pct>=0?'+':'')+f(r.change_pct)+'%'}</span></h2>${b}</div>
+<div style="margin:4px 0"><b>${r.headline}</b> <span class="mut">(${r.bull} bullish / ${r.bear} bearish checks)</span></div>
+${r.stale?'<div class="dn">Data is from '+r.session+' (market closed or not updated yet).</div>':''}${r.warning?'<div class="mut">Note: '+r.warning+'</div>':''}${r.expiry_today?'<div class="dn">Expiry day for this index: premiums fall very fast, use even smaller size.</div>':''}
+<div class="grid"><div>Opening range<b>${f(r.orl,0)} – ${f(r.orh,0)}</b></div><div>VWAP<b>${f(r.vwap,0)}</b><span class="mut">${r.vwap_src}</span></div><div>Prev close<b>${f(r.prev,0)}</b></div><div>EMA 9 / 20 (5m)<b>${f(r.ema9,0)} / ${f(r.ema20,0)}</b></div><div>RSI (5m)<b>${f(r.rsi,1)}</b></div><div>ATM strike<b>${f(r.atm,0)}</b><span class="mut">expiry ${r.expiry}</span></div></div>
+<ul>${r.why.map(w=>`<li class="${w[0]==='+'?'up':w[0]==='-'?'dn':'mut'}">${w[1]}</li>`).join('')}</ul>
+${ex?'<div style="margin:6px 0">'+ex+'</div>':''}
+${chart(r.candles,[{y:r.orh,n:'OR high',col:'#0a7a3d'},{y:r.orl,n:'OR low',col:'#c0392b'},{y:r.vwap,n:'VWAP',col:'#e6a700'}])}
+<div style="margin-top:6px" class="mut">Lot size (ask your broker; used for "Cost / lot"): <input type="number" min="1" value="${lot}" data-k="${r.key}" placeholder="e.g. 75"></div>
+${tbl(r,'CE',dir==='CE',+lot)}${tbl(r,'PE',dir==='PE',+lot)}
+<div class="mut" style="margin-top:6px">${r.source?'Option data: '+r.source+'. ':''}Last index candle ${r.lastbar} IST.</div></div>`}
+function draw(){if(!D)return;$('up').textContent='Scan updated '+new Date(D.ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})+' IST · refreshes by itself';
+  $('app').innerHTML=D.indices.map(card).join('')}
+document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;LOT[k]=e.target.value;try{localStorage.setItem('lot',JSON.stringify(LOT))}catch(x){}draw()});
+async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('options.json?'+Date.now());D=await r.json();draw()}catch(e){$('up').textContent='No data yet. Start the "Options scan" workflow in GitHub (Actions) after 9:15 AM.'}}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+load();setInterval(load,60000);
+</script></body></html>
