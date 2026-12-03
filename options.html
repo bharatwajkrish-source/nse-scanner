@@ -32,12 +32,14 @@ const f=(v,d=2)=>v==null||v===''?'-':(+v).toLocaleString('en-IN',{minimumFractio
 const LOT=(()=>{try{return JSON.parse(localStorage.getItem('lot')||'{}')}catch(e){return{}}})();
 let D=null;
 function chart(c,lv){if(!c||!c.t||!c.t.length)return'';
-  const W=640,Hh=190,ML=6,MR=62,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null)];
+  const W=640,Hh=190,ML=6,MR=112,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null)];
   const mx=Math.max(...vals),mn=Math.min(...vals),pad=(mx-mn)*0.05||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
   const Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
   c.t.forEach((t,i)=>{const x=ML+i*pw+pw/2,up=c.c[i]>=c.o[i],cl=up?'cu':'cd';
     s+=`<line x1="${x}" x2="${x}" y1="${Y(c.h[i])}" y2="${Y(c.l[i])}" class="${cl}"/><rect x="${x-pw*0.35}" width="${pw*0.7}" y="${Y(Math.max(c.o[i],c.c[i]))}" height="${Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))}" class="${cl}"/>`});
-  lv.forEach(l=>{if(l.y==null)return;s+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(l.y)}" y2="${Y(l.y)}" class="ln" stroke="${l.col}"/><text x="${W-MR+3}" y="${Y(l.y)+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y,0)}</text>`});
+  const L=lv.filter(l=>l.y!=null).map(l=>({...l,py:Y(l.y)})).sort((a,b)=>a.py-b.py);let last=-99;
+  L.forEach(l=>{l.ly=Math.max(l.py,last+12);last=l.ly});
+  L.forEach(l=>{s+=`<line x1="${ML}" x2="${W-MR}" y1="${l.py}" y2="${l.py}" class="ln" stroke="${l.col}"/><text x="${W-MR+4}" y="${l.ly+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y,0)}</text>`});
   s+=`<text x="${ML}" y="${Hh-4}" font-size="11" fill="#888">${c.t[0]}</text><text x="${W-MR}" y="${Hh-4}" font-size="11" text-anchor="end" fill="#888">${c.t[n-1]}</text></svg>`;return s}
 function tbl(r,side,rec,lot){const cls=side==='CE'?'':'pe';
   const rows=r.rows[side].map(x=>{const p=x.plan||{};const cost=p.entry&&lot?f(p.entry*lot,0):'-';
@@ -55,7 +57,7 @@ ${r.stale?'<div class="dn">Data is from '+r.session+' (market closed or not upda
 <div class="grid"><div>Opening range<b>${f(r.orl,0)} – ${f(r.orh,0)}</b></div><div>VWAP<b>${f(r.vwap,0)}</b><span class="mut">${r.vwap_src}</span></div><div>Prev close<b>${f(r.prev,0)}</b></div><div>EMA 9 / 20 (5m)<b>${f(r.ema9,0)} / ${f(r.ema20,0)}</b></div><div>RSI (5m)<b>${f(r.rsi,1)}</b></div><div>ATM strike<b>${f(r.atm,0)}</b><span class="mut">expiry ${r.expiry}</span></div></div>
 <ul>${r.why.map(w=>`<li class="${w[0]==='+'?'up':w[0]==='-'?'dn':'mut'}">${w[1]}</li>`).join('')}</ul>
 ${ex?'<div style="margin:6px 0">'+ex+'</div>':''}
-${chart(r.candles,[{y:r.orh,n:'OR high',col:'#0a7a3d'},{y:r.orl,n:'OR low',col:'#c0392b'},{y:r.vwap,n:'VWAP',col:'#e6a700'}])}
+${chart(r.candles,r.candles&&r.candles.o?[{y:r.orh,n:'OR high',col:'#0a7a3d'},{y:r.orl,n:'OR low',col:'#c0392b'},{y:r.vwap,n:'VWAP',col:'#e6a700'},{y:r.candles.o[0],n:'Open',col:'#1a56db'},{y:Math.max(...r.candles.h),n:'Day high',col:'#067a46'},{y:Math.min(...r.candles.l),n:'Day low',col:'#b03a2e'},{y:r.candles.c[r.candles.c.length-1],n:'Close',col:'#888888'}]:[])}
 <div style="margin-top:6px" class="mut">Lot size (ask your broker; used for "Cost / lot"): <input type="number" min="1" value="${lot}" data-k="${r.key}" placeholder="e.g. 75"></div>
 ${tbl(r,'CE',dir==='CE',+lot)}${tbl(r,'PE',dir==='PE',+lot)}
 <div class="mut" style="margin-top:6px">${r.source?'Option data: '+r.source+'. ':''}Last index candle ${r.lastbar} IST.</div></div>`}
