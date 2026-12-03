@@ -2,7 +2,7 @@
 """Index option helper for Nifty and Sensex (option BUYING ideas, indicative only).
 
 For each index it works out a direction (Call / Put / Wait) from the index's own movement, then lists the
-ATM, ATM+1, ATM+2 and ATM+3 strikes on the matching side with live premiums from Fyers.
+5 strikes on a 100-point grid on the matching side with live premiums from Fyers.
 Needs FYERS_APP_ID and FYERS_TOKEN (same as the stock scan). Writes options.json for options.html.
 """
 import argparse
@@ -22,7 +22,8 @@ INDICES = {
     "SENSEX": dict(name="Sensex", fy_index="BSE:SENSEX-INDEX", yf="^BSESN", step=100, exch="BSE",
                    prefix="SENSEX", expiry_weekday=3),    # weekly expiry: Thursday
 }
-LEVELS = [("ATM", 0), ("ATM+1", 1), ("ATM+2", 2), ("ATM+3", 3)]
+LEVELS = [("Strike 1", 0), ("Strike 2", 1), ("Strike 3", 2), ("Strike 4", 3), ("Strike 5", 4)]
+GRID = 100   # strikes are picked on a 100-point grid
 
 
 # ---------------------------------------------------------------- Fyers helpers
@@ -166,11 +167,20 @@ def decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now):
     return "WAIT", "Mixed signals - no clear direction", bull, bear, why
 
 
-def pick_rows(rows, atm, step, side):
-    """ATM, ATM+1.. ATM+3 on one side (CE: higher strikes, PE: lower strikes)."""
+def side_strikes(spot, side):
+    """Calls: spot rounded DOWN to 100, then 4 lower (25650 -> 25600, 25500 ... 25200).
+    Puts: spot rounded UP to 100, then 4 higher (25650 -> 25700, 25800 ... 26100)."""
+    import math
+    if side == "CE":
+        base = math.floor(spot / GRID) * GRID
+        return [base - n * GRID for _, n in LEVELS]
+    base = math.ceil(spot / GRID) * GRID
+    return [base + n * GRID for _, n in LEVELS]
+
+
+def pick_rows(rows, spot, side):
     out = []
-    for label, n in LEVELS:
-        strike = atm + n * step if side == "CE" else atm - n * step
+    for (label, n), strike in zip(LEVELS, side_strikes(spot, side)):
         m = [r for r in rows if r["type"] == side and abs(r["strike"] - strike) < 1e-6]
         row = dict(m[0]) if m else {"symbol": None}
         row.update(level=label, strike=strike)
@@ -250,7 +260,7 @@ def run_index(key, cfg, app_id, token, now):
         res["warning"] = (res.get("warning", "") + f" Option chain failed ({str(e)[:90]}); built the symbols myself.").strip()
     if not rows:     # fallback: build the nearest-expiry symbols and ask for quotes
         want = [(s, side) for side in ("CE", "PE") for s in
-                ([atm + n * cfg["step"] for _, n in LEVELS] if side == "CE" else [atm - n * cfg["step"] for _, n in LEVELS])]
+                side_strikes(spot, side)]
         syms = {opt_symbol(cfg, exp_day, s, side): (s, side) for s, side in want}
         try:
             q2 = fy_quotes(list(syms), app_id, token)
@@ -265,7 +275,7 @@ def run_index(key, cfg, app_id, token, now):
     res["expiry"] = exps[0] if exps else exp_day.strftime("%d-%m-%Y") + " (estimated)"
     side_rows = {}
     for side in ("CE", "PE"):
-        pr = pick_rows(rows, atm, cfg["step"], side)
+        pr = pick_rows(rows, spot, side)
         for r in pr:
             r["plan"] = plan(r, side, spot, orh, orl, vwap) if r.get("ltp") else {}
         side_rows[side] = pr
