@@ -1,0 +1,59 @@
+name: Options scan
+on:
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: "Keep scanning every ~3 min until 3:30 PM IST (start once in the morning)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: options
+jobs:
+  options:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Scan and save
+        env:
+          FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
+          FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
+          LOOP: ${{ github.event.inputs.loop }}
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "bot@users.noreply.github.com"
+
+          run_once() {
+            python options_scan.py --json options.json || return 0
+            rm -rf /tmp/out && mkdir -p /tmp/out && cp -f options.json /tmp/out/ 2>/dev/null || true
+            for i in 1 2 3 4; do
+              git fetch origin main
+              git reset --hard origin/main
+              cp -f /tmp/out/options.json .
+              git add options.json
+              git diff --staged --quiet && break
+              git commit -m "Update options [skip ci]"
+              git push && break
+              sleep 5
+            done
+          }
+
+          if [ "$LOOP" = "true" ]; then
+            END=$(date -u -d "10:00" +%s)               # 3:30 PM IST
+            LIMIT=$(( $(date +%s) + 19800 ))            # stay under GitHub's 6-hour job limit
+            [ "$LIMIT" -lt "$END" ] && END=$LIMIT
+            while true; do
+              run_once
+              [ "$(date +%s)" -ge "$END" ] && break
+              sleep 120
+              [ "$(date +%s)" -ge "$END" ] && break
+            done
+          else
+            run_once
+          fi
