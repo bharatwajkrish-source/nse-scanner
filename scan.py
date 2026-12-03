@@ -547,6 +547,66 @@ def fyers_quotes(symbols, app_id, token):
     return out
 
 
+def futures_code(today):
+    """Front-month code like '26DEC'. NSE stock futures expire on the last Tuesday of the month."""
+    import calendar
+    def last_tue(y, m):
+        return date(y, m, max(w[1] for w in calendar.monthcalendar(y, m) if w[1]))
+    y, m = today.year, today.month
+    if today > last_tue(y, m):
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return f"{y % 100:02d}{calendar.month_abbr[m].upper()}"
+
+
+def fyers_futures(symbols, app_id, token):
+    """{symbol: {f_ltp, f_open, f_high, f_low}} for the front-month stock FUTURES, from the Fyers Quotes API.
+    Stock futures that do not exist simply return nothing. Ignored before 9:16 IST (Fyers echoes yesterday)."""
+    import time
+    now = datetime.now(IST)
+    if (now.hour, now.minute) < (9, 16):
+        return {}
+    hdr = {"Authorization": f"{app_id}:{token}"}
+    codes = [futures_code(now.date())]
+    nxt = futures_code(now.date().replace(day=28) + timedelta(days=8))
+    if nxt != codes[0]:
+        codes.append(nxt)
+    for code in codes:
+        out = {}
+        for i in range(0, len(symbols), 50):
+            part = symbols[i:i + 50]
+            try:
+                r = requests.get(FYERS_URL, headers=hdr, timeout=30,
+                                 params={"symbols": ",".join(f"NSE:{x}{code}FUT" for x in part)})
+                j = r.json()
+            except Exception as e:
+                print(f"WARNING: Fyers futures request failed ({e}).")
+                return out
+            if j.get("s") != "ok" or not isinstance(j.get("d"), list):
+                print(f"WARNING: Fyers futures said: {str(j)[:160]}")
+                return out
+            for q in j["d"]:
+                try:
+                    v = q["v"]
+                    if q.get("s") != "ok" or not v.get("lp") or not float(v.get("tt") or 0):
+                        continue
+                    if datetime.fromtimestamp(float(v["tt"]), IST).date() != now.date():
+                        continue
+                    sym = q["n"][4:-(3 + len(code))]
+                    out[sym] = {"f_ltp": float(v["lp"]), "f_open": float(v.get("open_price") or 0) or None,
+                                "f_high": float(v.get("high_price") or 0) or None,
+                                "f_low": float(v.get("low_price") or 0) or None}
+                except Exception:
+                    continue
+            time.sleep(1.4)
+        if out:
+            print(f"Fyers futures ({code}): {len(out)} stocks.")
+            return out
+    print("Fyers futures: no quotes returned (symbol format or token?). Futures columns stay empty.")
+    return {}
+
+
 def apply_quotes(df, hist, quotes):
     """Overwrite close / 1D / period % / volume with live Fyers prices for stocks that traded on a session
     newer than (or equal to) the one Yahoo has."""
@@ -773,6 +833,15 @@ def main():
 
     fo = load_fo(a.fo_file)
     df["fo"] = [s in fo for s in df["symbol"]] if fo else None
+    for c in ("f_ltp", "f_open", "f_high", "f_low"):
+        df[c] = None
+    if fy_id and fy_tok and fo:
+        try:
+            fu = fyers_futures([x for x in df["symbol"] if x in fo], fy_id, fy_tok)
+            for c in ("f_ltp", "f_open", "f_high", "f_low"):
+                df[c] = df["symbol"].map(lambda x, c=c: fu.get(x, {}).get(c))
+        except Exception as e:
+            print(f"WARNING: futures step skipped ({e})")
     n50 = load_nifty50()
     df["n50"] = [s in n50 for s in df["symbol"]]
     print(f"Nifty 50 stocks found in the data: {int(df['n50'].sum())}")
