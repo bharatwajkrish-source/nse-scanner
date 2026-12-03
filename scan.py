@@ -94,6 +94,31 @@ def load_fo(path=None):
     return None
 
 
+NIFTY50_URLS = ["https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv",
+                "https://archives.nseindia.com/content/indices/ind_nifty50list.csv"]
+NIFTY50_FALLBACK = """ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL BHARTIARTL CIPLA COALINDIA
+DRREDDY EICHERMOT ETERNAL GRASIM HCLTECH HDFCBANK HDFCLIFE HINDALCO HINDUNILVR ICICIBANK INDIGO INFY ITC JIOFIN JSWSTEEL
+KOTAKBANK LT M&M MARUTI MAXHEALTH NESTLEIND NTPC ONGC POWERGRID RELIANCE SBILIFE SBIN SHRIRAMFIN SUNPHARMA TATACONSUMER
+TATASTEEL TCS TECHM TITAN TRENT ULTRACEMCO WIPRO""".split()
+
+
+def load_nifty50():
+    """Nifty 50 symbols: NSE's list if reachable, else a built-in list (may be slightly out of date)."""
+    for url in NIFTY50_URLS:
+        try:
+            r = requests.get(url, headers=HDR, timeout=30)
+            r.raise_for_status()
+            df = pd.read_csv(io.StringIO(r.text))
+            col = [c for c in df.columns if c.strip().lower() == "symbol"][0]
+            syms = [str(x).strip().upper() for x in df[col].dropna()]
+            if len(syms) >= 40:
+                return set(syms)
+        except Exception:
+            continue
+    print("WARNING: Nifty 50 list not downloaded; using the built-in list (may be slightly out of date).")
+    return set(NIFTY50_FALLBACK)
+
+
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -316,7 +341,7 @@ def write_ohlc(folder):
     print(f"Wrote ohlc/: {sum(len(b) for b in groups.values())} stocks x {len(idx)} sessions in {len(groups)} files (last {last}, final={final})")
 
 
-def write_charts(path, bars, daily, symbols, m1=None):
+def write_charts(path, bars, daily, symbols, m1=None, extra=None):
     """charts.json for the web app: daily candles (~100 sessions) + today's intraday candles + VWAP."""
     out = {"ts": datetime.now(IST).isoformat(), "d": {}, "i": {}, "m": {}}
     for s in symbols:
@@ -337,6 +362,13 @@ def write_charts(path, bars, daily, symbols, m1=None):
                            "v": [int(x) if x == x else 0 for x in b["Volume"]], "w": [_num(x) for x in vw]}
         m = (m1 or {}).get(s)
         if m is not None and len(m):
+            out["m"][s] = {"t": [x.strftime("%H:%M") for x in m.index],
+                           "o": [_num(x) for x in m["Open"]], "h": [_num(x) for x in m["High"]],
+                           "l": [_num(x) for x in m["Low"]], "c": [_num(x) for x in m["Close"]],
+                           "v": [int(x) if x == x else 0 for x in m["Volume"]]}
+    for s in (extra or []):   # most-traded stocks: minute candles only (daily candles come from ohlc/)
+        m = (m1 or {}).get(s)
+        if m is not None and len(m) and s not in out["m"]:
             out["m"][s] = {"t": [x.strftime("%H:%M") for x in m.index],
                            "o": [_num(x) for x in m["Open"]], "h": [_num(x) for x in m["High"]],
                            "l": [_num(x) for x in m["Low"]], "c": [_num(x) for x in m["Close"]],
@@ -741,6 +773,9 @@ def main():
 
     fo = load_fo(a.fo_file)
     df["fo"] = [s in fo for s in df["symbol"]] if fo else None
+    n50 = load_nifty50()
+    df["n50"] = [s in n50 for s in df["symbol"]]
+    print(f"Nifty 50 stocks found in the data: {int(df['n50'].sum())}")
     if fo:
         print(f"{int(df['fo'].sum())} F&O stocks, {int((~df['fo']).sum())} non-F&O")
 
@@ -748,15 +783,19 @@ def main():
         [float("inf")], float("nan")).round(2)
     avgvol = dict(zip(df["symbol"], pd.to_numeric(df["avgvol20"], errors="coerce")))
     df = df.drop(columns=["avgvol20"])
-    bars, dly, m1, chart_syms = {}, {}, {}, []
+    bars, dly, m1, chart_syms, extra = {}, {}, {}, [], []
     try:
         cand = df[df["day_%"] >= 3]
         if fo:
             cand = cand[cand["fo"] == False]  # noqa: E712
         cand = cand.sort_values("day_%", ascending=False).head(80)
         chart_syms = list(cand["symbol"])
-        print(f"Fetching 5-minute data for {len(cand)} candidates (order-flow proxies)...")
-        fl = intraday_flow(list(cand["symbol"]), bars, m1)
+        liq = df.assign(_t=pd.to_numeric(df["volume"], errors="coerce") * df["close"]).sort_values("_t", ascending=False).head(100)
+        have = set(cand["symbol"])
+        extra = [x for x in list(liq["symbol"]) + list(df.loc[df["n50"], "symbol"]) if x not in have]   # most-traded + Nifty 50, any gain
+        extra = list(dict.fromkeys(extra))
+        print(f"Fetching intraday data for {len(cand)} gainers + {len(extra)} most-traded stocks (order-flow proxies)...")
+        fl = intraday_flow(list(cand["symbol"]) + extra, bars, m1)
         lv = daily_levels(list(cand["symbol"]), dly)
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
@@ -772,7 +811,7 @@ def main():
             print(f"WARNING: journal not updated ({e})")
     if a.charts and (bars or dly):
         try:
-            write_charts(a.charts, bars, dly, chart_syms, m1)
+            write_charts(a.charts, bars, dly, chart_syms, m1, extra)
         except Exception as e:
             print(f"WARNING: charts.json not written ({e})")
 
