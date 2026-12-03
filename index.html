@@ -89,6 +89,11 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <p style="color:var(--mut);font-size:12px"><b>Conf</b> = confirmations met out of 4: RVOL ≥ threshold (1.5x), delta positive, price above VWAP, 5-minute trend up. They are confirmations, not all-at-once triggers — the plan passes when enough of them (3 by default) agree <i>and</i> reward:risk is at least 1:2. Scanner candles are 3-minute (built from 1-minute data), trend is on 5-minute candles. Stop, target and R:R are estimates from daily candles, not a recommendation.</p>
 <details class="card" id="tj"><summary style="cursor:pointer"><b>Track record</b><span style="color:var(--mut);font-size:12px"> — how past signals performed</span></summary>
 <div id="tjb" style="margin-top:8px;font-size:13px">Loading…</div></details>
+<div class="card" id="ip"><b>Intraday plan (same day)</b><span style="color:var(--mut);font-size:12px"> — opening-range breakout levels for today's gainers</span>
+<div class="row" style="margin-top:8px"><div><label>Show</label><select id="ib"><option value="all">All stocks with data</option><option value="buy">Buy bias only</option><option value="sell">Sell bias only</option><option value="trig">Triggered now</option></select></div></div>
+<div id="ipn" style="color:var(--mut);font-size:12px;margin:6px 0"></div>
+<div class="tw"><table id="ipt"><thead><tr><th style="cursor:default">Symbol</th><th style="cursor:default">LTP</th><th style="cursor:default">Day %</th><th style="cursor:default">Open pattern</th><th style="cursor:default">Bias</th><th style="cursor:default">Opening range</th><th style="cursor:default">VWAP</th><th style="cursor:default">Buy plan</th><th style="cursor:default">Sell plan</th><th style="cursor:default">Status</th></tr></thead><tbody id="ipb"></tbody></table></div>
+<p style="color:var(--mut);font-size:12px;margin:8px 0 0"><b>Opening range</b> = low–high of 9:15–9:30. <b>Buy plan</b>: buy when the price closes above the range high; stop at the nearer of range low / VWAP; T1 and T2 = 1.5x and 2x the risk. <b>Sell plan</b> is the mirror image (an intraday short, or simply a reason to exit/avoid). <b>Bias</b>: Buy = Open=Low or breakout above the range with price above VWAP; Sell = Open=High or breakdown below the range with price below VWAP. Exit everything by 3:15 PM; skip if the stop is wider than about 2%. Levels come from the latest scan (about every 10 minutes), so they are indicative, not tick-by-tick. A screening aid, not advice.</p></div>
 <div class="card" id="chc"><b>Chart</b><span style="color:var(--mut);font-size:12px"> — type a symbol, pick the candle size</span>
 <div class="row" style="margin-top:8px"><div><label>Stock</label><div class="sgw"><input id="cs" placeholder="e.g. TCS" autocomplete="off"><div class="sg" id="sgc" hidden></div></div></div></div>
 <div id="cb" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">
@@ -349,7 +354,7 @@ function load(){
       $('up').textContent='Data as of '+(j.asof||mostDate(all))+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
       render();
     }
-    breadth();loadJ();
+    breadth();loadJ();try{ipRender()}catch(e){}
   }).catch(()=>{if(firstLoad)$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
 }
 function suggest(inId,boxId){
@@ -442,7 +447,8 @@ function fallback(s){
     say(s+' · daily closes only (candle data for all stocks appears after the next full scan run)');hint('')})}
 function go(){
   const v=$('cs').value.trim().toUpperCase();if(!v){say('Type a stock symbol first.');return}
-  sym=v;$('tvl').href='https://www.tradingview.com/chart/?symbol='+encodeURIComponent('NSE:'+sym.replace(/-/g,'_'));
+  sym=v;const ts=sym.replace(/-/g,'_'),mob=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+  $('tvl').href=mob?'https://www.tradingview.com/symbols/NSE-'+encodeURIComponent(ts)+'/':'https://www.tradingview.com/chart/?symbol='+encodeURIComponent('NSE:'+ts);
   const row=(scanAll.find(x=>x.symbol===sym))||all.find(x=>x.symbol===sym);say('Loading '+sym+'…');
   if(/^\d+$/.test(K)||K==='60')intra(+K,sym,row).catch(()=>say('Could not load intraday data.'));
   else daily(sym,row).catch(()=>fallback(sym).catch(()=>say('No data for '+sym+' yet — run the GitHub Action once.')))}
@@ -471,5 +477,33 @@ $('zb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)re
   if(z==='in')zoom(0.6);else if(z==='out')zoom(1.6);else if(z==='l')pan(-VW.n/3);else if(z==='r')pan(VW.n/3);else if(FULL){VW={n:FULL.bars.length,e:FULL.bars.length};draw()}});
 }catch(e){console.error(e)}})();
 suggest('cs','sgc');
+</script>
+<script>
+function ipPlan(x){
+  const H=x.orh,L=x.orl,vw=x.vwap,p=x.close,pat=opat(x);
+  const eB=+(H*1.001).toFixed(2),eS=+(L*0.999).toFixed(2);
+  let sB=Math.max(...[L,vw].filter(v=>v!=null&&v<eB));if(!isFinite(sB))sB=L;
+  let sS=Math.min(...[H,vw].filter(v=>v!=null&&v>eS));if(!isFinite(sS))sS=H;
+  if(eB-sB<eB*0.003)sB=+(eB*0.997).toFixed(2);
+  if(sS-eS<eS*0.003)sS=+(eS*1.003).toFixed(2);
+  const rB=eB-sB,rS=sS-eS,tB1=eB+1.5*rB,tB2=eB+2*rB,tS1=eS-1.5*rS,tS2=eS-2*rS;
+  const above=vw!=null?p>vw:null;
+  const bias=((pat==='Open=Low'&&above)||(p>H&&above))?'Buy':((pat==='Open=High'&&above===false)||(p<L&&above===false))?'Sell':'Neutral';
+  let st='Waiting inside range',cls='';
+  if(p>=eB){if(p>=tB1){st='BUY: target 1 reached';cls='up'}else if(p>eB+rB*0.5){st="BUY triggered - extended, don't chase";cls='up'}else{st='BUY triggered';cls='up'}}
+  else if(p<=eS){if(p<=tS1){st='SELL: target 1 reached';cls='dn'}else if(p<eS-rS*0.5){st="SELL triggered - extended, don't chase";cls='dn'}else{st='SELL triggered';cls='dn'}}
+  return {eB,sB,tB1,tB2,eS,sS,tS1,tS2,wideB:rB/eB>0.02,wideS:rS/eS>0.02,bias,st,cls,trig:p>=eB||p<=eS};
+}
+function ipRender(){try{
+  const sel=$('ib').value,now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
+  let r=scanAll.filter(x=>x.orh!=null&&x.orl!=null&&x.close!=null).map(x=>({x,p:ipPlan(x)}));
+  const lb=r.map(o=>o.x.lastbar).filter(Boolean).sort().pop();
+  $('ipn').textContent=r.length?`${r.length} stocks with opening-range data · latest candle in the scan: ${lb||'?'} IST · now ${now} IST`+(lb&&lb<'09:30'?' · the opening range is still forming (wait until after 9:30)':''):'No intraday data yet - it appears during market hours, after the 9:15 scan (needs the new scan.py).';
+  r=r.filter(o=>sel==='all'||(sel==='buy'&&o.p.bias==='Buy')||(sel==='sell'&&o.p.bias==='Sell')||(sel==='trig'&&o.p.trig));
+  r.sort((a,b)=>(b.p.trig-a.p.trig)||((b.p.bias!=='Neutral')-(a.p.bias!=='Neutral'))||((b.x['day_%']||0)-(a.x['day_%']||0)));
+  const f2=v=>v.toFixed(2);
+  $('ipb').innerHTML=r.map(({x,p})=>`<tr><td>${x.symbol}</td><td>${f2(x.close)}</td><td class="${cl(x['day_%'])}">${f(x['day_%'])}</td><td class="${x.open&&opat(x)=='Open=Low'?'up':opat(x)=='Open=High'?'dn':''}" style="text-align:left">${opat(x)||'-'}</td><td class="${p.bias==='Buy'?'up':p.bias==='Sell'?'dn':''}">${p.bias}</td><td>${f2(x.orl)} - ${f2(x.orh)}</td><td>${x.vwap!=null?f2(x.vwap):'-'}</td><td style="text-align:left;white-space:nowrap">above ${f2(p.eB)} · SL ${f2(p.sB)} · T1 ${f2(p.tB1)} · T2 ${f2(p.tB2)}${p.wideB?' · wide stop':''}</td><td style="text-align:left;white-space:nowrap">below ${f2(p.eS)} · SL ${f2(p.sS)} · T1 ${f2(p.tS1)} · T2 ${f2(p.tS2)}${p.wideS?' · wide stop':''}</td><td class="${p.cls}" style="text-align:left">${p.st}</td></tr>`).join('');
+}catch(e){console.error(e)}}
+$('ib').onchange=ipRender;
 </script>
 </body></html>

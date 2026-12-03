@@ -164,7 +164,12 @@ def intraday_flow(symbols, store=None, store1=None):
                     e9, e20 = cc.ewm(span=9, adjust=False).mean().iloc[-1], cc.ewm(span=20, adjust=False).mean().iloc[-1]
                     trend = ("Up" if cc.iloc[-1] > e20 and e9 > e20
                              else "Down" if cc.iloc[-1] < e20 and e9 < e20 else "Flat")
-                out[s] = {"vwap_%": round((last / vwap - 1) * 100, 2), "delta_%": round(delta, 1),
+                mins = day.index.hour * 60 + day.index.minute
+                rng = day[mins < 570]   # opening range = 09:15-09:30 IST
+                orh = round(float(rng["High"].max()), 2) if len(rng) else None
+                orl = round(float(rng["Low"].min()), 2) if len(rng) else None
+                out[s] = {"orh": orh, "orl": orl, "vwap": round(vwap, 2), "lastbar": day.index[-1].strftime("%H:%M"),
+                          "vwap_%": round((last / vwap - 1) * 100, 2), "delta_%": round(delta, 1),
                           "clv": round((last - lo) / (hi - lo), 2) if hi > lo else 0.5,
                           "orb": bool(last > float(h.iloc[:5 if tf == 3 else 3].max())),
                           "flow": flow, "tf": tf, "trend5": trend}
@@ -756,7 +761,7 @@ def main():
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
         fl, lv = {}, {}
-    for col in ("vwap_%", "delta_%", "clv", "orb", "flow", "tf", "trend5"):
+    for col in ("vwap_%", "delta_%", "clv", "orb", "flow", "tf", "trend5", "orh", "orl", "vwap", "lastbar"):
         df[col] = df["symbol"].map(lambda s, c=col: fl.get(s, {}).get(c))
     for col in ("atr", "sl5", "sh20"):
         df[col] = df["symbol"].map(lambda s, c=col: lv.get(s, {}).get(c))
