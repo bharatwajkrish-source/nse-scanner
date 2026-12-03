@@ -1,5 +1,7 @@
 [build]
   publish = "."
+  # Only rebuild the site when a site file changed (scan results and scan.py commits are skipped).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- index.html sw.js manifest.json icon-192.png icon-512.png netlify.toml package.json netlify"
 
 [functions]
   directory = "netlify/functions"
