@@ -1,0 +1,6 @@
+# Stocks you always want in the Intraday plan (minute data, opening range, Open=High/Low).
+# One NSE symbol per line. Lines starting with # are ignored. Edit this file on GitHub and commit.
+KARURVYSYA
+FEDERALBNK
+PNB
+ADANIPOWER

@@ -119,6 +119,36 @@ def load_nifty50():
     return set(NIFTY50_FALLBACK)
 
 
+NIFTY500_URLS = ["https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
+                 "https://archives.nseindia.com/content/indices/ind_nifty500list.csv"]
+
+
+def load_nifty500():
+    """Set of Nifty 500 symbols from NSE, or None if the download fails."""
+    for url in NIFTY500_URLS:
+        try:
+            r = requests.get(url, headers=HDR, timeout=30)
+            r.raise_for_status()
+            d = pd.read_csv(io.StringIO(r.text))
+            col = [c for c in d.columns if c.strip().lower() == "symbol"][0]
+            syms = {str(x).strip().upper() for x in d[col].dropna()}
+            if len(syms) >= 400:
+                return syms
+        except Exception:
+            continue
+    print("WARNING: Nifty 500 list not downloaded; the Nifty 500 filter will be empty.")
+    return None
+
+
+def load_watchlist(path="watchlist.txt"):
+    """Symbols you always want intraday data for (one per line, # for comments)."""
+    try:
+        with open(path) as f:
+            return [x.split("#")[0].strip().upper() for x in f if x.split("#")[0].strip()]
+    except Exception:
+        return []
+
+
 IST = timezone(timedelta(hours=5, minutes=30))
 
 
@@ -845,6 +875,13 @@ def main():
     n50 = load_nifty50()
     df["n50"] = [s in n50 for s in df["symbol"]]
     print(f"Nifty 50 stocks found in the data: {int(df['n50'].sum())}")
+    n500 = load_nifty500()
+    df["n500"] = [s in n500 for s in df["symbol"]] if n500 else None
+    if n500:
+        print(f"Nifty 500 stocks found in the data: {int(df['n500'].sum())}")
+    wl = [x for x in load_watchlist() if x in set(df["symbol"])]
+    if wl:
+        print(f"Watchlist: {len(wl)} stocks always get intraday data ({', '.join(wl[:12])}{'...' if len(wl) > 12 else ''})")
     if fo:
         print(f"{int(df['fo'].sum())} F&O stocks, {int((~df['fo']).sum())} non-F&O")
 
@@ -861,7 +898,7 @@ def main():
         chart_syms = list(cand["symbol"])
         liq = df.assign(_t=pd.to_numeric(df["volume"], errors="coerce") * df["close"]).sort_values("_t", ascending=False).head(100)
         have = set(cand["symbol"])
-        extra = [x for x in list(liq["symbol"]) + list(df.loc[df["n50"], "symbol"]) if x not in have]   # most-traded + Nifty 50, any gain
+        extra = [x for x in list(liq["symbol"]) + list(df.loc[df["n50"], "symbol"]) + wl if x not in have]   # most-traded + Nifty 50, any gain
         extra = list(dict.fromkeys(extra))
         print(f"Fetching intraday data for {len(cand)} gainers + {len(extra)} most-traded stocks (order-flow proxies)...")
         fl = intraday_flow(list(cand["symbol"]) + extra, bars, m1)

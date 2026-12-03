@@ -25,7 +25,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
 .compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(25),:nth-child(26)){display:none}
-#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style></head><body>
+#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style></head><body>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
 <div id="nav" style="position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:6px"><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button></div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
@@ -48,7 +48,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="row">
 <div><label>Match</label><select id="m"><option value="or">Day OR week</option><option value="and">Day AND week</option><option value="d">Day only</option><option value="w">Week only</option><option value="i">Intraday (Buy / Sell bias)</option></select></div>
 <div><label>Order flow</label><select id="fl"><option value="all">All</option><option value="buy">Buying only</option></select></div>
-<div><label>Stock type</label><select id="fo"><option value="all">All</option><option value="non">Non-F&amp;O only</option><option value="fo">F&amp;O only</option><option value="n50">Nifty 50 only</option></select></div>
+<div><label>Stock type</label><select id="fo"><option value="all">All</option><option value="non">Non-F&amp;O only</option><option value="fo">F&amp;O only</option><option value="n50">Nifty 50 only</option><option value="n500">Nifty 500 only</option><option value="wl">My watchlist</option></select></div>
 </div>
 <div class="row"><div><label>Signal</label><select id="sf"><option value="all">All</option><option value="Strong bullish">Strong bullish</option><option value="Strong bearish">Strong bearish</option><option value="Neutral / absorption watch">Absorption watch</option><option value="Wait for breakout">Wait for breakout</option></select></div>
 <div><label>Trade plan</label><select id="tp"><option value="all">All</option><option value="ok">Passes plan</option></select></div></div>
@@ -91,7 +91,11 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <details class="card" id="tj"><summary style="cursor:pointer"><b>Track record</b><span style="color:var(--mut);font-size:12px"> — how past signals performed</span></summary>
 <div id="tjb" style="margin-top:8px;font-size:13px">Loading…</div></details>
 <div class="card" id="ip"><b>Intraday plan (same day)</b><span style="color:var(--mut);font-size:12px"> — opening-range breakout levels for today's gainers and the 100 most-traded stocks (covers Nifty 50)</span>
-<div class="row" style="margin-top:8px"><div><label>Price basis</label><select id="ipx"><option value="cash">Cash (equity)</option><option value="fut">Futures (F&amp;O stocks)</option></select></div><div><label>Open pattern</label><select id="ipo"><option value="all">All</option><option value="Open=Low">Open=Low</option><option value="Open=High">Open=High</option></select></div><div><label>Tolerance %</label><input id="ipot" type="number" value="0.2" step="0.05" min="0"></div><div><label>Stock group</label><select id="ig"><option value="all">All</option><option value="n50">Nifty 50</option><option value="fo">F&amp;O stocks</option><option value="non">Non-F&amp;O stocks</option></select></div><div><label>Show</label><select id="ib"><option value="all">All stocks with data</option><option value="buy">Buy bias only</option><option value="sell">Sell bias only</option><option value="trig">Triggered now</option></select></div></div>
+<div id="wlb" style="margin-top:8px"><label style="font-size:12px;color:var(--mut)">My watchlist (saved on this device)</label>
+<div class="row"><div class="sgw"><input id="wlin" placeholder="Add a symbol, e.g. FEDERALBNK" autocomplete="off"><div class="sg" id="sgw" hidden></div></div><button id="wla" style="flex:none;width:auto;padding:0 16px">Add</button></div>
+<div id="wlc"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="wlcp" style="flex:none;width:auto;padding:6px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)">Copy list for watchlist.txt</button></div>
+<div id="wln" style="color:var(--mut);font-size:12px;margin:4px 0"></div></div>
+<div class="row" style="margin-top:8px"><div><label>Price basis</label><select id="ipx"><option value="cash">Cash (equity)</option><option value="fut">Futures (F&amp;O stocks)</option></select></div><div><label>Open pattern</label><select id="ipo"><option value="all">All</option><option value="Open=Low">Open=Low</option><option value="Open=High">Open=High</option></select></div><div><label>Tolerance %</label><input id="ipot" type="number" value="0.2" step="0.05" min="0"></div><div><label>Stock group</label><select id="ig"><option value="all">All</option><option value="n50">Nifty 50</option><option value="n500">Nifty 500</option><option value="wl">My watchlist</option><option value="fo">F&amp;O stocks</option><option value="non">Non-F&amp;O stocks</option></select></div><div><label>Show</label><select id="ib"><option value="all">All stocks with data</option><option value="buy">Buy bias only</option><option value="sell">Sell bias only</option><option value="trig">Triggered now</option></select></div></div>
 <div id="ipn" style="color:var(--mut);font-size:12px;margin:6px 0"></div>
 <div class="tw"><table id="ipt"><thead><tr><th style="cursor:default">Symbol</th><th style="cursor:default">LTP</th><th style="cursor:default">Day %</th><th style="cursor:default">Open pattern</th><th style="cursor:default">Futures O / H / L / LTP</th><th style="cursor:default">Bias</th><th style="cursor:default">Opening range</th><th style="cursor:default">VWAP</th><th style="cursor:default">Buy plan</th><th style="cursor:default">Sell plan</th><th style="cursor:default">Status</th></tr></thead><tbody id="ipb"></tbody></table></div>
 <p style="color:var(--mut);font-size:12px;margin:8px 0 0"><b>Opening range</b> = low–high of 9:15–9:30. <b>Buy plan</b>: buy when the price closes above the range high; stop at the nearer of range low / VWAP; T1 and T2 = 1.5x and 2x the risk. <b>Sell plan</b> is the mirror image (an intraday short, or simply a reason to exit/avoid). <b>Bias</b>: Buy = Open=Low or breakout above the range with price above VWAP; Sell = Open=High or breakdown below the range with price below VWAP. Exit everything by 3:15 PM; skip if the stop is wider than about 2%. <b>Price basis</b>: Futures uses the front-month futures contract's open / high / low for the Open pattern (F&amp;O stocks only; the opening-range levels, VWAP and Buy / Sell plan still come from cash-market prices). Levels come from the latest scan (about every 10 minutes), so they are indicative, not tick-by-tick. A screening aid, not advice.</p></div>
@@ -145,8 +149,9 @@ const planOk=x=>{const p=calc(x);return p.conf>=num('cm',3)&&p.rr!=null&&p.rr+1e
 function exitBy(n){const d=new Date();let k=0;while(k<n){d.setDate(d.getDate()+1);if(d.getDay()%6)k++}return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
 const sgc=s=>s==='Strong bullish'?'up':s==='Strong bearish'?'dn':'';
 const N50=new Set('ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL BHARTIARTL CIPLA COALINDIA DRREDDY EICHERMOT ETERNAL GRASIM HCLTECH HDFCBANK HDFCLIFE HINDALCO HINDUNILVR ICICIBANK INDIGO INFY ITC JIOFIN JSWSTEEL KOTAKBANK LT M&M MARUTI MAXHEALTH NESTLEIND NTPC ONGC POWERGRID RELIANCE SBILIFE SBIN SHRIRAMFIN SUNPHARMA TATACONSUMER TATASTEEL TCS TECHM TITAN TRENT ULTRACEMCO WIPRO'.split(' '));
+var WL=new Set();
 const isN50=x=>x.n50===true||(x.n50===undefined&&N50.has(x.symbol));
-const foOk=x=>{const t=$('fo').value;return t=='all'||(t=='n50'?isN50(x):t=='non'?x.fo===false:x.fo===true)};
+const foOk=x=>{const t=$('fo').value;return t=='all'||(t=='n50'?isN50(x):t=='n500'?x.n500===true:t=='wl'?WL.has(x.symbol):t=='non'?x.fo===false:x.fo===true)};
 const f=x=>x==null?'–':(x>=0?'+':'')+x.toFixed(2);
 const cl=x=>x==null?'':x>0?'up':'dn';
 function h52(x){return x.hi52==null?null:Math.max(x.hi52,x.high||0)}
@@ -486,6 +491,11 @@ suggest('cs','sgc');
 </script>
 <script>
 function ipFut(){return ($('ipx')||{}).value==='fut'}
+function wlSave(){try{localStorage.setItem('wl',JSON.stringify([...WL]))}catch(e){}}
+function wlDraw(){$('wlc').innerHTML=[...WL].map(s=>`<span class="chip">${s}<b data-d="${s}" title="Remove">×</b></span>`).join('')||'<span style="color:var(--mut);font-size:12px">Empty - add a symbol above.</span>';
+  const have=new Set(scanAll.filter(x=>x.orh!=null).map(x=>x.symbol)),miss=[...WL].filter(s=>!have.has(s));
+  $('wln').textContent=miss.length?`No minute data yet for: ${miss.join(', ')}. To get it, paste your list into watchlist.txt on GitHub (button above), commit, and it appears from the next scan.`:(WL.size?'All your watchlist stocks have minute data.':'')}
+function wlAdd(){const v=$('wlin').value.trim().toUpperCase();if(!v)return;WL.add(v);$('wlin').value='';wlSave();wlDraw();ipRender();try{render()}catch(e){}}
 function ipTol(){const v=parseFloat(($('ipot')||{}).value);return isNaN(v)?0.2:v}
 function ipPlan(x){
   const H=x.orh,L=x.orl,vw=x.vwap,p=x.close,pat=opat(x,ipTol(),ipFut());
@@ -506,9 +516,9 @@ function ipCols(x){if(x.orh==null||x.orl==null||x.close==null)return {ib:null,ip
   const p=ipPlan(x),t=v=>v.toFixed(2);
   const pl=p.bias==='Buy'?`BUY above ${t(p.eB)} · SL ${t(p.sB)} · T1 ${t(p.tB1)}`:p.bias==='Sell'?`SELL below ${t(p.eS)} · SL ${t(p.sS)} · T1 ${t(p.tS1)}`:`buy above ${t(p.eB)} / sell below ${t(p.eS)}`;
   return {ib:p.bias,ipl:pl,ist:p.st}}
-function ipRender(){try{
+function ipRender(){try{wlDraw();
   const sel=$('ib').value,now=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:false});
-  const g=$('ig').value;let r=scanAll.filter(x=>x.orh!=null&&x.orl!=null&&x.close!=null&&(g==='all'||(g==='n50'?isN50(x):g==='fo'?x.fo===true:x.fo===false))).map(x=>({x,p:ipPlan(x)}));
+  const g=$('ig').value;let r=scanAll.filter(x=>x.orh!=null&&x.orl!=null&&x.close!=null&&(g==='all'||(g==='n50'?isN50(x):g==='n500'?x.n500===true:g==='wl'?WL.has(x.symbol):g==='fo'?x.fo===true:x.fo===false))).map(x=>({x,p:ipPlan(x)}));
   const lb=r.map(o=>o.x.lastbar).filter(Boolean).sort().pop();
   $('ipn').textContent=r.length?`${r.length} stocks with opening-range data · latest candle in the scan: ${lb||'?'} IST · now ${now} IST`+(lb&&lb<'09:30'?' · the opening range is still forming (wait until after 9:30)':''):'No intraday data yet - it appears during market hours, after the 9:15 scan (needs the new scan.py).';
   if(ipFut())r=r.filter(o=>o.x.f_open!=null);
@@ -518,6 +528,12 @@ function ipRender(){try{
   const f2=v=>v.toFixed(2);
   $('ipb').innerHTML=r.map(({x,p})=>`<tr><td>${x.symbol}</td><td>${f2(x.close)}</td><td class="${cl(x['day_%'])}">${f(x['day_%'])}</td><td class="${opat(x,ipTol(),ipFut())=='Open=Low'?'up':opat(x,ipTol(),ipFut())=='Open=High'?'dn':''}" style="text-align:left">${opat(x,ipTol(),ipFut())||'-'}</td><td style="white-space:nowrap">${x.f_open!=null?[x.f_open,x.f_high,x.f_low,x.f_ltp].map(v=>v==null?'-':v.toFixed(2)).join(' / '):'-'}</td><td class="${p.bias==='Buy'?'up':p.bias==='Sell'?'dn':''}">${p.bias}</td><td>${f2(x.orl)} - ${f2(x.orh)}</td><td>${x.vwap!=null?f2(x.vwap):'-'}</td><td style="text-align:left;white-space:nowrap">above ${f2(p.eB)} · SL ${f2(p.sB)} · T1 ${f2(p.tB1)} · T2 ${f2(p.tB2)}${p.wideB?' · wide stop':''}</td><td style="text-align:left;white-space:nowrap">below ${f2(p.eS)} · SL ${f2(p.sS)} · T1 ${f2(p.tS1)} · T2 ${f2(p.tS2)}${p.wideS?' · wide stop':''}</td><td class="${p.cls}" style="text-align:left">${p.st}</td></tr>`).join('');
 }catch(e){console.error(e)}}
+try{WL=new Set(JSON.parse(localStorage.getItem('wl')||'[]'))}catch(e){WL=new Set()}
+$('wla').onclick=wlAdd;$('wlin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();wlAdd()}});
+$('sgw').addEventListener('pointerdown',()=>setTimeout(wlAdd,50));
+$('wlc').addEventListener('click',e=>{const d=e.target.closest('b[data-d]');if(!d)return;WL.delete(d.dataset.d);wlSave();wlDraw();ipRender();try{render()}catch(e){}});
+$('wlcp').onclick=()=>{const t=[...WL].join('\n');(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('wln').textContent='Copied. Open watchlist.txt on GitHub, replace the symbol lines with this list, and commit.'}).catch(()=>{$('wln').textContent='Copy failed. Your list: '+[...WL].join(', ')})};
+suggest('wlin','sgw');wlDraw();
 $('ib').onchange=ipRender;$('ipx').onchange=ipRender;$('ig').onchange=ipRender;$('ipo').onchange=ipRender;$('ipot').oninput=()=>{ipRender();try{render()}catch(e){}};
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=$(b.dataset.g);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
 (function(){try{const t=$('ipt'),m=t.parentElement,top=document.createElement('div'),in_=document.createElement('div');
