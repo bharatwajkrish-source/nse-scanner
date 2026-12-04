@@ -46,6 +46,13 @@ function tbl(r,side,rec,lot){const cls=side==='CE'?'':'pe';
     return `<tr><td>${x.level}</td><td>${f(x.strike,0)}</td><td><b>${f(x.ltp)}</b></td><td>${f(x.bid)} / ${f(x.ask)}${p.spread_pct!=null&&p.spread_pct>5?' <span class="dn">wide</span>':''}</td><td>${f(x.oi,0)}</td><td>${f(x.vol,0)}</td><td class="${rec?(side==='CE'?'up':'dn'):''}">${rec?f(p.entry):'-'}</td><td>${rec?f(p.stop):'-'}</td><td>${rec?f(p.t1):'-'}</td><td>${rec?f(p.t2):'-'}</td><td>${rec?cost:'-'}</td></tr>`}).join('');
   return `<div class="${rec?'rec '+cls:''}" style="margin-top:8px;padding:${rec?'4px':'0'}"><b>${side==='CE'?'Calls (CE)':'Puts (PE)'}</b> ${rec?'<span class="'+(side==='CE'?'up':'dn')+'">· signalled side</span>':'<span class="mut">· not the signalled side (levels hidden)</span>'}
 <div class="tw"><table><thead><tr><th>Strike type</th><th>Strike</th><th>Premium</th><th>Bid / Ask</th><th>OI</th><th>Volume</th><th>Buy near</th><th>Stop (-36 pts)</th><th>T1 (+54 pts)</th><th>T2 (+72 pts)</th><th>Cost / lot</th></tr></thead><tbody>${rows}</tbody></table></div></div>`}
+function trk(r,lot){const S=(D.track&&D.track[r.key])||[];if(!S.length)return'<div class="mut" style="margin-top:8px">Signal tracker: no Call/Put signal yet today. When one appears, its entry, stop and targets are frozen here and followed every scan.</div>';
+  const cl=s=>s==='T2 hit'||s==='T1 hit'?'up':s==='Stop hit'?'dn':'';
+  return '<div style="margin-top:10px"><b>Signal tracker</b> <span class="mut">(levels frozen at signal time; checked at every scan, so a quick spike between scans can be missed)</span>'+S.map(s=>{
+    const rows=s.legs.map(g=>{const pl=g.now!=null?g.now-g.entry:null;
+      return `<tr><td>${f(g.strike,0)}</td><td>${f(g.entry)}</td><td><b>${f(g.now)}</b></td><td>${f(g.stop)}</td><td>${f(g.t1)}</td><td>${f(g.t2)}</td><td>${f(g.high)}</td><td class="${cl(g.status)}">${g.status}${g.t2_at?' '+g.t2_at:g.t1_at?' '+g.t1_at:g.stop_at?' '+g.stop_at:''}</td><td class="${pl==null?'':pl>=0?'up':'dn'}">${pl==null?'-':(pl>=0?'+':'')+f(pl)}${pl!=null&&lot?' (₹'+f(pl*lot,0)+')':''}</td></tr>`}).join('');
+    return `<div style="margin-top:6px"><span class="${s.side==='CE'?'up':'dn'}">${s.side==='CE'?'CALL':'PUT'} signal at ${s.time}</span> <span class="mut">· ${r.name} was ${f(s.spot,0)}${s.exit?' · index exit level '+f(s.exit,0):''}</span>${s.exit_hit?' <span class="dn">· index crossed the exit level at '+s.exit_time+': exit</span>':''}
+<div class="tw"><table><thead><tr><th>Strike</th><th>Entry</th><th>Now</th><th>Stop</th><th>T1</th><th>T2</th><th>High seen</th><th>Status</th><th>P/L pts</th></tr></thead><tbody>${rows}</tbody></table></div></div>`}).join('')+'</div>'}
 function card(r){
   if(r.error)return `<div class="card"><h2>${r.name}</h2><p class="dn">No data: ${r.error}</p></div>`;
   const dir=r.direction,b=dir==='CE'?'<span class="badge ce">CALL (CE)</span>':dir==='PE'?'<span class="badge pe">PUT (PE)</span>':'<span class="badge">WAIT</span>';
@@ -59,7 +66,7 @@ ${r.stale?'<div class="dn">Data is from '+r.session+' (market closed or not upda
 ${ex?'<div style="margin:6px 0">'+ex+'</div>':''}
 ${chart(r.candles,r.candles&&r.candles.o?[{y:r.orh,n:'OR high',col:'#0a7a3d'},{y:r.orl,n:'OR low',col:'#c0392b'},{y:r.vwap,n:'VWAP',col:'#e6a700'},{y:r.candles.o[0],n:'Open',col:'#1a56db'},{y:Math.max(...r.candles.h),n:'Day high',col:'#067a46'},{y:Math.min(...r.candles.l),n:'Day low',col:'#b03a2e'},{y:r.candles.c[r.candles.c.length-1],n:'Close',col:'#888888'}]:[])}
 <div style="margin-top:6px" class="mut">Lot size (ask your broker; used for "Cost / lot"): <input type="number" min="1" value="${lot}" data-k="${r.key}" placeholder="e.g. 75"></div>
-${tbl(r,'CE',dir==='CE',+lot)}${tbl(r,'PE',dir==='PE',+lot)}
+${trk(r,+lot)}${tbl(r,'CE',dir==='CE',+lot)}${tbl(r,'PE',dir==='PE',+lot)}
 <div class="mut" style="margin-top:6px">${r.source?'Option data: '+r.source+'. ':''}Last index candle ${r.lastbar} IST.</div></div>`}
 function draw(){if(!D)return;$('up').textContent='Scan updated '+new Date(D.ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})+' IST · refreshes by itself';
   $('app').innerHTML=D.indices.map(card).join('')}

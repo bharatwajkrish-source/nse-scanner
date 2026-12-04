@@ -208,6 +208,56 @@ def plan(r, side, spot, orh, orl, vwap):
                 spot_exit=inval, spread_pct=round((ask - bid) / ask * 100, 1) if ask and bid else None)
 
 
+# ---------------------------------------------------------------- signal tracker
+ALL_ROWS = {}   # key -> full option-chain rows of this cycle (not written to the json)
+
+
+def update_track(prev, res, now):
+    """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
+    key, today = res["key"], now.strftime("%Y-%m-%d")
+    sigs = [s for s in (prev or []) if s.get("date") == today]
+    rows = ALL_ROWS.get(key) or []
+    hm = now.strftime("%H:%M")
+
+    def quote(side, strike):
+        for x in rows:
+            if x["type"] == side and abs(x["strike"] - strike) < 1e-6 and x.get("ltp"):
+                return x
+        return None
+
+    d = res.get("direction")
+    if d in ("CE", "PE") and not res.get("stale") and (not sigs or sigs[-1]["side"] != d):
+        legs = []
+        for row in res["rows"][d]:
+            pl = row.get("plan") or {}
+            if pl.get("entry"):
+                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"],
+                                 now=row.get("ltp"), high=row.get("ltp"), status="Active"))
+        if legs:
+            sigs.append(dict(date=today, time=hm, side=d, spot=res["spot"], exit=(res["rows"][d][0].get("plan") or {}).get("spot_exit"),
+                             legs=legs, exit_hit=False))
+    for s in sigs:
+        if (s["side"] == "CE" and res.get("spot") is not None and s.get("exit") and res["spot"] < s["exit"]) or \
+           (s["side"] == "PE" and res.get("spot") is not None and s.get("exit") and res["spot"] > s["exit"]):
+            if not s.get("exit_hit"):
+                s["exit_hit"], s["exit_time"] = True, hm
+        for g in s["legs"]:
+            q = quote(s["side"], g["strike"])
+            if not q:
+                continue
+            p = float(q["ltp"])
+            g["now"] = p
+            g["high"] = max(g.get("high") or p, p)
+            if g["status"] in ("Active", "T1 hit"):
+                if p >= g["t2"]:
+                    g["status"], g["t2_at"] = "T2 hit", hm
+                elif p >= g["t1"] and g["status"] == "Active":
+                    g["status"], g["t1_at"] = "T1 hit", hm
+                elif p <= g["stop"] and g["status"] == "Active":
+                    g["status"], g["stop_at"] = "Stop hit", hm
+    return sigs
+
+
 # ---------------------------------------------------------------- one index
 def run_index(key, cfg, app_id, token, now):
     res = dict(key=key, name=cfg["name"], step=cfg["step"])
@@ -280,6 +330,7 @@ def run_index(key, cfg, app_id, token, now):
             r["plan"] = plan(r, side, spot, orh, orl, vwap) if r.get("ltp") else {}
         side_rows[side] = pr
     res["rows"] = side_rows
+    ALL_ROWS[key] = rows
     t = day.tail(80)
     res["candles"] = dict(t=[x.strftime("%H:%M") for x in t.index], o=[round(float(x), 2) for x in t["Open"]],
                           h=[round(float(x), 2) for x in t["High"]], l=[round(float(x), 2) for x in t["Low"]],
@@ -295,11 +346,21 @@ def main():
     if not (app_id and token):
         sys.exit("FYERS_APP_ID / FYERS_TOKEN not set - the options page needs the Fyers token.")
     now = datetime.now(IST)
-    out = dict(ts=now.isoformat(), indices=[])
+    out = dict(ts=now.isoformat(), indices=[], track={})
+    try:
+        with open(a.json) as f:
+            old = json.load(f).get("track") or {}
+    except Exception:
+        old = {}
     for key, cfg in INDICES.items():
         try:
             out["indices"].append(run_index(key, cfg, app_id, token, now))
             r = out["indices"][-1]
+            try:
+                out["track"][key] = update_track(old.get(key), r, now)
+            except Exception as e:
+                print(f"WARNING: tracker for {key}: {e}")
+                out["track"][key] = old.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
