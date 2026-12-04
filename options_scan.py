@@ -346,10 +346,11 @@ def main():
     if not (app_id and token):
         sys.exit("FYERS_APP_ID / FYERS_TOKEN not set - the options page needs the Fyers token.")
     now = datetime.now(IST)
-    out = dict(ts=now.isoformat(), indices=[], track={})
+    out = dict(ts=now.isoformat(), indices=[], track={}, history={})
     try:
         with open(a.json) as f:
-            old = json.load(f).get("track") or {}
+            oj = json.load(f)
+        old, out["history"] = oj.get("track") or {}, oj.get("history") or {}
     except Exception:
         old = {}
     for key, cfg in INDICES.items():
@@ -365,6 +366,11 @@ def main():
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
             out["indices"].append(dict(key=key, name=cfg["name"], error=str(e)[:200]))
+    today = now.strftime("%Y-%m-%d")
+    if any(out["track"].values()):
+        out["history"][today] = {k: v for k, v in out["track"].items() if v}     # kept, one entry per day
+    for d in sorted(out["history"])[:-30]:                                        # keep the last 30 days
+        del out["history"][d]
     with open(a.json, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"Wrote {a.json}")
