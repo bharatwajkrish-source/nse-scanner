@@ -24,6 +24,8 @@ INDICES = {
 }
 LEVELS = [("Strike 1", 0), ("Strike 2", 1), ("Strike 3", 2), ("Strike 4", 3), ("Strike 5", 4)]
 GRID = 100   # strikes are picked on a 100-point grid
+SL_PTS, T1_PTS, T2_PTS, T3_PTS = 36, 36, 54, 72   # option premium points (stop-loss, targets 1-3)
+DIP_PCT = 10                                       # 'wait for a dip' limit price = entry minus this %
 
 
 # ---------------------------------------------------------------- Fyers helpers
@@ -178,6 +180,27 @@ def side_strikes(spot, side):
     return [base + n * GRID for _, n in LEVELS]
 
 
+def cheaper(rows, side, row, entry, pct=DIP_PCT):
+    """The further-out strike whose ask is closest to (entry - pct%): a cheaper alternative to buy."""
+    if not entry:
+        return None
+    goal, best = entry * (1 - pct / 100), None
+    for x in rows:
+        if x["type"] != side or not x.get("strike"):
+            continue
+        if (side == "CE" and x["strike"] <= row["strike"]) or (side == "PE" and x["strike"] >= row["strike"]):
+            continue
+        a = x.get("ask") or x.get("ltp")
+        if not a:
+            continue
+        d = abs(a - goal)
+        if best is None or d < best[0]:
+            best = (d, x, a)
+    if not best or best[0] > goal * 0.06:
+        return None
+    return dict(strike=best[1]["strike"], ask=round(best[2], 2))
+
+
 def pick_rows(rows, spot, side):
     out = []
     for (label, n), strike in zip(LEVELS, side_strikes(spot, side)):
@@ -188,7 +211,6 @@ def pick_rows(rows, spot, side):
     return out
 
 
-SL_PTS, T1_PTS, T2_PTS = 36, 54, 72   # option premium points
 
 
 def plan(r, side, spot, orh, orl, vwap):
@@ -204,7 +226,8 @@ def plan(r, side, spot, orh, orl, vwap):
         above = [x for x in (orh, vwap) if x is not None and x > spot]
         inval = min(above) if above else orh
     bid = r.get("bid") or 0
-    return dict(entry=round(entry, 2), stop=round(max(entry - SL_PTS, 0.05), 2), t1=round(entry + T1_PTS, 2), t2=round(entry + T2_PTS, 2),
+    return dict(entry=round(entry, 2), stop=round(max(entry - SL_PTS, 0.05), 2), t1=round(entry + T1_PTS, 2), t2=round(entry + T2_PTS, 2), t3=round(entry + T3_PTS, 2),
+                dip=round(entry * (1 - DIP_PCT / 100), 2),
                 spot_exit=inval, spread_pct=round((ask - bid) / ask * 100, 1) if ask and bid else None)
 
 
@@ -231,7 +254,7 @@ def update_track(prev, res, now):
         for row in res["rows"][d]:
             pl = row.get("plan") or {}
             if pl.get("entry"):
-                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"],
+                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"),
                                  now=row.get("ltp"), high=row.get("ltp"), status="Active"))
         if legs:
             sigs.append(dict(date=today, time=hm, side=d, spot=res["spot"], exit=(res["rows"][d][0].get("plan") or {}).get("spot_exit"),
@@ -248,8 +271,10 @@ def update_track(prev, res, now):
             p = float(q["ltp"])
             g["now"] = p
             g["high"] = max(g.get("high") or p, p)
-            if g["status"] in ("Active", "T1 hit"):
-                if p >= g["t2"]:
+            if g["status"] in ("Active", "T1 hit", "T2 hit"):
+                if g.get("t3") and p >= g["t3"]:
+                    g["status"], g["t3_at"] = "T3 hit", hm
+                elif p >= g["t2"] and g["status"] != "T2 hit":
                     g["status"], g["t2_at"] = "T2 hit", hm
                 elif p >= g["t1"] and g["status"] == "Active":
                     g["status"], g["t1_at"] = "T1 hit", hm
@@ -328,6 +353,7 @@ def run_index(key, cfg, app_id, token, now):
         pr = pick_rows(rows, spot, side)
         for r in pr:
             r["plan"] = plan(r, side, spot, orh, orl, vwap) if r.get("ltp") else {}
+            r["alt"] = cheaper(rows, side, r, r["plan"].get("entry"))
         side_rows[side] = pr
     res["rows"] = side_rows
     ALL_ROWS[key] = rows
