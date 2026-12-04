@@ -25,6 +25,7 @@ INDICES = {
 LEVELS = [("Strike 1", 0), ("Strike 2", 1), ("Strike 3", 2), ("Strike 4", 3), ("Strike 5", 4)]
 GRID = 100   # strikes are picked on a 100-point grid
 SL_PTS, T1_PTS, T2_PTS, T3_PTS = 36, 36, 54, 72   # option premium points (stop-loss, targets 1-3)
+MIN_CHECKS = 3                                    # checks (of 5) needed for a signal; 4+ = strong, 3 = weak
 DIP_PCT = 10                                       # 'wait for a dip' limit price = entry minus this %
 
 
@@ -162,10 +163,12 @@ def decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now):
         return "WAIT", "Opening range still forming (wait until after 9:30)", bull, bear, why
     if hm >= (14, 45):
         return "WAIT", "Too late for new buys (option premiums decay fast near the close)", bull, bear, why
-    if bull >= 4 and bear <= 1:
-        return "CE", "Call (CE) bias: buyers in control", bull, bear, why
-    if bear >= 4 and bull <= 1:
-        return "PE", "Put (PE) bias: sellers in control", bull, bear, why
+    if bull >= MIN_CHECKS and bear <= 1:
+        return "CE", ("Call (CE) bias: buyers in control" if bull >= 4 else
+                      f"Call (CE) bias, WEAK ({bull} of 5 checks): smaller size, expect more false signals"), bull, bear, why
+    if bear >= MIN_CHECKS and bull <= 1:
+        return "PE", ("Put (PE) bias: sellers in control" if bear >= 4 else
+                      f"Put (PE) bias, WEAK ({bear} of 5 checks): smaller size, expect more false signals"), bull, bear, why
     return "WAIT", "Mixed signals - no clear direction", bull, bear, why
 
 
@@ -257,9 +260,11 @@ def update_track(prev, res, now):
                 legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"),
                                  now=row.get("ltp"), high=row.get("ltp"), status="Active"))
         if legs:
-            sigs.append(dict(date=today, time=hm, side=d, spot=res["spot"], exit=(res["rows"][d][0].get("plan") or {}).get("spot_exit"),
+            sigs.append(dict(date=today, time=hm, side=d, strength=res.get("strength"), spot=res["spot"], exit=(res["rows"][d][0].get("plan") or {}).get("spot_exit"),
                              legs=legs, exit_hit=False))
     for s in sigs:
+        if s["side"] == d and res.get("strength") == "strong" and s.get("strength") == "weak":
+            s["strength"], s["strong_at"] = "strong", hm            # weak signal later confirmed by a 4th check
         if (s["side"] == "CE" and res.get("spot") is not None and s.get("exit") and res["spot"] < s["exit"]) or \
            (s["side"] == "PE" and res.get("spot") is not None and s.get("exit") and res["spot"] > s["exit"]):
             if not s.get("exit_hit"):
@@ -321,7 +326,8 @@ def run_index(key, cfg, app_id, token, now):
                ema9=round(e9, 2), ema20=round(e20, 2), rsi=rsi,
                change_pct=round((spot / prev - 1) * 100, 2) if prev else None)
     direction, headline, bull, bear, why = decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now)
-    res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why)
+    res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why,
+               strength=("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None)
     exp_day = next_expiry(cfg["expiry_weekday"], now)
     res["expiry_today"] = exp_day == now.date()
 
