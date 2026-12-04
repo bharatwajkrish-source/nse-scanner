@@ -363,6 +363,8 @@ def run_index(key, cfg, app_id, token, now):
         side_rows[side] = pr
     res["rows"] = side_rows
     ALL_ROWS[key] = rows
+    res["chain"] = [[x["type"], x["strike"], x.get("ltp"), x.get("bid"), x.get("ask"), x.get("oi"), x.get("vol")]
+                    for x in rows if x.get("ltp")]      # whole chain, for the "My trade" box on the page
     t = day.tail(80)
     res["candles"] = dict(t=[x.strftime("%H:%M") for x in t.index], o=[round(float(x), 2) for x in t["Open"]],
                           h=[round(float(x), 2) for x in t["High"]], l=[round(float(x), 2) for x in t["Low"]],
