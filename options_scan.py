@@ -373,16 +373,30 @@ def main():
         sys.exit("FYERS_APP_ID / FYERS_TOKEN not set - the options page needs the Fyers token.")
     now = datetime.now(IST)
     out = dict(ts=now.isoformat(), indices=[], track={}, history={})
+    today0 = now.strftime("%Y-%m-%d")
     try:
         with open(a.json) as f:
             oj = json.load(f)
         old, out["history"] = oj.get("track") or {}, oj.get("history") or {}
+        dopen = oj.get("dayopen") or {}
     except Exception:
-        old = {}
+        old, dopen = {}, {}
+    if dopen.get("date") != today0:
+        dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
+    out["dayopen"] = dopen
     for key, cfg in INDICES.items():
         try:
             out["indices"].append(run_index(key, cfg, app_id, token, now))
             r = out["indices"][-1]
+            do = dopen.setdefault(key, {})
+            for x in ALL_ROWS.get(key) or []:      # remember the first premium seen today for every strike
+                if x.get("ltp"):
+                    do.setdefault(f"{x['type']}{int(x['strike'])}", [x["ltp"], now.strftime("%H:%M")])
+            for side in ("CE", "PE"):
+                for row in (r.get("rows") or {}).get(side, []):
+                    v = do.get(f"{side}{int(row['strike'])}") if row.get("strike") else None
+                    if v:
+                        row["dopen"], row["dtime"] = v
             try:
                 out["track"][key] = update_track(old.get(key), r, now)
             except Exception as e:
