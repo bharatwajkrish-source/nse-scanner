@@ -16,3 +16,17 @@ Renew the Dhan token on the page whenever it expires - no redeploy needed.
 2. In the page: Live box -> choose "Live (Fyers)", type the app password, open "Save / renew token", enter the
    Fyers App ID + today's access token (from fyers_token.py), tap Save token.
 3. Prices refresh about every 20-30 s for the 600 most liquid stocks (Fyers free limit: 50 requests/minute).
+
+## Daily routine (Fyers + GitHub)
+1. ~9:20 AM: get a new Fyers token (Colab) and update the GitHub secret `FYERS_TOKEN`.
+2. Actions -> NSE scan -> Run workflow -> tick **loop** only (scans every ~10 min until 4:20 PM IST). Start a second loop run at ~2:30 PM.
+3. Tick **full** only when history/chart data must be rebuilt (it also runs automatically after the close).
+
+## Pages in the app
+Filters and table (RSI, 20/50-day average, 52-week high/low, Open=Low/High), Intraday plan (opening-range breakout levels), Chart (3/5/15/60 min for top gainers, Day/Week/Month/1 Year for all stocks, from `ohlc/`), Day-wise performance, Track record.
+Not trading advice. Levels are indicative.
+
+## Options page (Nifty & Sensex option buying helper)
+`options.html` + `options_scan.py` + `.github/workflows/options.yml`. Each morning (after updating FYERS_TOKEN):
+Actions -> **Options scan** -> Run workflow (loop ticked). It refreshes `options.json` about every 3 minutes until 3:30 PM IST.
+Shows Call / Put / Wait for Nifty and Sensex and the ATM, ATM+1, ATM+2, ATM+3 strikes with premiums. Indicative only.

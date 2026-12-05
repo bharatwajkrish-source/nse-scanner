@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nifty & Sensex Option Helper</title>
-<link rel="manifest" href="manifest-options.json"><meta name="theme-color" content="#1a56db"><link rel="apple-touch-icon" href="icon-192.png">
+<title>SMP SCANNERS - Option Helper</title>
+<link rel="manifest" href="manifest-options.json"><meta name="theme-color" content="#0b1f4d"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
@@ -20,10 +20,11 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:50
 .rec{outline:2px solid var(--up);border-radius:8px}.rec.pe{outline-color:var(--dn)}
 a.nav{display:inline-block;margin:0 0 8px;color:#1a56db}input{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:6px;font:inherit;width:90px}
 ul{margin:6px 0;padding-left:20px}.cu{fill:var(--up);stroke:var(--up)}.cd{fill:var(--dn);stroke:var(--dn)}.ln{stroke-width:1.5;stroke-dasharray:6 4;fill:none}
-</style></head><body>
-<a class="nav" href="index.html">&larr; Stock scanner</a> &nbsp;·&nbsp; <a class="nav" href="commodities.html">Commodities</a> &nbsp;·&nbsp; <a class="nav" href="guide.html">Guide</a>
+</style><link rel="stylesheet" href="smp.css"><script src="smp.js" defer></script></head><body>
+<div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>Nifty & Sensex Option Helper</h1><div id="up">Loading…</div>
 <div class="card"><b>Read this first.</b> This page suggests a <b>direction (Call or Put)</b> and shows <b>5 strikes</b> (100-point gaps) with their premiums: for a call the spot rounded down to 100 and the 4 below it, for a put the spot rounded up to 100 and the 4 above it. It is for <b>option buying only</b>, and every level is <b>indicative</b>: the data refreshes every few minutes while option prices change in seconds. Option buyers lose money often (premium decays with time), so use very small quantities, always keep a stop-loss, and do not enter late in the day. Not advice.</div>
+<div id="nav"><button data-go="o-NIFTY">Nifty</button><button data-go="o-SENSEX">Sensex</button><button data-go="obk">My trades</button><button data-go="rep">Report</button></div>
 <div id="app"></div>
 <div class="card" id="obk"></div>
 <div class="card" id="rep"></div>
@@ -161,7 +162,7 @@ function card(r){
   const dir=r.direction,b=dir==='CE'?'<span class="badge ce">CALL (CE)'+(r.strength==='weak'?' · weak':' · strong')+'</span>':dir==='PE'?'<span class="badge pe">PUT (PE)'+(r.strength==='weak'?' · weak':' · strong')+'</span>':'<span class="badge">WAIT</span>';
   const lot=lotOf(r.key)||'';
   const ex=dir==='CE'?`Exit the call if ${r.name} falls back below <b>${f(r.rows.CE[0].plan&&r.rows.CE[0].plan.spot_exit,0)}</b> (index level).`:dir==='PE'?`Exit the put if ${r.name} rises back above <b>${f(r.rows.PE[0].plan&&r.rows.PE[0].plan.spot_exit,0)}</b> (index level).`:'';
-  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2>${r.name} &nbsp;${f(r.spot)} <span class="${r.change_pct>=0?'up':'dn'}">${r.change_pct==null?'':(r.change_pct>=0?'+':'')+f(r.change_pct)+'%'}</span></h2>${b}</div>
+  return `<div class="card" id="o-${r.key}"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2>${r.name} &nbsp;${f(r.spot)} <span class="${r.change_pct>=0?'up':'dn'}">${r.change_pct==null?'':(r.change_pct>=0?'+':'')+f(r.change_pct)+'%'}</span></h2>${b}</div>
 <div style="margin:4px 0"><b>${r.headline}</b> <span class="mut">(${r.bull} bullish / ${r.bear} bearish checks)</span></div>
 ${late(r)}${r.stale?'<div class="dn">Data is from '+r.session+' (market closed or not updated yet).</div>':''}${r.warning?'<div class="mut">Note: '+r.warning+'</div>':''}${r.expiry_today?'<div class="dn">Expiry day for this index: premiums fall very fast, use even smaller size.</div>':''}
 <div class="grid"><div>Opening range<b>${f(r.orl,0)} – ${f(r.orh,0)}</b></div><div>VWAP<b>${f(r.vwap,0)}</b><span class="mut">${r.vwap_src}</span></div><div>Prev close<b>${f(r.prev,0)}</b></div><div>EMA 9 / 20 (5m)<b>${f(r.ema9,0)} / ${f(r.ema20,0)}</b></div><div>RSI (5m)<b>${f(r.rsi,1)}</b></div><div>ATM strike<b>${f(r.atm,0)}</b><span class="mut">expiry ${r.expiry}</span></div></div>
@@ -192,6 +193,8 @@ function draw(){if(!D)return;$('up').textContent='Scan updated '+new Date(D.ts).
   try{updBook()}catch(e){}$('app').innerHTML=D.indices.map(card).join('');obDraw();repDraw()}
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;LOT[k]=e.target.value;try{localStorage.setItem('lot',JSON.stringify(LOT))}catch(x){}draw()});
 async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('options.json?'+Date.now());D=await r.json();const a=document.activeElement;if(!(a&&a.closest&&a.closest('#obk')&&/INPUT|SELECT/.test(a.tagName)))draw()}catch(e){$('up').textContent='No data yet. Start the "Options scan" workflow in GitHub (Actions) after 9:15 AM.'}}
+document.addEventListener('click',e=>{const b=e.target.closest('#nav button');if(!b)return;const t=document.getElementById(b.dataset.go);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 load();setInterval(load,60000);
-</script></body></html>
+</script><p style="font-size:11px;color:#8a8a8a;margin:16px 0 8px;text-align:center">For learning and paper trading only. Not investment advice. Prices and signals can be late or wrong; markets involve risk of loss.</p>
+</body></html>

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NSE Gainer Scanner</title>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1a56db"><link rel="apple-touch-icon" href="icon-192.png">
+<title>SMP SCANNERS - Stock Scanner</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1f4d"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
@@ -26,9 +26,10 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
 .compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(25),:nth-child(26)){display:none}
-#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style></head><body>
+#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style><link rel="stylesheet" href="smp.css"><script src="smp.js" defer></script></head><body>
+<div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
-<div id="nav" style="position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:6px"><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button><button onclick="location.href='options.html'">Options &rarr;</button><button onclick="location.href='commodities.html'">Commodities &rarr;</button><button onclick="location.href='guide.html'">Guide</button></div>
+<div id="nav" style="position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:6px"><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button></div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
 <div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
@@ -685,4 +686,5 @@ $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   top.addEventListener('scroll',()=>{if(lk){lk=false;return}lk=true;m.scrollLeft=top.scrollLeft});m.addEventListener('scroll',()=>{if(lk){lk=false;return}lk=true;top.scrollLeft=m.scrollLeft});
   if(window.ResizeObserver)new ResizeObserver(size).observe(t);setInterval(size,1500);size()}catch(e){}})();
 </script>
+<p style="font-size:11px;color:#8a8a8a;margin:16px 0 8px;text-align:center">For learning and paper trading only. Not investment advice. Prices and signals can be late or wrong; markets involve risk of loss.</p>
 </body></html>

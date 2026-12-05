@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Commodity Helper (MCX)</title>
-<meta name="theme-color" content="#1a56db"><link rel="apple-touch-icon" href="icon-192.png">
+<title>SMP SCANNERS - Commodity Helper</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1f4d"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
@@ -22,8 +22,8 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
 .chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
 .card{scroll-margin-top:56px}#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}#nav .sb{color:var(--up);border-color:var(--up)}#nav .ss{color:var(--dn);border-color:var(--dn)}.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
-</style></head><body>
-<a class="nav" href="index.html">&larr; Stock scanner</a> &nbsp;·&nbsp; <a class="nav" href="options.html">Options</a> &nbsp;·&nbsp; <a class="nav" href="guide.html">Guide</a>
+</style><link rel="stylesheet" href="smp.css"><script src="smp.js" defer></script></head><body>
+<div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>Commodity Helper (MCX futures)</h1><div id="up">Loading…</div>
 <div class="card"><b>Read this first.</b> This page suggests <b>BUY or SELL</b> for the main MCX futures (crude oil, natural gas, gold, silver, copper, zinc) from the 5-minute chart. It is a helper to look at, <b>not a sure signal</b>. Futures can lose more than you expect: one lot is large and needs margin. Lot sizes and rupee-per-point values below are the usual ones, <b>please check them with your broker</b>. Prices update about every 2 to 3 minutes while the scan runs.</div>
 <div id="nav"></div>
@@ -106,7 +106,7 @@ document.addEventListener('change',e=>{const d=e.target.dataset||{};
   if(e.target.id==='cau'){try{localStorage.setItem('cauto',e.target.value)}catch(x){}draw();return}
   if(e.target.id==='cday'){bookDraw();return}});
 const FAM=[['Crude oil','CRUDEOIL'],['Gold','GOLD'],['Gold 10g','GOLDTEN'],['Gold petal','GOLDPETAL'],['Silver','SILVER'],['Silver micro','SILVERMIC'],['Natural gas','NATURALGAS'],['Copper','COPPER'],['Zinc','ZINC']];
-function navDraw(){const n=$('nav');if(!n||!D)return;n.innerHTML=FAM.map(([t,k])=>{const it=item(k),c=it?(it.signal==='BUY'?'sb':it.signal==='SELL'?'ss':''):'';return it?`<button class="${c}" data-go="c-${k}">${t}${it.signal!=='WAIT'?' · '+it.signal:''}</button>`:''}).join('')+'<button data-go="bk">My trades</button>'}
+function navDraw(){const n=$('nav');if(!n||!D)return;n.innerHTML=FAM.map(([t,k])=>{const it=item(k),c=it?(it.signal==='BUY'?'sb':it.signal==='SELL'?'ss':''):'';return it?`<button class="${c}" data-go="c-${k}">${t}${it.signal!=='WAIT'?'<small>'+it.signal+'</small>':''}</button>`:''}).join('')+'<button data-go="bk">My trades</button>'}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;const t=$(b.dataset.go);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
 function draw(){if(!D)return;const its=D.items.slice().sort((a,b)=>(b.signal!=='WAIT')-(a.signal!=='WAIT')||(b.strength==='strong')-(a.strength==='strong'));
   try{update()}catch(e){}$('app').innerHTML=its.map(card).join('');navDraw();bookDraw()}
@@ -115,4 +115,5 @@ async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await
   const age=Math.round((Date.now()-new Date(D.updated))/60000);$('up').textContent='Updated '+D.now_ist+' IST ('+(age<60?age+' min ago':Math.round(age/60)+' h ago')+')'+(D.warnings&&D.warnings.length?' · not available: '+D.warnings.map(w=>w.split(':')[0]).join(', '):'')}
   catch(e){$('up').textContent='No commodity data yet. Run the "Commodities scan" workflow in GitHub (Actions) first.'}}
 load();setInterval(load,60000);
-</script></body></html>
+</script><p style="font-size:11px;color:#8a8a8a;margin:16px 0 8px;text-align:center">For learning and paper trading only. Not investment advice. Prices and signals can be late or wrong; markets involve risk of loss.</p>
+</body></html>
