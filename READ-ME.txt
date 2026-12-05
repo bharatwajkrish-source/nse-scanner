@@ -1,0 +1,11 @@
+HOW TO USE
+1. Unzip this file on your computer.
+2. In GitHub, open your repository, click Add file > Upload files.
+3. Drag these files from the unzipped folder into the main folder of the repository:
+   scan.py, options_scan.py, index.html, options.html, guide.html,
+   commodities.html, commodities_scan.py, netlify.toml
+4. Drag the folder .github (it holds workflows/commodities.yml) too, so the new file goes
+   inside your existing .github/workflows folder. If GitHub does not accept the folder,
+   open .github/workflows in GitHub, click Add file > Upload files, and add commodities.yml there.
+5. Click Commit changes.
+Nothing else is needed. Old files with the same names are replaced.

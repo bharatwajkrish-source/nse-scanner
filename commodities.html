@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commodity Helper (MCX)</title>
+<meta name="theme-color" content="#1a56db"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
+body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:20px;margin:0}#up{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.up{color:var(--up);font-weight:600}.dn{color:var(--dn);font-weight:600}.mut{color:var(--mut);font-size:12px}
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:700;font-size:13px;color:#fff;background:#777}
+.badge.b{background:var(--up)}.badge.s{background:var(--dn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:8px 0}.grid div{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}.grid b{display:block;font-size:15px}
+a.nav{display:inline-block;margin:0 0 8px;color:#1a56db}
+input,select{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:6px;font:inherit}
+input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
+.chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
+.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
+</style></head><body>
+<a class="nav" href="index.html">&larr; Stock scanner</a> &nbsp;·&nbsp; <a class="nav" href="options.html">Options</a> &nbsp;·&nbsp; <a class="nav" href="guide.html">Guide</a>
+<h1>Commodity Helper (MCX futures)</h1><div id="up">Loading…</div>
+<div class="card"><b>Read this first.</b> This page suggests <b>BUY or SELL</b> for the main MCX futures (crude oil, natural gas, gold, silver, copper, zinc) from the 5-minute chart. It is a helper to look at, <b>not a sure signal</b>. Futures can lose more than you expect: one lot is large and needs margin. Lot sizes and rupee-per-point values below are the usual ones, <b>please check them with your broker</b>. Prices update about every 2 to 3 minutes while the scan runs.</div>
+<div id="app"></div>
+<div class="card" id="bk"></div>
+<div class="card mut"><b>How the call is made:</b> five checks on the 5-minute chart of the most traded contract: above/below the opening range (first 30 minutes of the session, from 9:00), above/below VWAP, 5-minute trend (EMA9 vs EMA20), RSI(14), and above/below the previous close. <b>BUY</b> needs at least 3 bullish checks and at most 1 bearish; <b>SELL</b> is the opposite; <b>strong</b> means 4 or more, <b>weak</b> exactly 3. Nothing is shown before 9:30 AM or after 11:15 PM. <b>Plan:</b> stop = 2 &times; ATR(14) of the 5-minute candles from your entry; T1 = 1 stop-distance away, T2 = 1.5, T3 = 2. Crude oil and gold often move most when the US markets open (about 6:30 to 8:30 PM India time), so the evening signals matter.</div>
+<script>
+const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/commodities.json';
+const $=id=>document.getElementById(id);
+const f=(v,d=2)=>v==null||v===''?'-':(+v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
+const rd=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const BK=rd('cbook'),CF=rd('cform');let D=null;
+const rs=v=>(v>=0?'+':'−')+'₹'+f(Math.abs(v),0),cl=v=>v==null?'':v>=0?'up':'dn';
+const modeGet=()=>{try{return localStorage.getItem('cauto')||'1'}catch(e){return'1'}};
+const dayOf=()=>D.now_ist.slice(0,10),hmOf=()=>D.now_ist.slice(11,16);
+const item=k=>D.items.find(i=>i.key===k);
+function levels(it,side,en){const u=it.plan?it.plan.unit:0,s=side==='SELL'?-1:1;return {stop:en-s*u,t1:en+s*u,t2:en+s*1.5*u,t3:en+s*2*u,u}}
+/* ---------- signal cards ---------- */
+function card(it){const sg=it.signal,cls=sg==='BUY'?'b':sg==='SELL'?'s':'',p=it.plan,side=sg==='SELL'?'SELL':'BUY';
+  const lv=p?[['Entry ('+side.toLowerCase()+')',p.entry,0],['Stop',p.stop,null],['T1',p.t1,null],['T2',p.t2,null],['T3',p.t3,null]]:[];
+  const rows=lv.map(x=>{const pts=x[1]-p.entry,rp=pts*it.mult;return `<tr style="${sg==='WAIT'?'opacity:.6':''}"><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]===0?'':cl(rp)}">${x[2]===0?'0':(pts>=0?'+':'')+f(pts)}</td><td class="${x[2]===0?'':cl(rp)}">${x[2]===0?'-':rs(rp)}</td></tr>`}).join('');
+  return `<div class="card ${sg==='WAIT'?'':'ic '+(sg==='SELL'?'sell':'')}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:17px">${it.label}</b><span><span class="badge ${cls}">${sg==='WAIT'?'WAIT':sg+(it.strength?' · '+it.strength:'')}</span></span></div>
+<div class="mut">${it.symbol.replace('MCX:','')} · lot: ${it.lot} · ₹${f(it.mult,0)} per 1 point per lot${sg!=='WAIT'?' · signal since '+it.since:''}</div>
+<div class="grid"><div>Price<b>${f(it.lp)}</b></div><div>Change<b class="${cl(it.chg)}">${it.chg==null?'-':(it.chg>=0?'+':'')+f(it.chg)+' ('+f(it.chg_pct)+'%)'}</b></div><div>VWAP<b>${f(it.vwap)}</b></div><div>RSI (5-min)<b>${f(it.rsi,0)}</b></div><div>Opening range<b>${it.orl==null?'-':f(it.orl)+' – '+f(it.orh)}</b></div><div>Day high / low<b>${f(it.high)} / ${f(it.low)}</b></div></div>
+<div class="chips">${it.checks.map(c=>`<span class="${c.state==='bull'?'up':c.state==='bear'?'dn':'n'}">${c.state==='bull'?'✓':c.state==='bear'?'✗':'•'} ${c.name}: ${c.text}</span>`).join('')}</div>
+${it.stale?`<div class="mut dn">${it.day_closed?'Market is closed or no candle today - this is the last session.':'Last 5-minute candle is older than 20 minutes - data may be late.'}</div>`:''}
+${p?`<div class="tw"><table><thead><tr><th>Level</th><th>Price</th><th>Points</th><th>Profit / loss per lot</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="mut">${sg==='WAIT'?'No signal now; levels are shown greyed for a BUY at the current price.':'Levels for a '+side+' at the current price (one stop-distance = '+f(p.unit)+' points).'}</div>`:''}
+<button data-act="use" data-k="${it.key}" style="margin-top:6px">Use in My trades</button></div>`}
+/* ---------- my trades ---------- */
+function sel(){const its=D.items;if(!its.length)return null;const it=its.find(i=>i.key===CF.k)||its.find(i=>i.signal!=='WAIT')||its[0];
+  const side=CF.side||(it.signal==='SELL'?'SELL':'BUY'),en=+CF.entry||it.lp,lots=Math.max(1,Math.floor(+CF.lots)||1);return {it,side,en,lots,lv:levels(it,side,en)}}
+function form(){const S=sel();if(!S)return'';const {it,side,en,lots,lv}=S,np=(it.lp-en)*(side==='SELL'?-1:1),b='';
+  const L=[['Entry',en,0],['Stop',lv.stop,null],['T1',lv.t1,null],['T2',lv.t2,null],['T3',lv.t3,null]];
+  return `<div class="row"><label>Commodity <select data-of="k">${D.items.map(i=>`<option value="${i.key}" ${i.key===it.key?'selected':''}>${i.label}</option>`).join('')}</select></label>
+<label>Side <select data-of="side"><option value="BUY" ${side==='BUY'?'selected':''}>BUY (long)</option><option value="SELL" ${side==='SELL'?'selected':''}>SELL (short)</option></select></label>
+<label>Entry price <input type="number" step="0.01" value="${CF.entry||''}" placeholder="${f(it.lp)} (now)" data-of="entry" style="width:110px"></label>
+<label>Lots <input type="number" min="1" step="1" value="${CF.lots||1}" data-of="lots" style="width:70px"></label></div>
+<div class="grid"><div>Current price<b>${f(it.lp)}</b></div><div>P/L now vs entry<b class="${cl(np)}">${np>=0?'+':''}${f(np)} pts</b><span class="${cl(np)}">${rs(np*it.mult*lots)}</span></div><div>Quantity<b>${lots} lot${lots>1?'s':''}</b><span class="mut">${it.lot} per lot</span></div></div>
+<div class="tw"><table><thead><tr><th>Level</th><th>Price</th><th>Points</th><th>Profit / loss (₹)</th></tr></thead><tbody>${L.map(x=>{const pts=x[1]-en,pl=pts*it.mult*lots;return `<tr><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]===0?'':cl(pl)}">${x[2]===0?'0':(pts>=0?'+':'')+f(pts)}</td><td class="${x[2]===0?'':cl(pl)}">${x[2]===0?'-':rs(pl)}</td></tr>`}).join('')}</tbody></table></div>
+<button data-act="add" style="margin:6px 0 10px">Add to My trades</button>`}
+function find(id){for(const d in BK){const T=BK[d].find(t=>t.id==id);if(T)return[d,T]}return[null,null]}
+function update(){const today=dayOf(),mode=modeGet();let ch=false;
+  (BK[today]||[]).forEach(T=>{if(T.x!=null)return;const it=item(T.k);if(!it)return;const px=it.lp,s=T.side==='SELL'?-1:1;
+    T.now=px;T.hi=Math.max(T.hi==null?px:T.hi,px);T.lo=Math.min(T.lo==null?px:T.lo,px);ch=true;if(mode==='n'||T.man)return;
+    const ok=v=>s>0?px>=v:px<=v,bad=v=>s>0?px<=v:px>=v,close=(v,a)=>{T.x=v;T.xt=hmOf();T.auto=a};
+    if(mode==='t'){const L=[T.entry,T.t1,T.t2,T.t3];let g=T.lv||0;[1,2,3].forEach(k=>{if(ok(L[k])&&k>g)g=k});T.lv=g;
+      if(g>=3)close(T.t3,'T3');else if(g>=1&&bad(L[g-1]))close(L[g-1],g===1?'Trail: entry':'Trail: T'+(g-1));else if(g===0&&bad(T.stop))close(T.stop,'Stop');return}
+    if(bad(T.stop))close(T.stop,'Stop');else if(mode!=='s'){const lv=T[{1:'t1',2:'t2',3:'t3'}[mode]];if(ok(lv))close(lv,'T'+mode)}});
+  if(ch)sv('cbook',BK)}
+function bookDraw(){const el=$('bk');if(!el||!D)return;const today=dayOf(),days=Object.keys(BK).filter(d=>(BK[d]||[]).length);if(!days.includes(today))days.push(today);days.sort().reverse();
+  const cur=$('cday')&&days.includes($('cday').value)?$('cday').value:today,L=BK[cur]||[],ed=cur===today,open=L.filter(t=>t.x==null),closed=L.filter(t=>t.x!=null),mode=modeGet();
+  const inp=(fld,T)=>`<input type="number" step="0.01" value="${(+T[fld]).toFixed(2)}" data-ob="${fld}" data-id="${T.id}" style="width:84px">`;let op=0,rl=0;
+  const pl=(T,px)=>(px-T.entry)*(T.side==='SELL'?-1:1)*T.mult*T.lots;
+  const orow=open.map(T=>{const p=T.now!=null?pl(T,T.now):null;if(p!=null)op+=p;const s=T.side==='SELL'?-1:1,rc=[];if(s>0?T.hi>=T.t1:T.lo<=T.t1)rc.push('T1');if(s>0?T.hi>=T.t2:T.lo<=T.t2)rc.push('T2');if(s>0?T.hi>=T.t3:T.lo<=T.t3)rc.push('T3');if(s>0?T.lo<=T.stop:T.hi>=T.stop)rc.push('Stop');
+    return `<tr><td>${T.label}</td><td class="${T.side==='BUY'?'up':'dn'}">${T.side}</td><td>${T.time}</td><td>${f(T.entry)}</td><td><b>${f(T.now)}</b></td><td>${T.lots}</td><td>${inp('stop',T)}</td><td>${inp('t1',T)}</td><td>${inp('t2',T)}</td><td>${inp('t3',T)}</td><td class="${cl(p)}">${p==null?'-':rs(p)}</td><td style="text-align:left">${rc.join(' + ')||'-'}</td><td>${ed?`<button data-act="ox" data-id="${T.id}">Exit</button> <button data-act="odel" data-id="${T.id}">×</button>`:''}</td></tr>`}).join('');
+  const crow=closed.map(T=>{const p=pl(T,T.x);rl+=p;return `<tr><td>${T.label}</td><td class="${T.side==='BUY'?'up':'dn'}">${T.side}</td><td>${f(T.entry)}</td><td>${f(T.x)}</td><td>${T.lots}</td><td>${T.xt||''} <span class="mut">(${T.auto||''})</span></td><td class="${cl(p)}">${rs(p)}</td><td>${ed?`<button data-act="oreopen" data-id="${T.id}">Reopen</button> <button data-act="odel" data-id="${T.id}">×</button>`:''}</td></tr>`}).join('');
+  const th=a=>'<thead><tr>'+a.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>';
+  el.innerHTML=`<b>My trades (day book)</b> <span class="mut">— pick a commodity, side, entry price and lots, then Add. Stop, T1, T2, T3 can be edited later. Prices are checked at each scan.</span>${form()}
+<div class="row" style="align-items:center"><select id="cday">${days.map(d=>`<option ${d===cur?'selected':''}>${d}</option>`).join('')}</select><button data-act="dl">Download CSV</button></div>
+<label class="mut" style="display:block;margin-bottom:6px">Close a trade automatically when the price reaches<br><select id="cau"><option value="1" ${mode==='1'?'selected':''}>Stop or Target 1</option><option value="2" ${mode==='2'?'selected':''}>Stop or Target 2</option><option value="3" ${mode==='3'?'selected':''}>Stop or Target 3 (final)</option><option value="t" ${mode==='t'?'selected':''}>Trailing: close at the last target when price falls back</option><option value="s" ${mode==='s'?'selected':''}>Stop only</option><option value="n" ${mode==='n'?'selected':''}>Never (I close by hand)</option></select></label>
+${L.length?`<div class="grid"><div>Open P&amp;L<b class="${cl(op)}">${rs(op)}</b></div><div>Closed P&amp;L<b class="${cl(rl)}">${rs(rl)}</b></div><div>Day total<b class="${cl(op+rl)}">${rs(op+rl)}</b></div></div>`:''}
+<div class="tw"><table>${th(['Open trades','Side','Since','Entry','Now','Lots','Stop','T1','T2','T3','P/L ₹','Reached',''])}<tbody>${orow||'<tr><td colspan="13" class="mut" style="text-align:left">No open trades.</td></tr>'}</tbody></table></div>
+<div class="tw" style="margin-top:8px"><table>${th(['Closed trades','Side','Entry','Exit','Lots','Exit time','P/L ₹',''])}<tbody>${crow||'<tr><td colspan="8" class="mut" style="text-align:left">No closed trades.</td></tr>'}</tbody></table></div>
+<div class="mut" style="margin-top:6px">A trade closes at the stop or target price, not at the price at the time of the check. This is a paper book: it does not place orders. Put the real stop in your broker.</div>`}
+function csv(name,hd,L){const b=new Blob([hd+'\n'+L.join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act]');if(!b||!D)return;const act=b.dataset.act,today=dayOf();
+  if(act==='use'){const it=item(b.dataset.k);CF.k=it.key;CF.side=it.signal==='SELL'?'SELL':'BUY';delete CF.entry;sv('cform',CF);draw();const e2=$('bk');if(e2)e2.scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(act==='add'){const S=sel();if(!S)return;const {it,side,en,lots,lv}=S;(BK[today]=BK[today]||[]).push({id:Date.now(),k:it.key,label:it.label,date:today,side,entry:en,lots,mult:it.mult,stop:lv.stop,t1:lv.t1,t2:lv.t2,t3:lv.t3,time:hmOf(),now:it.lp,hi:Math.max(en,it.lp),lo:Math.min(en,it.lp),x:null});sv('cbook',BK);draw()}
+  else if(act==='ox'||act==='oreopen'||act==='odel'){const [dd,T]=find(b.dataset.id);if(!T)return;
+    if(act==='ox'){T.x=T.now!=null?T.now:T.entry;T.xt=hmOf();T.auto='Manual'}else if(act==='oreopen'){T.x=null;T.xt='';T.auto='';T.man=1}else BK[dd]=BK[dd].filter(t=>t.id!=T.id);sv('cbook',BK);draw()}
+  else if(act==='dl'){const day=$('cday')?$('cday').value:today,L=(BK[day]||[]).map(T=>{const px=T.x!=null?T.x:T.now,p=px==null?'':(px-T.entry)*(T.side==='SELL'?-1:1);return [T.date,T.label,T.side,T.time,T.lots,T.mult,T.entry,T.stop,T.t1,T.t2,T.t3,T.x!=null?'Closed':'Open',px==null?'':px,T.xt||'',T.auto||'',p===''?'':p.toFixed(2),p===''?'':(p*T.mult*T.lots).toFixed(0)].join(',')});
+    csv('my-commodity-trades-'+day+'.csv','Date,Commodity,Side,Start time,Lots,Rs per point per lot,Entry,Stop,T1,T2,T3,Status,Now/Exit price,Exit time,Closed by,PL pts,PL Rs',L)}});
+document.addEventListener('input',e=>{const d=e.target.dataset||{};if(d.of==='entry'||d.of==='lots'){CF[d.of]=e.target.value;sv('cform',CF)}});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};
+  if(d.of){if(d.of==='k'){CF.k=e.target.value;delete CF.entry;const it=item(CF.k);CF.side=it&&it.signal==='SELL'?'SELL':'BUY'}else if(d.of==='side'){CF.side=e.target.value;delete CF.entry}else CF[d.of]=e.target.value;sv('cform',CF);
+    setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('#bk')&&/INPUT|SELECT|BUTTON/.test(a.tagName)))draw()},d.of==='entry'||d.of==='lots'?300:0);return}
+  if(d.ob){const [,T]=find(d.id);if(T){T[d.ob]=+e.target.value;sv('cbook',BK);draw()}return}
+  if(e.target.id==='cau'){try{localStorage.setItem('cauto',e.target.value)}catch(x){}draw();return}
+  if(e.target.id==='cday'){bookDraw();return}});
+function draw(){if(!D)return;const its=D.items.slice().sort((a,b)=>(b.signal!=='WAIT')-(a.signal!=='WAIT')||(b.strength==='strong')-(a.strength==='strong'));
+  try{update()}catch(e){}$('app').innerHTML=its.map(card).join('');bookDraw()}
+async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('commodities.json?'+Date.now());D=await r.json();
+  const a=document.activeElement;if(!(a&&a.closest&&a.closest('#bk')&&/INPUT|SELECT/.test(a.tagName)))draw();
+  const age=Math.round((Date.now()-new Date(D.updated))/60000);$('up').textContent='Updated '+D.now_ist+' IST ('+(age<60?age+' min ago':Math.round(age/60)+' h ago')+')'+(D.warnings&&D.warnings.length?' · not available: '+D.warnings.map(w=>w.split(':')[0]).join(', '):'')}
+  catch(e){$('up').textContent='No commodity data yet. Run the "Commodities scan" workflow in GitHub (Actions) first.'}}
+load();setInterval(load,60000);
+</script></body></html>
