@@ -810,7 +810,7 @@ def apply_quotes(df, hist, quotes):
     num = ["close", "day_%"] + list(PERIODS)
     df[num] = df[num].astype("float64")
     df["date"] = df["date"].astype(object)
-    for k in ("open", "high", "low"):
+    for k in ("open", "high", "low", "pdh", "pdl"):
         if k not in df:
             df[k] = float("nan")
         df[k] = df[k].astype("float64")
@@ -837,6 +837,15 @@ def apply_quotes(df, hist, quotes):
             if q.get(k[0]):
                 df.at[i, k] = q[k[0]]
         df.at[i, "date"] = q["date"].isoformat()
+        try:   # previous session = the last daily candle dated before the live quote's date
+            o = OHLC.get(r["symbol"])
+            if o is not None:
+                pr = o[[x < q["date"] for x in o.index.date]].dropna(subset=["High", "Low"])
+                if len(pr):
+                    df.at[i, "pdh"] = round(float(pr["High"].iloc[-1]), 2)
+                    df.at[i, "pdl"] = round(float(pr["Low"].iloc[-1]), 2)
+        except Exception:
+            pass
         changed += 1
     print(f"Fyers: refreshed {changed} stocks with live prices.")
     return df
@@ -972,6 +981,12 @@ def fetch_chunk(symbols):
                     row[k] = round(float(x), 2) if x == x else None
                 except Exception:
                     row[k] = None
+            try:   # previous session's high / low (the candle before the latest one)
+                dd = d.dropna(subset=["Close"])
+                row["pdh"] = round(float(dd["High"].iloc[-2]), 2) if len(dd) >= 2 else None
+                row["pdl"] = round(float(dd["Low"].iloc[-2]), 2) if len(dd) >= 2 else None
+            except Exception:
+                row["pdh"], row["pdl"] = None, None
             out.append(row)
         except Exception:
             continue
