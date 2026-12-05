@@ -179,18 +179,155 @@ def _bars(d, rule):
                                   "Close": "last", "Volume": "sum"}).dropna(subset=["Close"]))
 
 
-def intraday_flow(symbols, store=None, store1=None):
+NSE_HDR = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+           "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.nseindia.com/"}
+
+
+def nse_extras(old_json, today):
+    """Free NSE files for swing trading: delivery % (last published day), F&O ban list, results due soon.
+    Fetched once a day (reused from the previous scan's results.json); any failure just leaves the column empty.
+    Returns ({symbol: {"deliv": %, "ban": bool, "res": "DD-Mon"}}, status_text)."""
+    ex, key = {}, today.strftime("%Y-%m-%d")
+    try:
+        if old_json and os.path.exists(old_json):
+            with open(old_json) as f:
+                oj = json.load(f)
+            if oj.get("nse_date") == key:
+                for r in oj.get("rows", []):
+                    ex[r["symbol"]] = {"deliv": r.get("deliv"), "ban": r.get("ban"), "res": r.get("res")}
+                return ex, "reused"
+    except Exception:
+        pass
+    ok = []
+    days = [today - timedelta(days=n) for n in range(0, 8)]
+    # 1) delivery % (file for the latest trading day, published after the close)
+    for d in days[1:] if today.hour < 19 else days:
+        if d.weekday() >= 5:
+            continue
+        try:
+            r = requests.get("https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_%s.csv" % d.strftime("%d%m%Y"),
+                             headers=NSE_HDR, timeout=20)
+            if r.status_code != 200 or "DELIV_PER" not in r.text:
+                continue
+            df = pd.read_csv(io.StringIO(r.text), skipinitialspace=True)
+            df.columns = [c.strip() for c in df.columns]
+            df = df[df["SERIES"].astype(str).str.strip() == "EQ"]
+            dv = pd.to_numeric(df["DELIV_PER"], errors="coerce")
+            for s, v in zip(df["SYMBOL"].astype(str).str.strip(), dv):
+                if v == v:
+                    ex.setdefault(s, {})["deliv"] = round(float(v), 1)
+            ok.append("delivery %s" % d.strftime("%d-%b"))
+            break
+        except Exception:
+            continue
+    # 2) F&O ban list
+    for d in days:
+        if d.weekday() >= 5:
+            continue
+        try:
+            r = requests.get("https://nsearchives.nseindia.com/archives/fo/sec_ban/fo_secban_%s.csv" % d.strftime("%d%m%Y"),
+                             headers=NSE_HDR, timeout=15)
+            if r.status_code != 200:
+                continue
+            for line in r.text.splitlines()[1:]:
+                parts = [x.strip() for x in line.split(",")]
+                s = parts[-1].upper() if parts else ""
+                if s and s.replace("&", "").replace("-", "").isalnum():
+                    ex.setdefault(s, {})["ban"] = True
+            ok.append("ban list %s" % d.strftime("%d-%b"))
+            break
+        except Exception:
+            continue
+    # 3) results / board meetings in the next 7 days (NSE API; needs a cookie, often blocked from cloud servers)
+    try:
+        se = requests.Session()
+        se.get("https://www.nseindia.com/", headers=NSE_HDR, timeout=15)
+        r = se.get("https://www.nseindia.com/api/event-calendar", headers=NSE_HDR, timeout=15,
+                   params={"index": "equities", "from_date": today.strftime("%d-%m-%Y"),
+                           "to_date": (today + timedelta(days=7)).strftime("%d-%m-%Y")})
+        n = 0
+        for e in r.json():
+            txt = (str(e.get("purpose", "")) + " " + str(e.get("bm_desc", ""))).lower()
+            if "result" in txt and e.get("symbol"):
+                ex.setdefault(str(e["symbol"]).strip().upper(), {})["res"] = str(e.get("date", ""))[:11]
+                n += 1
+        if n:
+            ok.append("results dates (%d)" % n)
+    except Exception:
+        pass
+    return ex, ("fetched: " + ", ".join(ok)) if ok else "no NSE file reachable (columns stay empty)"
+
+
+FYERS_HIST_URL = "https://api-t1.fyers.in/data/history"
+
+
+def fyers_minute(symbols, priority=None, max_n=None):
+    """1-minute candles (about 6 days) from the free Fyers history API, as DataFrames shaped like Yahoo's.
+    Only the first max_n symbols are asked for (watchlist first, then the list order = biggest gainers first) so the
+    free request quota is never burned; the rest keep using Yahoo. Any rate-limit/auth error stops it at once."""
+    import time
+    app_id, token = os.environ.get("FYERS_APP_ID", "").strip(), os.environ.get("FYERS_TOKEN", "").strip()
+    if not (app_id and token) or os.environ.get("FYERS_HISTORY", "1") == "0":
+        return {}
+    max_n = max_n if max_n is not None else int(os.environ.get("FYERS_HIST_MAX", "60"))
+    order = [s for s in dict.fromkeys(list(priority or []) + list(symbols)) if s in set(symbols)][:max_n]
+    now = datetime.now(IST)
+    hdr = {"Authorization": f"{app_id}:{token}"}
+    out, bad, t0 = {}, 0, time.time()
+    for s in order:
+        if time.time() - t0 > 150:           # time budget per scan
+            break
+        try:
+            r = requests.get(FYERS_HIST_URL, headers=hdr, timeout=20, params={
+                "symbol": f"NSE:{s}-EQ", "resolution": "1", "date_format": "1", "cont_flag": "1",
+                "range_from": (now - timedelta(days=6)).strftime("%Y-%m-%d"), "range_to": now.strftime("%Y-%m-%d")})
+            j = r.json()
+        except Exception as e:
+            print(f"WARNING: Fyers history request failed ({e}); using Yahoo candles for the rest.")
+            break
+        if j.get("s") != "ok":
+            msg = str(j)[:160]
+            if any(k in msg.lower() for k in ("limit", "token", "auth", "-15", "-16", "-300", "429")) and bad == 0 and not out:
+                print(f"WARNING: Fyers history said: {msg} - using Yahoo candles.")
+                break
+            bad += 1
+            if bad >= 5 and not out:
+                print(f"WARNING: Fyers history gave no data ({msg}) - using Yahoo candles.")
+                break
+            time.sleep(1.3)
+            continue
+        try:
+            c = j.get("candles") or []
+            if len(c) < 3:
+                continue
+            df = pd.DataFrame(c, columns=["ts", "Open", "High", "Low", "Close", "Volume"])
+            df.index = pd.to_datetime(df["ts"], unit="s", utc=True).dt.tz_convert("Asia/Kolkata")
+            out[s] = df[["Open", "High", "Low", "Close", "Volume"]].astype(float)
+        except Exception:
+            pass
+        time.sleep(1.3)                       # stay well under the free per-minute limit
+    print(f"Fyers minute candles: {len(out)} of {len(order)} requested stocks (the rest use Yahoo).")
+    return out
+
+
+def intraday_flow(symbols, store=None, store1=None, priority=None):
     """Order-flow PROXIES (not true bid/ask data).
     Scanner timeframe: 3-minute candles built from 1-minute data (falls back to 5-minute).
     Trend confirmation: 5-minute EMA9 / EMA20. Returns {symbol: {...}}."""
     import yfinance as yf
     out = {}
+    try:
+        fy = fyers_minute(symbols, priority)
+    except Exception as e:
+        print(f"WARNING: Fyers candles skipped ({e})")
+        fy = {}
     for i in range(0, len(symbols), 50):
         part = symbols[i:i + 50]
-        tickers = [s + ".NS" for s in part]
+        need = [s for s in part if s not in fy]         # Yahoo only for stocks Fyers did not supply
+        tickers = [s + ".NS" for s in need]
         many = len(tickers) > 1
         data = {}
-        for iv in ("1m", "5m"):
+        for iv in (("1m", "5m") if tickers else ()):
             try:
                 data[iv] = yf.download(tickers, period="5d", interval=iv, group_by="ticker",
                                        auto_adjust=False, threads=True, progress=False)
@@ -204,9 +341,14 @@ def intraday_flow(symbols, store=None, store1=None):
             except Exception:
                 return None
 
-        for s, t in zip(part, tickers):
+        for s in part:
+            t = s + ".NS"
             try:
-                b5, b1 = get("5m", t), get("1m", t)
+                if s in fy:
+                    b1 = fy[s]
+                    b5 = _bars(b1, "5min")
+                else:
+                    b5, b1 = get("5m", t), get("1m", t)
                 bars, tf = b5, 5
                 if b1 is not None and len(b1):
                     b3 = _bars(b1, "3min")
@@ -934,7 +1076,7 @@ def main():
         extra = list(dict.fromkeys(base_extra + [x for x in seen_old if x not in have]))[:220]
         seen_all = list(dict.fromkeys(seen_old + list(cand["symbol"]) + base_extra))[:400]
         print(f"Fetching intraday data for {len(cand)} gainers + {len(extra)} most-traded stocks (order-flow proxies)...")
-        fl = intraday_flow(list(cand["symbol"]) + extra, bars, m1)
+        fl = intraday_flow(list(cand["symbol"]) + extra, bars, m1, priority=wl)
         lv = daily_levels(list(cand["symbol"]), dly)
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
@@ -954,9 +1096,20 @@ def main():
         except Exception as e:
             print(f"WARNING: charts.json not written ({e})")
 
+    nse_date = None
+    try:
+        exd, why = nse_extras(a.json, datetime.now(IST))
+        print(f"NSE extras (delivery %, F&O ban, results dates): {why}")
+        for col, k in (("deliv", "deliv"), ("ban", "ban"), ("res", "res")):
+            df[col] = df["symbol"].map(lambda s, k=k: (exd.get(s) or {}).get(k))
+        df["ban"] = df["ban"].map(lambda v: True if v is True else None)
+        if exd and not why.startswith("no NSE"):
+            nse_date = datetime.now(IST).strftime("%Y-%m-%d")
+    except Exception as e:
+        print(f"WARNING: NSE extras skipped ({e})")
     if a.json:
         with open(a.json, "w") as f:
-            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
+            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "nse_date": nse_date, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
         print(f"Wrote {len(df)} rows to {a.json}")
 
     if a.history and hist:

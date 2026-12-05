@@ -44,6 +44,7 @@ code{background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:0
 <dt>RSI 14</dt><dd>Momentum from daily closes (Wilder method). Above 70 = overheated (red), 55–70 = healthy strength, below 30 = weak.</dd>
 <dt>vs 20D / 50D avg %</dt><dd>Price above (+) or below (−) its 20-day and 50-day simple averages. Above both = uptrend.</dd>
 <dt>52W High / Low, vs 52W High / Low %</dt><dd>Highest and lowest price in about 250 trading days (today's live high/low included). "vs 52W High" of −2% means 2% below the high; 0 means at the high.</dd>
+<dt>Delivery % / Results due / F&amp;O ban</dt><dd>From free NSE files, fetched once a day. <b>Delivery %</b> = share of the last trading day's volume that was taken as delivery (60% or more shows in green: real buying, not just day-trading churn). <b>Results due</b> = a date in the next 7 days when the company reports results, so don't hold through it by accident. <b>BAN</b> = the stock is in the F&amp;O ban list (no fresh positions in its derivatives). If NSE blocks the download from the server, these columns stay empty (a dash).</dd>
 <dt>Intraday bias / plan / status</dt><dd>The same Buy / Sell / Neutral reading and buy-above or sell-below levels as the Intraday plan section (see section 5).</dd>
 </dl></details>
 
@@ -54,6 +55,7 @@ code{background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:0
 <dt>Order flow, Signal, Trade plan</dt><dd>Show only Buying flow, a chosen Signal, or only stocks whose swing plan passes.</dd>
 <dt>Stock type</dt><dd>All, Non-F&amp;O, F&amp;O, Nifty 50, Nifty 500 or My watchlist. (Nifty 500 needs <code>nifty500.csv</code> in the repo if NSE's download is blocked.)</dd>
 <dt>Open pattern and tolerance</dt><dd>Open=Low or Open=High. Tolerance is how close to the day's low/high (in %) the open may be; 0.1 is strict, 0.2–0.3 catches more.</dd>
+<dt>Min delivery %, Results, F&amp;O ban</dt><dd>Keep only stocks with at least that delivery %, hide or show only stocks with results due in the next 7 days, and hide or show only F&amp;O-banned stocks. Useful for swing trades.</dd>
 <dt>RSI min / max</dt><dd>For example 55 and 70 for strong but not overheated stocks.</dd>
 <dt>Price vs 20 / 50-day average</dt><dd>Keep only stocks above the 20-day, 50-day or both averages.</dd>
 <dt>52-week position</dt><dd>At a new 52-week high, within 5/10/20% of it, or within 10% of the 52-week low.</dd>
@@ -95,7 +97,7 @@ code{background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:0
 <p>Every scan saves the candidate stocks with their entry, stop and target. After up to 3 trading days each is scored: target hit = +R, stop hit = −1R, otherwise the exit price at the end. Results are grouped by Signal and confirmations, so you can see which kinds of signals actually worked. Pending trades are still open. It tracks the swing plan of the day's gainers, not your own trades.</p></details>
 
 <details><summary>9. Limits to remember</summary>
-<ul><li>Data comes from Yahoo (candles) and Fyers (live prices), both free, so small delays and gaps happen. A stock with no trade today may show an older date.</li>
+<ul><li>Data comes from Yahoo and Fyers, both free. Minute candles for the watchlist and the day's biggest gainers (about 60 stocks per scan) come from Fyers history; all other stocks use Yahoo's, which can be delayed or have gaps. Live prices come from Fyers, so small delays and gaps happen. A stock with no trade today may show an older date.</li>
 <li>Order flow, delta and VWAP are estimates. The app has no news, results or corporate-action alerts.</li>
 <li>The scan refreshes every 10–13 minutes, not tick by tick. Levels are for planning, not exact entries.</li>
 <li>Intraday and option trading carry high risk of loss. Test with tiny quantities, always use a stop-loss and close intraday trades by 3:15 PM.</li></ul></details>
