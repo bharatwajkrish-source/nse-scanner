@@ -34,34 +34,19 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
 <div class="card">
 <div class="row"><div><label>Search a stock (symbol)</label><div class="sgw"><input id="q" placeholder="e.g. TCS, RELIANCE" autocomplete="off"><div class="sg" id="sgq" hidden></div></div></div></div>
-<div class="row">
-<div><label>Day gain ≥ %</label><input id="d" type="number" value="10" step="0.5"></div>
-<div><label>Day gain up to % (blank = no limit)</label><input id="dx" type="number" step="0.5" placeholder="e.g. 3"></div>
-</div>
-<div class="row">
-<div><label>Week gain ≥ %</label><input id="w" type="number" value="10" step="0.5"></div>
-<div><label>Week gain up to % (blank = no limit)</label><input id="wx" type="number" step="0.5" placeholder="e.g. 20"></div>
-</div>
-<div class="row">
-<div><label>Min daily volume (shares)</label><input id="v" type="number" value="0" step="10000"></div>
-<div><label>Min relative volume (x)</label><input id="rv" type="number" value="0" step="0.1"></div>
-</div>
-<div class="row">
-<div><label>Min turnover (₹ crore/day)</label><input id="tv" type="number" value="0" step="0.5"></div>
-<div><label>Min price (₹)</label><input id="mp" type="number" value="0" step="1"></div>
-</div>
-<div class="row">
-<div><label>Match</label><select id="m"><option value="or">Day OR week</option><option value="and">Day AND week</option><option value="d">Day only</option><option value="w">Week only</option><option value="i">Intraday (Buy / Sell bias)</option></select></div>
-<div><label>Order flow</label><select id="fl"><option value="all">All</option><option value="buy">Buying only</option></select></div>
-<div><label>Stock type</label><select id="fo"><option value="all">All</option><option value="non">Non-F&amp;O only</option><option value="fo">F&amp;O only</option><option value="n50">Nifty 50 only</option><option value="n500">Nifty 500 only</option><option value="wl">My watchlist</option></select></div>
-</div>
-<div class="row"><div><label>Signal</label><select id="sf"><option value="all">All</option><option value="Strong bullish">Strong bullish</option><option value="Strong bearish">Strong bearish</option><option value="Neutral / absorption watch">Absorption watch</option><option value="Wait for breakout">Wait for breakout</option></select></div>
-<div><label>Trade plan</label><select id="tp"><option value="all">All</option><option value="ok">Passes plan</option></select></div></div>
-<div class="row"><div><label>Open pattern</label><select id="op"><option value="all">All</option><option value="ol">Open = Low (bullish)</option><option value="oh">Open = High (bearish)</option></select></div>
-<div><label>Open = High/Low tolerance (%)</label><input id="ot" type="number" value="0.1" step="0.05" min="0"></div></div>
+<div class="row"><div><label>Day gain ≥ %</label><input id="d" type="number" value="10" step="0.5"></div><div><label>Week gain ≥ %</label><input id="w" type="number" value="10" step="0.5"></div></div>
+<div class="row"><div><label>Match</label><select id="m"><option value="or">Day OR week</option><option value="and">Day AND week</option><option value="d">Day only</option><option value="w">Week only</option><option value="i">Intraday (Buy / Sell bias)</option></select></div><div><label>Stock type</label><select id="fo"><option value="all">All</option><option value="non">Non-F&amp;O only</option><option value="fo">F&amp;O only</option><option value="n50">Nifty 50 only</option><option value="n500">Nifty 500 only</option><option value="wl">My watchlist</option></select></div><div><label>Signal</label><select id="sf"><option value="all">All</option><option value="Strong bullish">Strong bullish</option><option value="Strong bearish">Strong bearish</option><option value="Neutral / absorption watch">Absorption watch</option><option value="Wait for breakout">Wait for breakout</option></select></div></div>
+<div class="row"><div><label>Min price (₹)</label><input id="mp" type="number" value="0" step="1"></div></div>
+<details id="mf" class="mf"><summary style="color:var(--mut);font-size:14px;cursor:pointer;font-weight:600;margin:6px 0">More filters (gain limits, volume, RSI, delivery, results, F&amp;O ban…)</summary>
+<div class="row"><div><label>Day gain up to % (blank = no limit)</label><input id="dx" type="number" step="0.5" placeholder="e.g. 3"></div><div><label>Week gain up to % (blank = no limit)</label><input id="wx" type="number" step="0.5" placeholder="e.g. 20"></div></div>
+<div class="row"><div><label>Min daily volume (shares)</label><input id="v" type="number" value="0" step="10000"></div><div><label>Min relative volume (x)</label><input id="rv" type="number" value="0" step="0.1"></div></div>
+<div class="row"><div><label>Min turnover (₹ crore/day)</label><input id="tv" type="number" value="0" step="0.5"></div><div><label>Order flow</label><select id="fl"><option value="all">All</option><option value="buy">Buying only</option></select></div></div>
+<div class="row"><div><label>Trade plan</label><select id="tp"><option value="all">All</option><option value="ok">Passes plan</option></select></div></div>
+<div class="row"><div><label>Open pattern</label><select id="op"><option value="all">All</option><option value="ol">Open = Low (bullish)</option><option value="oh">Open = High (bearish)</option></select></div><div><label>Open = High/Low tolerance (%)</label><input id="ot" type="number" value="0.1" step="0.05" min="0"></div></div>
 <div class="row"><div><label>RSI 14 min</label><input id="rmn" type="number" step="1" min="0" max="100" placeholder="e.g. 55"></div><div><label>RSI 14 max</label><input id="rmx" type="number" step="1" min="0" max="100" placeholder="e.g. 75"></div></div>
 <div class="row"><div><label>Price vs 20 / 50-day average</label><select id="av"><option value="all">All</option><option value="a20">Above 20-day average</option><option value="a50">Above 50-day average</option><option value="both">Above both 20 and 50-day</option></select></div><div><label>52-week position</label><select id="hv"><option value="all">All</option><option value="new">At new 52-week high</option><option value="5">Within 5% of 52-week high</option><option value="10">Within 10% of 52-week high</option><option value="20">Within 20% of 52-week high</option><option value="lo">Within 10% of 52-week low</option></select></div><div><label>Intraday signal</label><select id="ibf"><option value="all">All</option><option value="buy">Buy bias</option><option value="sell">Sell bias</option><option value="bt">BUY triggered</option><option value="st">SELL triggered</option><option value="wait">Waiting inside range</option></select></div></div>
 <div class="row wrap"><div><label>Min delivery % (last trading day)</label><input id="dvm" type="number" min="0" max="100" placeholder="e.g. 50"></div><div><label>Results (next 7 days)</label><select id="rsf"><option value="all">All</option><option value="hide">Hide results due soon</option><option value="only">Only results due soon</option></select></div><div><label>F&amp;O ban</label><select id="bnf"><option value="all">All</option><option value="hide">Hide banned stocks</option><option value="only">Only banned stocks</option></select></div></div>
+</details>
 <details><summary style="color:var(--mut);font-size:13px;cursor:pointer">Signal rules (adjustable)</summary>
 <div class="row" style="margin-top:8px"><div><label>High RVOL ≥ (x)</label><input id="sr" type="number" value="1.5" step="0.1"></div>
 <div><label>Near-zero delta ± (%)</label><input id="sz" type="number" value="5" step="1"></div>
