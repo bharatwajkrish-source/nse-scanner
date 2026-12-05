@@ -82,6 +82,23 @@ function mine(r){const k=r.key,ch=r.chain||[];if(!ch.length)return'';const today
 <div class="mut">Quantity ${L} lot${L>1?'s':''} × ${lq} = <b>${qty}</b> · cost ₹${f(entry*qty,0)}</div>
 <div class="tw"><table><thead><tr><th>Level</th><th>Premium</th><th>Points</th><th>Profit / loss (₹)</th></tr></thead><tbody>${lv.map(x=>`<tr><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]>0?'up':x[2]<0?'dn':''}">${x[2]>0?'+':''}${x[2]}</td><td class="${x[2]>0?'up':x[2]<0?'dn':''}">${x[2]===0?'-':(x[2]>0?'+':'−')+'₹'+f(Math.abs(x[2])*qty,0)}</td></tr>`).join('')}</tbody></table></div>
 <button data-act="mstart" data-i="${k}" ${box.replace('style="','style="cursor:pointer;')}>Add to My trades</button></div>`}
+const OF=rd('obf');
+function obSel(){const cand=(D.indices||[]).filter(i=>(i.chain||[]).length);if(!cand.length)return null;
+  const r=cand.find(i=>i.key===OF.k)||cand[0],side=OF.side||(r.direction==='PE'?'PE':'CE'),opts=r.chain.filter(x=>x[0]===side).sort((a,b)=>a[1]-b[1]);if(!opts.length)return null;
+  const sig=(r.rows&&r.rows[side]||[])[0],strike=opts.some(x=>x[1]==OF.strike)?+OF.strike:(sig&&opts.some(x=>x[1]==sig.strike)?sig.strike:opts[Math.floor(opts.length/2)][1]),
+    q=opts.find(x=>x[1]==strike),ask=q[4]||q[2],en=+OF.entry||ask,lots=Math.max(1,Math.floor(+OF.lots)||1);
+  return {cand,r,side,opts,strike,q,ask,en,lots,lq:lotOf(r.key)}}
+function obForm(){const S=obSel();if(!S)return'<div class="mut">Option prices are not available yet.</div>';
+  const {cand,r,side,opts,strike,q,ask,en,lots,lq}=S,qty=lots*lq,np=q[2]-en,box='style="background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:6px"',
+    lv=[['Entry (buy)',en,0],['Stop',en-SLP,-SLP],['T1',en+TG[0],TG[0]],['T2',en+TG[1],TG[1]],['T3',en+TG[2],TG[2]]];
+  return `<div class="row2" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><label>Index <select data-of="k" ${box}>${cand.map(i=>`<option value="${i.key}" ${i.key===r.key?'selected':''}>${i.name}</option>`).join('')}</select></label>
+<label>Side <select data-of="side" ${box}><option value="CE" ${side==='CE'?'selected':''}>Call (CE)</option><option value="PE" ${side==='PE'?'selected':''}>Put (PE)</option></select></label>
+<label>Strike <select data-of="strike" ${box}>${opts.map(x=>`<option value="${x[1]}" ${x[1]==strike?'selected':''}>${f(x[1],0)} · premium ${f(x[2])}</option>`).join('')}</select></label>
+<label>Entry price <input type="number" step="0.05" value="${OF.entry||''}" placeholder="${f(ask)} (ask)" data-of="entry" style="width:110px"></label>
+<label>Lots <input type="number" min="1" step="1" value="${OF.lots||1}" data-of="lots" style="width:70px"></label></div>
+<div class="grid"><div>Current premium<b>${f(q[2])}</b></div><div>Bid / Ask<b>${f(q[3])} / ${f(q[4])}</b></div><div>P/L now vs entry<b class="${np>=0?'up':'dn'}">${np>=0?'+':''}${f(np)} pts</b><span class="${np>=0?'up':'dn'}">${np>=0?'+':'−'}₹${f(Math.abs(np)*qty,0)}</span></div><div>Quantity<b>${lots} × ${lq} = ${qty}</b><span class="mut">cost ₹${f(en*qty,0)}</span></div></div>
+<div class="tw"><table><thead><tr><th>Level</th><th>Premium</th><th>Points</th><th>Profit / loss (₹)</th></tr></thead><tbody>${lv.map(x=>`<tr><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]>0?'up':x[2]<0?'dn':''}">${x[2]>0?'+':''}${x[2]}</td><td class="${x[2]>0?'up':x[2]<0?'dn':''}">${x[2]===0?'-':(x[2]>0?'+':'−')+'₹'+f(Math.abs(x[2])*qty,0)}</td></tr>`).join('')}</tbody></table></div>
+<button data-act="mstart" style="cursor:pointer;margin:6px 0 10px;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)">Add to My trades</button>`}
 const obFind=id=>{for(const d in OBK){const T=OBK[d].find(t=>t.id==id);if(T)return[d,T]}return[null,null]};
 const obMode=()=>{try{return localStorage.getItem('obauto')||'1'}catch(e){return'1'}};
 function updBook(){const today=D.ts.slice(0,10),mode=obMode(),hm=new Date(D.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});let ch=false;
@@ -102,7 +119,8 @@ function obDraw(){const el=$('obk');if(!el||!D)return;const today=D.ts.slice(0,1
   const crow=closed.map(T=>{const q=T.lots*T.lq,pl=T.x-T.entry;rl+=pl*q;
     return `<tr><td>${T.name||T.k}</td><td class="${T.side==='CE'?'up':'dn'}">${T.side==='CE'?'CALL':'PUT'} ${f(T.strike,0)}</td><td>${f(T.entry)}</td><td>${f(T.x)}</td><td>${T.lots}×${T.lq}</td><td>${T.xt||''} <span class="mut">(${T.auto||''})</span></td><td class="${cl(pl)}">${(pl>=0?'+':'')+f(pl)}</td><td class="${cl(pl)}">${(pl>=0?'+':'−')+'₹'+f(Math.abs(pl)*q,0)}</td><td>${ed?`<button data-act="oreopen" data-id="${T.id}" ${btn}>Reopen</button> <button data-act="odel" data-id="${T.id}" ${btn}>×</button>`:''}</td></tr>`}).join('');
   const rs=v=>(v>=0?'+':'−')+'₹'+f(Math.abs(v),0),th=a=>'<thead><tr>'+a.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>';
-  el.innerHTML=`<b>My trades (day book)</b> <span class="mut">— add trades from the My trade box of Nifty or Sensex above. Stop, T1, T2, T3 can be edited. Exit when you decide; closed trades stay listed for the day. Premiums are checked at each scan.</span>
+  el.innerHTML=`<b>My trades (day book)</b> <span class="mut">— one place for Nifty and Sensex. Pick Index, Side, Strike and Entry price, then Add. Stop, T1, T2, T3 can be edited later. Exit when you decide; closed trades stay listed for the day. Premiums are checked at each scan.</span>
+${obForm()}
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="obday" ${btn}>${days.map(d=>`<option ${d===cur?'selected':''}>${d}</option>`).join('')}</select><button data-act="obdl" ${btn}>Download CSV</button></div>
 <label class="mut" style="display:block;margin-bottom:6px">Close a trade automatically when the premium reaches<br><select id="obau" ${btn}><option value="1" ${mode==='1'?'selected':''}>Stop or Target 1</option><option value="2" ${mode==='2'?'selected':''}>Stop or Target 2</option><option value="3" ${mode==='3'?'selected':''}>Stop or Target 3 (final)</option><option value="t" ${mode==='t'?'selected':''}>Trailing: close at the last target when premium falls back</option><option value="s" ${mode==='s'?'selected':''}>Stop only</option><option value="n" ${mode==='n'?'selected':''}>Never (I close by hand)</option></select></label>
 ${L.length?`<div class="grid"><div>Open P&amp;L<b class="${cl(op)}">${rs(op)}</b></div><div>Closed P&amp;L<b class="${cl(rl)}">${rs(rl)}</b></div><div>Day total<b class="${cl(op+rl)}">${rs(op+rl)}</b></div><div>Open cost<b>₹${f(cost,0)}</b></div></div>`:''}
@@ -110,10 +128,9 @@ ${L.length?`<div class="grid"><div>Open P&amp;L<b class="${cl(op)}">${rs(op)}</b
 <div class="tw" style="margin-top:8px"><table>${th(['Closed trades','Option','Entry','Exit','Qty','Exit time','P/L pts','P/L ₹',''])}<tbody>${crow||'<tr><td colspan="9" class="mut" style="text-align:left">No closed trades.</td></tr>'}</tbody></table></div>`}
 function csv(name,hd,L){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[hd,...L].join('\n')],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b||!D)return;const k=b.dataset.i,r=D.indices.find(x=>x.key===k),act=b.dataset.act,today=D.ts.slice(0,10);
-  if(act==='mstart'&&r){const s=SEL[k]||{},side=s.side||(r.direction==='PE'?'PE':'CE'),opts=(r.chain||[]).filter(x=>x[0]===side),sig=(r.rows[side]||[])[0];
-    const st=opts.some(x=>x[1]==s.strike)?+s.strike:(sig&&opts.some(x=>x[1]==sig.strike)?sig.strike:opts[Math.floor(opts.length/2)][1]),q=cr(r,side,st),en=+s.entry||q[4]||q[2];
+  if(act==='mstart'){const S=obSel();if(!S)return;const {r,side,strike:st,q,en,lots,lq}=S,k=r.key;
     const tm=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
-    (OBK[today]=OBK[today]||[]).push({id:Date.now(),k,name:r.name,date:today,side,strike:st,entry:en,lots:nlots(k),lq:lotOf(k),stop:en-SLP,t1:en+TG[0],t2:en+TG[1],t3:en+TG[2],time:tm,now:q[2],hi:Math.max(en,q[2]),lo:Math.min(en,q[2]),x:null});sv('obook',OBK);draw();setTimeout(()=>{const e=$('obk');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},50)}
+    (OBK[today]=OBK[today]||[]).push({id:Date.now(),k,name:r.name,date:today,side,strike:st,entry:en,lots,lq,stop:en-SLP,t1:en+TG[0],t2:en+TG[1],t3:en+TG[2],time:tm,now:q[2],hi:Math.max(en,q[2]),lo:Math.min(en,q[2]),x:null});sv('obook',OBK);draw();setTimeout(()=>{const e=$('obk');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},50)}
   else if(act==='ox'||act==='oreopen'||act==='odel'){const [dd,T]=obFind(b.dataset.id);if(!T)return;
     if(act==='ox'){T.x=T.now!=null?T.now:T.entry;T.xt=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});T.auto='Manual'}
     else if(act==='oreopen'){T.x=null;T.xt='';T.auto='';T.man=1}else OBK[dd]=OBK[dd].filter(t=>t.id!=T.id);
@@ -123,7 +140,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]
   else if(act==='sdl'){const S=(D.track&&D.track[k])||[],lq=lotOf(k),L=nlots(k),q=L*lq,out=[];
     S.forEach(s=>s.legs.forEach((g,i)=>{const pl=g.now!=null?g.now-g.entry:null,pp=planPts(g);out.push([s.date,k,s.side,s.strength||'',s.time,i+1,g.strike,g.entry,g.stop,g.t1,g.t2,g.t3==null?'':g.t3,g.now==null?'':g.now,g.high==null?'':g.high,g.status,L,lq,q,(g.entry*q).toFixed(0),pl==null?'':pl.toFixed(2),pl==null?'':(pl*q).toFixed(0),pp.toFixed(2),(pp*q).toFixed(0)].join(','))}));
     csv('option-signal-'+k+'-'+today+'.csv','Date,Index,Side,Strength,Signal time,Strike number,Strike,Entry,Stop,T1,T2,T3,Now,High seen,Status,Lots,Lot size,Qty,Cost Rs,PL pts now,PL Rs now,Plan result pts,Plan result Rs',out)}});
+document.addEventListener('input',e=>{const d=e.target.dataset||{};if(d.of==='entry'||d.of==='lots'){OF[d.of]=e.target.value;sv('obf',OF)}});
 document.addEventListener('change',e=>{const d=e.target.dataset||{};
+  if(d.of){if(d.of==='k'){OF.k=e.target.value;delete OF.strike;delete OF.entry}else if(d.of==='side'){OF.side=e.target.value;delete OF.strike;delete OF.entry}else if(d.of==='strike'){OF.strike=e.target.value;delete OF.entry}else{OF[d.of]=e.target.value;sv('obf',OF);setTimeout(()=>{const a=document.activeElement;if(!(a&&a.closest&&a.closest('#obk')&&/INPUT|SELECT|BUTTON/.test(a.tagName)))draw()},300);return}sv('obf',OF);draw();return}
   if(d.ob){const [,T]=obFind(d.id);if(T){T[d.ob]=+e.target.value;sv('obook',OBK);draw()}return}
   if(e.target.id==='obau'){try{localStorage.setItem('obauto',e.target.value)}catch(x){}draw();return}
   if(e.target.id==='obday'){obDraw();return}
@@ -150,7 +169,7 @@ ${late(r)}${r.stale?'<div class="dn">Data is from '+r.session+' (market closed o
 ${ex?'<div style="margin:6px 0">'+ex+'</div>':''}
 ${chart(r.candles,r.candles&&r.candles.o?[{y:r.orh,n:'OR high',col:'#0a7a3d'},{y:r.orl,n:'OR low',col:'#c0392b'},{y:r.vwap,n:'VWAP',col:'#e6a700'},{y:r.candles.o[0],n:'Open',col:'#1a56db'},{y:Math.max(...r.candles.h),n:'Day high',col:'#067a46'},{y:Math.min(...r.candles.l),n:'Day low',col:'#b03a2e'},{y:r.candles.c[r.candles.c.length-1],n:'Close',col:'#888888'}]:[])}
 <div style="margin-top:6px" class="mut">Lot size (1 lot): <input type="number" min="1" value="${lot}" data-k="${r.key}" placeholder="e.g. 75"> &nbsp;Lots: <input type="number" min="1" value="${nlots(r.key)}" data-f="lots" data-i="${r.key}" style="width:60px"></div>
-${trk(r,+lot*nlots(r.key))}${mine(r)}${tbl(r,'CE',dir==='CE',+lot)}${tbl(r,'PE',dir==='PE',+lot)}
+${trk(r,+lot*nlots(r.key))}${tbl(r,'CE',dir==='CE',+lot)}${tbl(r,'PE',dir==='PE',+lot)}
 <div class="mut" style="margin-top:6px">${r.source?'Option data: '+r.source+'. ':''}Last index candle ${r.lastbar} IST.</div></div>`}
 function days(){const h=Object.assign({},D.history||{}),tr=D.track||{};if(Object.values(tr).some(a=>a&&a.length)){const d=D.ts.slice(0,10);h[d]=tr}return h}
 const planPts=g=>g.status==='T3 hit'&&g.t3!=null?g.t3-g.entry:g.status==='T2 hit'?g.t2-g.entry:g.status==='T1 hit'?g.t1-g.entry:g.status==='Stop hit'?g.stop-g.entry:(g.now!=null?g.now-g.entry:0);
@@ -172,7 +191,7 @@ function repDraw(){const el=$('rep');if(!el||!D)return;const dk=Object.keys(days
 function draw(){if(!D)return;$('up').textContent='Scan updated '+new Date(D.ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})+' IST · refreshes by itself';
   try{updBook()}catch(e){}$('app').innerHTML=D.indices.map(card).join('');obDraw();repDraw()}
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;LOT[k]=e.target.value;try{localStorage.setItem('lot',JSON.stringify(LOT))}catch(x){}draw()});
-async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('options.json?'+Date.now());D=await r.json();draw()}catch(e){$('up').textContent='No data yet. Start the "Options scan" workflow in GitHub (Actions) after 9:15 AM.'}}
+async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('options.json?'+Date.now());D=await r.json();const a=document.activeElement;if(!(a&&a.closest&&a.closest('#obk')&&/INPUT|SELECT/.test(a.tagName)))draw()}catch(e){$('up').textContent='No data yet. Start the "Options scan" workflow in GitHub (Actions) after 9:15 AM.'}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 load();setInterval(load,60000);
 </script></body></html>
