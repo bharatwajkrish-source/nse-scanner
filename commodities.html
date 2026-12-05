@@ -21,11 +21,12 @@ input,select{background:var(--bg);color:var(--fg);border:1px solid var(--bd);bor
 input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
 .chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
-.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
+.card{scroll-margin-top:56px}#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}#nav .sb{color:var(--up);border-color:var(--up)}#nav .ss{color:var(--dn);border-color:var(--dn)}.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
 </style></head><body>
 <a class="nav" href="index.html">&larr; Stock scanner</a> &nbsp;·&nbsp; <a class="nav" href="options.html">Options</a> &nbsp;·&nbsp; <a class="nav" href="guide.html">Guide</a>
 <h1>Commodity Helper (MCX futures)</h1><div id="up">Loading…</div>
 <div class="card"><b>Read this first.</b> This page suggests <b>BUY or SELL</b> for the main MCX futures (crude oil, natural gas, gold, silver, copper, zinc) from the 5-minute chart. It is a helper to look at, <b>not a sure signal</b>. Futures can lose more than you expect: one lot is large and needs margin. Lot sizes and rupee-per-point values below are the usual ones, <b>please check them with your broker</b>. Prices update about every 2 to 3 minutes while the scan runs.</div>
+<div id="nav"></div>
 <div id="app"></div>
 <div class="card" id="bk"></div>
 <div class="card mut"><b>How the call is made:</b> five checks on the 5-minute chart of the most traded contract: above/below the opening range (first 30 minutes of the session, from 9:00), above/below VWAP, 5-minute trend (EMA9 vs EMA20), RSI(14), and above/below the previous close. <b>BUY</b> needs at least 3 bullish checks and at most 1 bearish; <b>SELL</b> is the opposite; <b>strong</b> means 4 or more, <b>weak</b> exactly 3. Nothing is shown before 9:30 AM or after 11:15 PM. <b>Plan:</b> stop = 2 &times; ATR(14) of the 5-minute candles from your entry; T1 = 1 stop-distance away, T2 = 1.5, T3 = 2. Crude oil and gold often move most when the US markets open (about 6:30 to 8:30 PM India time), so the evening signals matter.</div>
@@ -45,7 +46,7 @@ function levels(it,side,en){const u=it.plan?it.plan.unit:0,s=side==='SELL'?-1:1;
 function card(it){const sg=it.signal,cls=sg==='BUY'?'b':sg==='SELL'?'s':'',p=it.plan,side=sg==='SELL'?'SELL':'BUY';
   const lv=p?[['Entry ('+side.toLowerCase()+')',p.entry,0],['Stop',p.stop,null],['T1',p.t1,null],['T2',p.t2,null],['T3',p.t3,null]]:[];
   const rows=lv.map(x=>{const pts=x[1]-p.entry,rp=pts*it.mult;return `<tr style="${sg==='WAIT'?'opacity:.6':''}"><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]===0?'':cl(rp)}">${x[2]===0?'0':(pts>=0?'+':'')+f(pts)}</td><td class="${x[2]===0?'':cl(rp)}">${x[2]===0?'-':rs(rp)}</td></tr>`}).join('');
-  return `<div class="card ${sg==='WAIT'?'':'ic '+(sg==='SELL'?'sell':'')}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:17px">${it.label}</b><span><span class="badge ${cls}">${sg==='WAIT'?'WAIT':sg+(it.strength?' · '+it.strength:'')}</span></span></div>
+  return `<div id="c-${it.key}" class="card ${sg==='WAIT'?'':'ic '+(sg==='SELL'?'sell':'')}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:17px">${it.label}</b><span><span class="badge ${cls}">${sg==='WAIT'?'WAIT':sg+(it.strength?' · '+it.strength:'')}</span></span></div>
 <div class="mut">${it.symbol.replace('MCX:','')} · lot: ${it.lot} · ₹${f(it.mult,0)} per 1 point per lot${sg!=='WAIT'?' · signal since '+it.since:''}</div>
 <div class="grid"><div>Price<b>${f(it.lp)}</b></div><div>Change<b class="${cl(it.chg)}">${it.chg==null?'-':(it.chg>=0?'+':'')+f(it.chg)+' ('+f(it.chg_pct)+'%)'}</b></div><div>VWAP<b>${f(it.vwap)}</b></div><div>RSI (5-min)<b>${f(it.rsi,0)}</b></div><div>Opening range<b>${it.orl==null?'-':f(it.orl)+' – '+f(it.orh)}</b></div><div>Day high / low<b>${f(it.high)} / ${f(it.low)}</b></div></div>
 <div class="chips">${it.checks.map(c=>`<span class="${c.state==='bull'?'up':c.state==='bear'?'dn':'n'}">${c.state==='bull'?'✓':c.state==='bear'?'✗':'•'} ${c.name}: ${c.text}</span>`).join('')}</div>
@@ -104,8 +105,11 @@ document.addEventListener('change',e=>{const d=e.target.dataset||{};
   if(d.ob){const [,T]=find(d.id);if(T){T[d.ob]=+e.target.value;sv('cbook',BK);draw()}return}
   if(e.target.id==='cau'){try{localStorage.setItem('cauto',e.target.value)}catch(x){}draw();return}
   if(e.target.id==='cday'){bookDraw();return}});
+const FAM=[['Crude oil','CRUDEOIL'],['Gold','GOLD'],['Gold 10g','GOLDTEN'],['Gold petal','GOLDPETAL'],['Silver','SILVER'],['Silver micro','SILVERMIC'],['Natural gas','NATURALGAS'],['Copper','COPPER'],['Zinc','ZINC']];
+function navDraw(){const n=$('nav');if(!n||!D)return;n.innerHTML=FAM.map(([t,k])=>{const it=item(k),c=it?(it.signal==='BUY'?'sb':it.signal==='SELL'?'ss':''):'';return it?`<button class="${c}" data-go="c-${k}">${t}${it.signal!=='WAIT'?' · '+it.signal:''}</button>`:''}).join('')+'<button data-go="bk">My trades</button>'}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;const t=$(b.dataset.go);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})});
 function draw(){if(!D)return;const its=D.items.slice().sort((a,b)=>(b.signal!=='WAIT')-(a.signal!=='WAIT')||(b.strength==='strong')-(a.strength==='strong'));
-  try{update()}catch(e){}$('app').innerHTML=its.map(card).join('');bookDraw()}
+  try{update()}catch(e){}$('app').innerHTML=its.map(card).join('');navDraw();bookDraw()}
 async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('commodities.json?'+Date.now());D=await r.json();
   const a=document.activeElement;if(!(a&&a.closest&&a.closest('#bk')&&/INPUT|SELECT/.test(a.tagName)))draw();
   const age=Math.round((Date.now()-new Date(D.updated))/60000);$('up').textContent='Updated '+D.now_ist+' IST ('+(age<60?age+' min ago':Math.round(age/60)+' h ago')+')'+(D.warnings&&D.warnings.length?' · not available: '+D.warnings.map(w=>w.split(':')[0]).join(', '):'')}
