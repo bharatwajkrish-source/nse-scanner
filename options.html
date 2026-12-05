@@ -25,6 +25,7 @@ ul{margin:6px 0;padding-left:20px}.cu{fill:var(--up);stroke:var(--up)}.cd{fill:v
 <h1>Nifty & Sensex Option Helper</h1><div id="up">Loading…</div>
 <div class="card"><b>Read this first.</b> This page suggests a <b>direction (Call or Put)</b> and shows <b>5 strikes</b> (100-point gaps) with their premiums: for a call the spot rounded down to 100 and the 4 below it, for a put the spot rounded up to 100 and the 4 above it. It is for <b>option buying only</b>, and every level is <b>indicative</b>: the data refreshes every few minutes while option prices change in seconds. Option buyers lose money often (premium decays with time), so use very small quantities, always keep a stop-loss, and do not enter late in the day. Not advice.</div>
 <div id="app"></div>
+<div class="card" id="obk"></div>
 <div class="card" id="rep"></div>
 <div class="card mut"><b>How the call is made:</b> five checks on the index: above/below the 9:15–9:30 opening range, above/below VWAP (futures average price), 5-minute trend (EMA9 vs EMA20), RSI(14) on 5-minute candles, and above/below the previous close. <b>Call (CE)</b> needs at least 3 bullish checks (and at most 1 bearish); <b>Put (PE)</b> the opposite. <b>4 or 5 checks = strong signal; exactly 3 = weak signal</b> (shown as "weak": use a smaller size); otherwise <b>Wait</b>. No new signals before 9:30 or after 2:45 PM. <b>Plan:</b> buy near the ask, stop-loss 36 points below the entry premium, targets +36 (T1), +54 (T2) and +72 (T3) points, and a <b>Dip price</b> 10% below the entry for a limit order, and exit if the index falls back through the "exit level". These strikes are in the money (cost more, but move closer to the index). Example at 25650: calls 25600, 25500, 25400, 25300, 25200; puts 25700, 25800, 25900, 26000, 26100.</div>
 <script>
@@ -36,7 +37,9 @@ const LOTD={NIFTY:65,SENSEX:20};                       // Nifty 1 lot = 65, Sens
 const lotOf=k=>+LOT[k]||LOTD[k]||0;
 const SLP=36,TG=[36,54,72];                              // stop and targets, in premium points
 const rd=n=>{try{return JSON.parse(localStorage.getItem(n)||'{}')}catch(e){return{}}},sv=(n,o)=>{try{localStorage.setItem(n,JSON.stringify(o))}catch(e){}};
-const SEL=rd('sel'),MT=rd('mt');                          // my selection and my tracked trade, per index
+const SEL=rd('sel'),MT=rd('mt'),OBK=rd('obook');                          // my selection and my tracked trade, per index
+(function(){let ch=false;Object.keys(MT).forEach(k=>{const T=MT[k];if(T&&T.date&&T.entry!=null){const L=OBK[T.date]=OBK[T.date]||[];L.push({id:Date.now()+L.length,k,name:k,date:T.date,side:T.side,strike:T.strike,entry:T.entry,lots:T.lots,lq:T.lq,stop:T.stop,t1:T.t1,t2:T.t2,t3:T.t3,time:T.time,now:T.now,hi:T.hi,lo:T.lo,x:null});ch=true}});
+  if(ch){sv('obook',OBK);sv('mt',{})}})();
 const nlots=k=>Math.max(1,+(SEL[k]||{}).lots||1);
 let D=null;
 function chart(c,lv){if(!c||!c.t||!c.t.length)return'';
@@ -68,11 +71,7 @@ function updMy(r){const T=MT[r.key];if(!T||T.date!==D.ts.slice(0,10))return;cons
   T.now=q[2];T.hi=Math.max(T.hi==null?q[2]:T.hi,q[2]);T.lo=Math.min(T.lo==null?q[2]:T.lo,q[2]);status(T,q[2]);sv('mt',MT)}
 function mine(r){const k=r.key,ch=r.chain||[];if(!ch.length)return'';const today=D.ts.slice(0,10),T=MT[k]&&MT[k].date===today?MT[k]:null,s=SEL[k]||{};
   const lq=lotOf(k),L=nlots(k),qty=L*lq,box='style="background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:6px"';
-  const head='<div style="margin-top:10px"><b>My trade</b> <span class="mut">(pick a side and strike; entry, stop, targets and rupees follow your choice)</span>';
-  if(T){const pl=T.now!=null?T.now-T.entry:null,cl2=x=>x==null?'':x>=0?'up':'dn';
-    return head+`<div class="grid"><div>Tracking<b>${T.side==='CE'?'CALL':'PUT'} ${f(T.strike,0)}</b><span class="mut">since ${T.time}</span></div><div>Entry<b>${f(T.entry)}</b></div><div>Now<b>${f(T.now)}</b></div><div>Qty<b>${T.lots} × ${T.lq} = ${T.lots*T.lq}</b></div><div>Status<b class="${T.status==='Stop hit'?'dn':T.status==='Active'?'':'up'}">${T.status}</b></div><div>P/L<b class="${cl2(pl)}">${pl==null?'-':(pl>=0?'+':'')+f(pl)+' pts · ₹'+f(pl*T.lots*T.lq,0)}</b></div></div>
-<div class="mut">Stop ${f(T.stop)} · T1 ${f(T.t1)} · T2 ${f(T.t2)} · T3 ${f(T.t3)} · high seen ${f(T.hi)} · low seen ${f(T.lo)} (checked at each scan)</div>
-<div style="margin-top:6px"><button data-act="mdl" data-i="${k}" ${box.replace('style="','style="cursor:pointer;')}>Download CSV</button> <button data-act="mstop" data-i="${k}" ${box.replace('style="','style="cursor:pointer;')}>Stop tracking</button></div></div>`}
+  const head='<div style="margin-top:10px"><b>My trade</b> <span class="mut">(pick a side and strike; entry, stop, targets and rupees follow your choice, then add it to My trades below. You can add as many as you like.)</span>';
   const side=s.side||(r.direction==='PE'?'PE':'CE'),opts=ch.filter(x=>x[0]===side).sort((a,b)=>a[1]-b[1]);if(!opts.length)return'';
   const sig=(r.rows[side]||[])[0],strike=opts.some(x=>x[1]==s.strike)?+s.strike:(sig&&opts.some(x=>x[1]==sig.strike)?sig.strike:opts[Math.floor(opts.length/2)][1]);
   const q=opts.find(x=>x[1]==strike),ask=q[4]||q[2],entry=+s.entry||ask,nowp=q[2],np=nowp-entry,hm=new Date(D.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}),lv=[['Entry (buy)',entry,0],['Stop',entry-SLP,-SLP],['T1',entry+TG[0],TG[0]],['T2',entry+TG[1],TG[1]],['T3',entry+TG[2],TG[2]]];
@@ -82,19 +81,53 @@ function mine(r){const k=r.key,ch=r.chain||[];if(!ch.length)return'';const today
 <div class="grid"><div>Current premium<b>${f(nowp)}</b><span class="mut">last scan ${hm} IST</span></div><div>Bid / Ask<b>${f(q[3])} / ${f(q[4])}</b></div><div>P/L now vs entry<b class="${np>=0?'up':'dn'}">${np>=0?'+':''}${f(np)} pts</b><span class="${np>=0?'up':'dn'}">${np>=0?'+':'−'}₹${f(Math.abs(np)*qty,0)}</span></div><div>Next level<b>${nowp<=entry-SLP?'Stop reached':nowp>=entry+TG[2]?'T3 reached':nowp>=entry+TG[1]?'T3 in '+f(entry+TG[2]-nowp)+' pts':nowp>=entry+TG[0]?'T2 in '+f(entry+TG[1]-nowp)+' pts':'T1 in '+f(entry+TG[0]-nowp)+' pts'}</b><span class="mut">stop in ${f(nowp-(entry-SLP))} pts</span></div></div>
 <div class="mut">Quantity ${L} lot${L>1?'s':''} × ${lq} = <b>${qty}</b> · cost ₹${f(entry*qty,0)}</div>
 <div class="tw"><table><thead><tr><th>Level</th><th>Premium</th><th>Points</th><th>Profit / loss (₹)</th></tr></thead><tbody>${lv.map(x=>`<tr><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]>0?'up':x[2]<0?'dn':''}">${x[2]>0?'+':''}${x[2]}</td><td class="${x[2]>0?'up':x[2]<0?'dn':''}">${x[2]===0?'-':(x[2]>0?'+':'−')+'₹'+f(Math.abs(x[2])*qty,0)}</td></tr>`).join('')}</tbody></table></div>
-<button data-act="mstart" data-i="${k}" ${box.replace('style="','style="cursor:pointer;')}>Start tracking this trade</button></div>`}
+<button data-act="mstart" data-i="${k}" ${box.replace('style="','style="cursor:pointer;')}>Add to My trades</button></div>`}
+const obFind=id=>{for(const d in OBK){const T=OBK[d].find(t=>t.id==id);if(T)return[d,T]}return[null,null]};
+const obMode=()=>{try{return localStorage.getItem('obauto')||'1'}catch(e){return'1'}};
+function updBook(){const today=D.ts.slice(0,10),mode=obMode(),hm=new Date(D.ts).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});let ch=false;
+  (OBK[today]||[]).forEach(T=>{if(T.x!=null)return;const r=D.indices.find(i=>i.key===T.k),q=r&&cr(r,T.side,T.strike);if(!q||q[2]==null)return;const px=q[2];
+    T.now=px;T.hi=Math.max(T.hi==null?px:T.hi,px);T.lo=Math.min(T.lo==null?px:T.lo,px);ch=true;if(mode==='n'||T.man)return;
+    const cl=(v,a)=>{T.x=v;T.xt=hm;T.auto=a};
+    if(mode==='t'){const L=[T.entry,T.t1,T.t2,T.t3];let g=T.lv||0;[1,2,3].forEach(k=>{if(px>=L[k]&&k>g)g=k});T.lv=g;
+      if(g>=3)cl(T.t3,'T3');else if(g>=1&&px<=L[g-1])cl(L[g-1],g===1?'Trail: entry':'Trail: T'+(g-1));else if(g===0&&px<=T.stop)cl(T.stop,'Stop');return}
+    if(px<=T.stop)cl(T.stop,'Stop');else if(mode!=='s'&&px>=T[{1:'t1',2:'t2',3:'t3'}[mode]])cl(T[{1:'t1',2:'t2',3:'t3'}[mode]],'T'+mode)});
+  if(ch)sv('obook',OBK)}
+function obDraw(){const el=$('obk');if(!el||!D)return;const today=D.ts.slice(0,10),days=Object.keys(OBK).filter(d=>(OBK[d]||[]).length);if(!days.includes(today))days.push(today);days.sort().reverse();
+  const cur=$('obday')&&days.includes($('obday').value)?$('obday').value:today,L=OBK[cur]||[],ed=cur===today,open=L.filter(t=>t.x==null),closed=L.filter(t=>t.x!=null),mode=obMode();
+  const cl=v=>v==null?'':v>=0?'up':'dn',inp=(fld,T)=>`<input type="number" step="0.05" value="${(+T[fld]).toFixed(2)}" data-ob="${fld}" data-id="${T.id}" style="width:74px">`,btn='style="cursor:pointer;padding:4px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)"';
+  let op=0,rl=0,cost=0;
+  const orow=open.map(T=>{const q=T.lots*T.lq,pl=T.now!=null?T.now-T.entry:null;if(pl!=null)op+=pl*q;cost+=T.entry*q;
+    const rc=[];if(T.hi>=T.t1)rc.push('T1');if(T.hi>=T.t2)rc.push('T2');if(T.hi>=T.t3)rc.push('T3');if(T.lo<=T.stop)rc.push('Stop');
+    return `<tr><td>${T.name||T.k}</td><td class="${T.side==='CE'?'up':'dn'}">${T.side==='CE'?'CALL':'PUT'} ${f(T.strike,0)}</td><td>${T.time}</td><td>${f(T.entry)}</td><td><b>${f(T.now)}</b></td><td>${T.lots}×${T.lq}</td><td>${inp('stop',T)}</td><td>${inp('t1',T)}</td><td>${inp('t2',T)}</td><td>${inp('t3',T)}</td><td class="${cl(pl)}">${pl==null?'-':(pl>=0?'+':'')+f(pl)}</td><td class="${cl(pl)}">${pl==null?'-':(pl>=0?'+':'−')+'₹'+f(Math.abs(pl)*q,0)}</td><td style="text-align:left">${rc.join(' + ')||'-'}</td><td>${ed?`<button data-act="ox" data-id="${T.id}" ${btn}>Exit</button> <button data-act="odel" data-id="${T.id}" ${btn}>×</button>`:''}</td></tr>`}).join('');
+  const crow=closed.map(T=>{const q=T.lots*T.lq,pl=T.x-T.entry;rl+=pl*q;
+    return `<tr><td>${T.name||T.k}</td><td class="${T.side==='CE'?'up':'dn'}">${T.side==='CE'?'CALL':'PUT'} ${f(T.strike,0)}</td><td>${f(T.entry)}</td><td>${f(T.x)}</td><td>${T.lots}×${T.lq}</td><td>${T.xt||''} <span class="mut">(${T.auto||''})</span></td><td class="${cl(pl)}">${(pl>=0?'+':'')+f(pl)}</td><td class="${cl(pl)}">${(pl>=0?'+':'−')+'₹'+f(Math.abs(pl)*q,0)}</td><td>${ed?`<button data-act="oreopen" data-id="${T.id}" ${btn}>Reopen</button> <button data-act="odel" data-id="${T.id}" ${btn}>×</button>`:''}</td></tr>`}).join('');
+  const rs=v=>(v>=0?'+':'−')+'₹'+f(Math.abs(v),0),th=a=>'<thead><tr>'+a.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>';
+  el.innerHTML=`<b>My trades (day book)</b> <span class="mut">— add trades from the My trade box of Nifty or Sensex above. Stop, T1, T2, T3 can be edited. Exit when you decide; closed trades stay listed for the day. Premiums are checked at each scan.</span>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><select id="obday" ${btn}>${days.map(d=>`<option ${d===cur?'selected':''}>${d}</option>`).join('')}</select><button data-act="obdl" ${btn}>Download CSV</button></div>
+<label class="mut" style="display:block;margin-bottom:6px">Close a trade automatically when the premium reaches<br><select id="obau" ${btn}><option value="1" ${mode==='1'?'selected':''}>Stop or Target 1</option><option value="2" ${mode==='2'?'selected':''}>Stop or Target 2</option><option value="3" ${mode==='3'?'selected':''}>Stop or Target 3 (final)</option><option value="t" ${mode==='t'?'selected':''}>Trailing: close at the last target when premium falls back</option><option value="s" ${mode==='s'?'selected':''}>Stop only</option><option value="n" ${mode==='n'?'selected':''}>Never (I close by hand)</option></select></label>
+${L.length?`<div class="grid"><div>Open P&amp;L<b class="${cl(op)}">${rs(op)}</b></div><div>Closed P&amp;L<b class="${cl(rl)}">${rs(rl)}</b></div><div>Day total<b class="${cl(op+rl)}">${rs(op+rl)}</b></div><div>Open cost<b>₹${f(cost,0)}</b></div></div>`:''}
+<div class="tw"><table>${th(['Open trades','Option','Since','Entry','Now','Qty','Stop','T1','T2','T3','P/L pts','P/L ₹','Reached',''])}<tbody>${orow||'<tr><td colspan="14" class="mut" style="text-align:left">No open trades.</td></tr>'}</tbody></table></div>
+<div class="tw" style="margin-top:8px"><table>${th(['Closed trades','Option','Entry','Exit','Qty','Exit time','P/L pts','P/L ₹',''])}<tbody>${crow||'<tr><td colspan="9" class="mut" style="text-align:left">No closed trades.</td></tr>'}</tbody></table></div>`}
 function csv(name,hd,L){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[hd,...L].join('\n')],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b||!D)return;const k=b.dataset.i,r=D.indices.find(x=>x.key===k),act=b.dataset.act,today=D.ts.slice(0,10);
   if(act==='mstart'&&r){const s=SEL[k]||{},side=s.side||(r.direction==='PE'?'PE':'CE'),opts=(r.chain||[]).filter(x=>x[0]===side),sig=(r.rows[side]||[])[0];
     const st=opts.some(x=>x[1]==s.strike)?+s.strike:(sig&&opts.some(x=>x[1]==sig.strike)?sig.strike:opts[Math.floor(opts.length/2)][1]),q=cr(r,side,st),en=+s.entry||q[4]||q[2];
-    MT[k]={date:today,side,strike:st,entry:en,stop:en-SLP,t1:en+TG[0],t2:en+TG[1],t3:en+TG[2],lots:nlots(k),lq:lotOf(k),time:new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}),now:q[2],hi:q[2],lo:q[2],status:'Active'};sv('mt',MT);draw()}
-  else if(act==='mstop'){delete MT[k];sv('mt',MT);draw()}
-  else if(act==='mdl'&&MT[k]){const T=MT[k],q=T.lots*T.lq,pl=T.now!=null?T.now-T.entry:'';
-    csv('my-trade-'+k+'-'+T.date+'.csv','Date,Index,Side,Strike,Start time,Lots,Lot size,Qty,Entry,Stop,T1,T2,T3,Now,High seen,Low seen,Status,PL pts,PL Rs',[[T.date,k,T.side,T.strike,T.time,T.lots,T.lq,q,T.entry,T.stop,T.t1,T.t2,T.t3,T.now,T.hi,T.lo,T.status,pl===''?'':pl.toFixed(2),pl===''?'':(pl*q).toFixed(0)].join(',')])}
+    const tm=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+    (OBK[today]=OBK[today]||[]).push({id:Date.now(),k,name:r.name,date:today,side,strike:st,entry:en,lots:nlots(k),lq:lotOf(k),stop:en-SLP,t1:en+TG[0],t2:en+TG[1],t3:en+TG[2],time:tm,now:q[2],hi:Math.max(en,q[2]),lo:Math.min(en,q[2]),x:null});sv('obook',OBK);draw();setTimeout(()=>{const e=$('obk');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},50)}
+  else if(act==='ox'||act==='oreopen'||act==='odel'){const [dd,T]=obFind(b.dataset.id);if(!T)return;
+    if(act==='ox'){T.x=T.now!=null?T.now:T.entry;T.xt=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});T.auto='Manual'}
+    else if(act==='oreopen'){T.x=null;T.xt='';T.auto='';T.man=1}else OBK[dd]=OBK[dd].filter(t=>t.id!=T.id);
+    sv('obook',OBK);draw()}
+  else if(act==='obdl'){const day=$('obday')?$('obday').value:today,L=(OBK[day]||[]).map(T=>{const px=T.x!=null?T.x:T.now,pl=px==null?'':px-T.entry,q=T.lots*T.lq;return [T.date,T.name||T.k,T.side,T.strike,T.time,T.lots,T.lq,q,T.entry,T.stop,T.t1,T.t2,T.t3,T.x!=null?'Closed':'Open',px==null?'':px,T.xt||'',T.auto||'',pl===''?'':pl.toFixed(2),pl===''?'':(pl*q).toFixed(0)].join(',')});
+    csv('my-option-trades-'+day+'.csv','Date,Index,Side,Strike,Start time,Lots,Lot size,Qty,Entry,Stop,T1,T2,T3,Status,Now/Exit premium,Exit time,Closed by,PL pts,PL Rs',L)}
   else if(act==='sdl'){const S=(D.track&&D.track[k])||[],lq=lotOf(k),L=nlots(k),q=L*lq,out=[];
     S.forEach(s=>s.legs.forEach((g,i)=>{const pl=g.now!=null?g.now-g.entry:null,pp=planPts(g);out.push([s.date,k,s.side,s.strength||'',s.time,i+1,g.strike,g.entry,g.stop,g.t1,g.t2,g.t3==null?'':g.t3,g.now==null?'':g.now,g.high==null?'':g.high,g.status,L,lq,q,(g.entry*q).toFixed(0),pl==null?'':pl.toFixed(2),pl==null?'':(pl*q).toFixed(0),pp.toFixed(2),(pp*q).toFixed(0)].join(','))}));
     csv('option-signal-'+k+'-'+today+'.csv','Date,Index,Side,Strength,Signal time,Strike number,Strike,Entry,Stop,T1,T2,T3,Now,High seen,Status,Lots,Lot size,Qty,Cost Rs,PL pts now,PL Rs now,Plan result pts,Plan result Rs',out)}});
-document.addEventListener('change',e=>{const d=e.target.dataset||{};if(!d.f)return;const k=d.i;SEL[k]=SEL[k]||{};
+document.addEventListener('change',e=>{const d=e.target.dataset||{};
+  if(d.ob){const [,T]=obFind(d.id);if(T){T[d.ob]=+e.target.value;sv('obook',OBK);draw()}return}
+  if(e.target.id==='obau'){try{localStorage.setItem('obauto',e.target.value)}catch(x){}draw();return}
+  if(e.target.id==='obday'){obDraw();return}
+  if(!d.f)return;const k=d.i;SEL[k]=SEL[k]||{};
   if(d.f==='side'){SEL[k].side=e.target.value;delete SEL[k].strike;delete SEL[k].entry}else if(d.f==='strike'){SEL[k].strike=e.target.value;delete SEL[k].entry}else if(d.f==='entry')SEL[k].entry=e.target.value;else if(d.f==='lots')SEL[k].lots=Math.max(1,+e.target.value||1);
   sv('sel',SEL);draw()});
 function late(r){const S=(D.track&&D.track[r.key])||[],s=S.length?S[S.length-1]:null;if(!s||!r.direction||s.side!==r.direction||s.date!==D.ts.slice(0,10))return'';
@@ -137,7 +170,7 @@ function repDraw(){const el=$('rep');if(!el||!D)return;const dk=Object.keys(days
     const L=R.map(r=>[r.date,r.idx,r.side,r.time,r.n,r.strike,r.entry,r.stop,r.t1,r.t2,q(r.t3),q(r.now),q(r.high),r.status,r.pts.toFixed(2),r.lot?(r.pts*r.lot).toFixed(0):''].join(','));
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[hd,...L].join('\n')],{type:'text/csv'}));a.download='option-report-'+sel+'.csv';document.body.appendChild(a);a.click();a.remove()}}
 function draw(){if(!D)return;$('up').textContent='Scan updated '+new Date(D.ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'})+' IST · refreshes by itself';
-  D.indices.forEach(i=>{try{updMy(i)}catch(e){}});$('app').innerHTML=D.indices.map(card).join('');repDraw()}
+  try{updBook()}catch(e){}$('app').innerHTML=D.indices.map(card).join('');obDraw();repDraw()}
 document.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;LOT[k]=e.target.value;try{localStorage.setItem('lot',JSON.stringify(LOT))}catch(x){}draw()});
 async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('options.json?'+Date.now());D=await r.json();draw()}catch(e){$('up').textContent='No data yet. Start the "Options scan" workflow in GitHub (Actions) after 9:15 AM.'}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
