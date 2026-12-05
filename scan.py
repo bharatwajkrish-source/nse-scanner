@@ -95,7 +95,8 @@ def load_fo(path=None):
 
 
 NIFTY50_URLS = ["https://nsearchives.nseindia.com/content/indices/ind_nifty50list.csv",
-                "https://archives.nseindia.com/content/indices/ind_nifty50list.csv"]
+                "https://archives.nseindia.com/content/indices/ind_nifty50list.csv",
+                "https://www.niftyindices.com/IndexConstituent/ind_nifty50list.csv"]
 NIFTY50_FALLBACK = """ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL BHARTIARTL CIPLA COALINDIA
 DRREDDY EICHERMOT ETERNAL GRASIM HCLTECH HDFCBANK HDFCLIFE HINDALCO HINDUNILVR ICICIBANK INDIGO INFY ITC JIOFIN JSWSTEEL
 KOTAKBANK LT M&M MARUTI MAXHEALTH NESTLEIND NTPC ONGC POWERGRID RELIANCE SBILIFE SBIN SHRIRAMFIN SUNPHARMA TATACONSUMER
@@ -120,7 +121,8 @@ def load_nifty50():
 
 
 NIFTY500_URLS = ["https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv",
-                 "https://archives.nseindia.com/content/indices/ind_nifty500list.csv"]
+                 "https://archives.nseindia.com/content/indices/ind_nifty500list.csv",
+                 "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv"]
 
 
 def load_nifty500():
@@ -134,8 +136,24 @@ def load_nifty500():
             syms = {str(x).strip().upper() for x in d[col].dropna()}
             if len(syms) >= 400:
                 return syms
-        except Exception:
+        except Exception as e:
+            print(f"  Nifty 500 list: {url.split('/')[2]} failed ({type(e).__name__}: {str(e)[:80]})")
             continue
+    for path in ("nifty500.csv", "nifty500.txt"):   # a copy you upload to the repository yourself
+        if os.path.exists(path):
+            try:
+                txt = open(path, encoding="utf-8-sig").read()
+                if "," in txt.splitlines()[0]:
+                    d = pd.read_csv(io.StringIO(txt))
+                    col = [c for c in d.columns if c.strip().lower() == "symbol"][0]
+                    syms = {str(x).strip().upper() for x in d[col].dropna()}
+                else:
+                    syms = {x.split("#")[0].strip().upper() for x in txt.splitlines() if x.split("#")[0].strip()}
+                if len(syms) >= 100:
+                    print(f"Nifty 500 list taken from {path} ({len(syms)} symbols).")
+                    return syms
+            except Exception as e:
+                print(f"WARNING: could not read {path} ({e})")
     print("WARNING: Nifty 500 list not downloaded; the Nifty 500 filter will be empty.")
     return None
 
@@ -371,9 +389,11 @@ def write_ohlc(folder):
     print(f"Wrote ohlc/: {sum(len(b) for b in groups.values())} stocks x {len(idx)} sessions in {len(groups)} files (last {last}, final={final})")
 
 
-def write_charts(path, bars, daily, symbols, m1=None, extra=None):
+def write_charts(path, bars, daily, symbols, m1=None, extra=None, seen=None):
     """charts.json for the web app: daily candles (~100 sessions) + today's intraday candles + VWAP."""
     out = {"ts": datetime.now(IST).isoformat(), "d": {}, "i": {}, "m": {}}
+    if seen is not None:                      # every stock that was in the intraday list today (kept until the close)
+        out["seen_date"], out["seen"] = datetime.now(IST).strftime("%Y-%m-%d"), seen
     for s in symbols:
         d = daily.get(s)
         if d is not None and len(d):
@@ -889,7 +909,7 @@ def main():
         [float("inf")], float("nan")).round(2)
     avgvol = dict(zip(df["symbol"], pd.to_numeric(df["avgvol20"], errors="coerce")))
     df = df.drop(columns=["avgvol20"])
-    bars, dly, m1, chart_syms, extra = {}, {}, {}, [], []
+    bars, dly, m1, chart_syms, extra, seen_all = {}, {}, {}, [], [], []
     try:
         cand = df[df["day_%"] >= 3]
         if fo:
@@ -900,6 +920,19 @@ def main():
         have = set(cand["symbol"])
         extra = [x for x in list(liq["symbol"]) + list(df.loc[df["n50"], "symbol"]) + wl if x not in have]   # most-traded + Nifty 50, any gain
         extra = list(dict.fromkeys(extra))
+        seen_old = []                         # stocks that were in today's intraday list at earlier scans stay in it
+        try:
+            if a.charts and os.path.exists(a.charts):
+                with open(a.charts) as f:
+                    oc = json.load(f)
+                if oc.get("seen_date") == datetime.now(IST).strftime("%Y-%m-%d"):
+                    allsyms = set(df["symbol"])
+                    seen_old = [s for s in oc.get("seen", []) if s in allsyms]
+        except Exception as e:
+            print(f"WARNING: could not read earlier stock list ({e})")
+        base_extra = list(extra)
+        extra = list(dict.fromkeys(base_extra + [x for x in seen_old if x not in have]))[:220]
+        seen_all = list(dict.fromkeys(seen_old + list(cand["symbol"]) + base_extra))[:400]
         print(f"Fetching intraday data for {len(cand)} gainers + {len(extra)} most-traded stocks (order-flow proxies)...")
         fl = intraday_flow(list(cand["symbol"]) + extra, bars, m1)
         lv = daily_levels(list(cand["symbol"]), dly)
@@ -917,7 +950,7 @@ def main():
             print(f"WARNING: journal not updated ({e})")
     if a.charts and (bars or dly):
         try:
-            write_charts(a.charts, bars, dly, chart_syms, m1, extra)
+            write_charts(a.charts, bars, dly, chart_syms, m1, extra, seen_all)
         except Exception as e:
             print(f"WARNING: charts.json not written ({e})")
 
