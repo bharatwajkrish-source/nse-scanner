@@ -121,15 +121,32 @@ def rsi14(v):
 
 
 def index_candles(yf_symbol):
-    """5-minute candles (IST) for the last few sessions from Yahoo."""
+    """CANDLE_MIN-minute candles (IST) for the last few sessions from Yahoo (3-minute = 1-minute candles joined in threes)."""
     import yfinance as yf
-    d = yf.download(yf_symbol, period="5d", interval="5m", progress=False, auto_adjust=False)
-    if isinstance(d.columns, pd.MultiIndex):
-        d.columns = d.columns.get_level_values(0)
-    d = d.dropna(subset=["Close"])
-    idx = d.index.tz_localize("UTC") if d.index.tz is None else d.index
-    d.index = idx.tz_convert(IST)
-    return d
+    global CANDLE_MIN
+
+    def get(interval):
+        d = yf.download(yf_symbol, period="5d", interval=interval, progress=False, auto_adjust=False)
+        if isinstance(d.columns, pd.MultiIndex):
+            d.columns = d.columns.get_level_values(0)
+        d = d.dropna(subset=["Close"])
+        idx = d.index.tz_localize("UTC") if d.index.tz is None else d.index
+        d.index = idx.tz_convert(IST)
+        return d
+
+    if CANDLE_MIN != 5:
+        try:
+            m = get("1m")
+            if len(m) > 60:
+                r = m.resample(f"{CANDLE_MIN}min", origin="start_day").agg(
+                    {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"})
+                r = r.dropna(subset=["Close"])
+                if len(r) > 30:
+                    return r
+        except Exception as e:
+            print(f"NOTE: 1-minute candles not available ({str(e)[:80]}); using 5-minute candles")
+    CANDLE_MIN = 5
+    return get("5m")
 
 
 # ---------------------------------------------------------------- signal
@@ -153,7 +170,7 @@ def decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now):
     add(vwap is not None and spot > vwap, vwap is not None and spot < vwap,
         f"Above VWAP ({vwap})", f"Below VWAP ({vwap})")
     add(e9 is not None and e9 > e20, e9 is not None and e9 < e20,
-        "5-minute trend up (EMA9 above EMA20)", "5-minute trend down (EMA9 below EMA20)")
+        f"{CANDLE_MIN}-minute trend up (EMA9 above EMA20)", f"{CANDLE_MIN}-minute trend down (EMA9 below EMA20)")
     add(rsi is not None and rsi >= 55, rsi is not None and rsi <= 45,
         f"RSI strong ({rsi})", f"RSI weak ({rsi})")
     add(prev is not None and spot > prev, prev is not None and spot < prev,
@@ -235,6 +252,7 @@ def plan(r, side, spot, orh, orl, vwap):
 
 
 # ---------------------------------------------------------------- signal tracker
+CANDLE_MIN = 3     # candle size in minutes for the index signal (3 or 5)
 ALL_ROWS = {}   # key -> full option-chain rows of this cycle (not written to the json)
 
 
@@ -326,7 +344,7 @@ def run_index(key, cfg, app_id, token, now):
     res.update(spot=round(spot, 2), prev=prev, orh=orh, orl=orl, vwap=vwap, vwap_src=vsrc,
                ema9=round(e9, 2), ema20=round(e20, 2), rsi=rsi,
                change_pct=round((spot / prev - 1) * 100, 2) if prev else None)
-    # trend-break state: index above/below its 5-minute EMA20 (0.05% buffer) AND on the same side of VWAP
+    # trend-break state: index above/below its short-candle EMA20 (0.05% buffer) AND on the same side of VWAP
     res["tb_state"] = ("bull" if spot > e20 * 1.0005 and spot > vwap else "bear" if spot < e20 * 0.9995 and spot < vwap else "flat")
     direction, headline, bull, bear, why = decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now)
     res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why,

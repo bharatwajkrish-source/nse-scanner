@@ -1,7 +1,7 @@
-"""MCX commodity futures helper: Fyers live prices + 5-minute candles -> BUY / SELL / WAIT with a trade plan.
+"""MCX commodity futures helper: Fyers live prices + 3-minute candles -> BUY / SELL / WAIT with a trade plan.
 
 Same idea as the option helper, for crude oil, natural gas, gold, silver, copper, zinc.
-Five checks on the 5-minute chart: opening range (first 30 minutes of the session), VWAP, EMA9 vs EMA20, RSI(14),
+Five checks on the 3-minute chart: opening range (first 30 minutes of the session), VWAP, EMA9 vs EMA20, RSI(14),
 previous close. BUY needs >=3 bullish checks and <=1 bearish (strong = 4 or more); SELL is the mirror.
 Plan: stop = 3% of the entry price, T1 = +3%, T2 = +6%, T3 = +9%.
 
@@ -89,7 +89,11 @@ def get_quotes(symbols, hdr):
     return out, None
 
 
-def get_candles(symbol, hdr, now, resolution="5"):
+CANDLE_MIN = 3             # candle size in minutes (Fyers supports 1, 2, 3, 5, 10 ...)
+
+
+def get_candles(symbol, hdr, now, resolution=None):
+    resolution = str(resolution or CANDLE_MIN)
     try:
         r = requests.get(HIST_URL, headers=hdr, timeout=25, params={
             "symbol": symbol, "resolution": resolution, "date_format": "1", "cont_flag": "1",
@@ -123,7 +127,7 @@ def atr14(df):
 
 
 def analyse(df, quote, now):
-    """All the numbers and the five checks for one contract. df = 5-minute candles (IST index)."""
+    """All the numbers and the five checks for one contract. df = short-interval candles (IST index)."""
     last_day = df.index[-1].date()
     today = df[[x == last_day for x in df.index.date]]
     before = df[[x < last_day for x in df.index.date]]
@@ -149,11 +153,11 @@ def analyse(df, quote, now):
     else:
         add("Opening range", "neutral", "not ready (first 30 minutes of the session)")
     add("VWAP", "bull" if lp > vwap else "bear", f"{'above' if lp > vwap else 'below'} {vwap:.2f}")
-    add("5-min trend", "bull" if ema9 > ema20 else "bear", f"EMA9 {'above' if ema9 > ema20 else 'below'} EMA20")
+    add(f"{CANDLE_MIN}-min trend", "bull" if ema9 > ema20 else "bear", f"EMA9 {'above' if ema9 > ema20 else 'below'} EMA20")
     if rsi is not None:
-        add("RSI (5-min)", "bull" if rsi > 55 else "bear" if rsi < 45 else "neutral", f"{rsi:.0f}")
+        add(f"RSI ({CANDLE_MIN}-min)", "bull" if rsi > 55 else "bear" if rsi < 45 else "neutral", f"{rsi:.0f}")
     else:
-        add("RSI (5-min)", "neutral", "n/a")
+        add(f"RSI ({CANDLE_MIN}-min)", "neutral", "n/a")
     if prev:
         add("Previous close", "bull" if lp > prev else "bear", f"{'above' if lp > prev else 'below'} {prev:g}")
     else:
@@ -215,7 +219,7 @@ def main():
         df = get_candles(sym, hdr, now)
         time.sleep(1.3)
         if df is None:
-            warn.append(f"{label}: no 5-minute candles")
+            warn.append(f"{label}: no {CANDLE_MIN}-minute candles")
             continue
         try:
             r = analyse(df, q, now)
