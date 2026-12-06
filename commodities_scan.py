@@ -3,7 +3,7 @@
 Same idea as the option helper, for crude oil, natural gas, gold, silver, copper, zinc.
 Five checks on the 5-minute chart: opening range (first 30 minutes of the session), VWAP, EMA9 vs EMA20, RSI(14),
 previous close. BUY needs >=3 bullish checks and <=1 bearish (strong = 4 or more); SELL is the mirror.
-Plan: stop = 2 x ATR(14, 5-min) from the entry, T1 = +1 stop distance, T2 = +1.5, T3 = +2.
+Plan: stop = 3% of the entry price, T1 = +3%, T2 = +6%, T3 = +9%.
 
 Usage:  python commodities_scan.py --json commodities.json
 Needs FYERS_APP_ID and FYERS_TOKEN (same as the other scans). Nothing is written if Fyers gives no data.
@@ -44,7 +44,7 @@ SESSION_OPEN = (9, 0)       # MCX day session starts 09:00
 OR_END = (9, 30)            # opening range = first 30 minutes
 LAST_SIGNAL = (23, 15)      # no new signals in the last minutes of the session
 MIN_CHECKS = 3
-ATR_MULT = 2.0              # stop distance = 2 x ATR(14) of 5-minute candles
+PLAN_PCT = 0.03             # stop 3%, T1 3%, T2 6%, T3 9% of the entry price
 
 
 def candidate_symbols(now):
@@ -168,12 +168,12 @@ def analyse(df, quote, now):
         elif bear >= MIN_CHECKS and bull <= 1:
             signal, strength = "SELL", "strong" if bear >= 4 else "weak"
     plan = None
-    if atr:
-        u = round(max(atr * ATR_MULT, 0.01), 2)
+    if lp:
+        u = round(max(lp * PLAN_PCT, 0.01), 2)
         s = 1 if signal != "SELL" else -1
         plan = {"side": "BUY" if s == 1 else "SELL", "entry": round(lp, 2), "unit": u,
                 "stop": round(lp - s * u, 2), "t1": round(lp + s * u, 2),
-                "t2": round(lp + s * 1.5 * u, 2), "t3": round(lp + s * 2 * u, 2)}
+                "t2": round(lp + s * 2 * u, 2), "t3": round(lp + s * 3 * u, 2)}
     last_bar = df.index[-1]
     stale = last_day != now.date() or (now - last_bar).total_seconds() > 20 * 60
     return {"lp": round(lp, 2), "prev": prev, "chg": round(lp - prev, 2) if prev else None,
