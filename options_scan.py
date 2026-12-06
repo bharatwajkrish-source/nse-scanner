@@ -238,7 +238,7 @@ def plan(r, side, spot, orh, orl, vwap):
 ALL_ROWS = {}   # key -> full option-chain rows of this cycle (not written to the json)
 
 
-def update_track(prev, res, now):
+def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
     sigs = [s for s in (prev or []) if s.get("date") == today]
@@ -251,8 +251,8 @@ def update_track(prev, res, now):
                 return x
         return None
 
-    d = res.get("direction")
-    if d in ("CE", "PE") and not res.get("stale") and (not sigs or sigs[-1]["side"] != d):
+    d = ev if tb else res.get("direction")
+    if d in ("CE", "PE") and not res.get("stale") and (tb or not sigs or sigs[-1]["side"] != d):
         legs = []
         for row in res["rows"][d]:
             pl = row.get("plan") or {}
@@ -260,7 +260,8 @@ def update_track(prev, res, now):
                 legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"),
                                  now=row.get("ltp"), high=row.get("ltp"), status="Active"))
         if legs:
-            sigs.append(dict(date=today, time=hm, side=d, strength=res.get("strength"), spot=res["spot"], exit=(res["rows"][d][0].get("plan") or {}).get("spot_exit"),
+            sigs.append(dict(date=today, time=hm, side=d, strength="trend" if tb else res.get("strength"), spot=res["spot"],
+                             exit=exit_lvl if tb else (res["rows"][d][0].get("plan") or {}).get("spot_exit"),
                              legs=legs, exit_hit=False))
     for s in sigs:
         if s["side"] == d and res.get("strength") == "strong" and s.get("strength") == "weak":
@@ -325,6 +326,8 @@ def run_index(key, cfg, app_id, token, now):
     res.update(spot=round(spot, 2), prev=prev, orh=orh, orl=orl, vwap=vwap, vwap_src=vsrc,
                ema9=round(e9, 2), ema20=round(e20, 2), rsi=rsi,
                change_pct=round((spot / prev - 1) * 100, 2) if prev else None)
+    # trend-break state: index above/below its 5-minute EMA20 (0.05% buffer) AND on the same side of VWAP
+    res["tb_state"] = ("bull" if spot > e20 * 1.0005 and spot > vwap else "bear" if spot < e20 * 0.9995 and spot < vwap else "flat")
     direction, headline, bull, bear, why = decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now)
     res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why,
                strength=("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None)
@@ -387,8 +390,13 @@ def main():
             oj = json.load(f)
         old, out["history"] = oj.get("track") or {}, oj.get("history") or {}
         dopen = oj.get("dayopen") or {}
+        old2, out["history2"], tbs = oj.get("track2") or {}, oj.get("history2") or {}, oj.get("tbstate") or {}
     except Exception:
-        old, dopen = {}, {}
+        old, dopen, old2, tbs = {}, {}, {}, {}
+        out["history2"] = {}
+    if tbs.get("date") != today0:
+        tbs = {"date": today0}
+    out["tbstate"], out["track2"] = tbs, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -410,6 +418,20 @@ def main():
             except Exception as e:
                 print(f"WARNING: tracker for {key}: {e}")
                 out["track"][key] = old.get(key) or []
+            try:      # trend-break tracker: a new entry each time the index turns through EMA20 + VWAP
+                st, hm, ev = r.get("tb_state"), now.strftime("%H:%M"), None
+                if not r.get("stale") and "09:30" <= hm:
+                    last = tbs.get(key)
+                    if "09:30" <= hm <= "14:45" and st in ("bull", "bear"):
+                        if last is None:
+                            ev = ("CE" if st == "bull" else "PE") if hm <= "10:00" else None
+                        elif last != st:
+                            ev = "CE" if st == "bull" else "PE"
+                    tbs[key] = st
+                out["track2"][key] = update_track(old2.get(key), r, now, tb=True, ev=ev, exit_lvl=r.get("ema20"))
+            except Exception as e:
+                print(f"WARNING: trend-break tracker for {key}: {e}")
+                out["track2"][key] = old2.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
@@ -417,8 +439,11 @@ def main():
     today = now.strftime("%Y-%m-%d")
     if any(out["track"].values()):
         out["history"][today] = {k: v for k, v in out["track"].items() if v}     # kept, one entry per day
-    for d in sorted(out["history"])[:-30]:                                        # keep the last 30 days
-        del out["history"][d]
+    if any(out["track2"].values()):
+        out["history2"][today] = {k: v for k, v in out["track2"].items() if v}
+    for h in ("history", "history2"):
+        for d in sorted(out[h])[:-30]:                                            # keep the last 30 days
+            del out[h][d]
     with open(a.json, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"Wrote {a.json}")
