@@ -81,8 +81,10 @@ def fyers_items(warn):
     def add(label, sym, grp, use):
         v = got[sym]
         prev = v.get("prev_close_price") or v.get("lp")
-        t = v.get("tt")
-        when = datetime.fromtimestamp(t, IST).strftime("%d %b %H:%M") if t else ""
+        try:
+            when = datetime.fromtimestamp(int(float(v.get("tt"))), IST).strftime("%d %b %H:%M")
+        except Exception:
+            when = ""
         out.append(dict(label=label, group=grp, use=use, price=round(float(v["lp"]), 2), prev=round(float(prev), 2),
                         chg=round((float(v["lp"]) / float(prev) - 1) * 100, 2) if prev else None, time=when, symbol=sym))
     for label, sym, grp, use in FYERS:
@@ -103,7 +105,12 @@ def main():
     ap.add_argument("--json", default="morning.json")
     a = ap.parse_args()
     warn = []
-    items = fyers_items(warn) + yahoo_items(warn)
+    try:
+        items = fyers_items(warn)
+    except Exception as e:
+        warn.append(f"Fyers items failed: {str(e)[:80]}")
+        items = []
+    items += yahoo_items(warn)
     now = datetime.now(IST)
     if not items:
         print("ERROR: nothing received - nothing saved")
