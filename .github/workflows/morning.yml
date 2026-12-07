@@ -1,0 +1,58 @@
+name: Morning view
+on:
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: "Keep refreshing every ~5 min until 9:30 AM IST (start before the market opens)"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "30 0 * * 1-5"      # 06:00 IST, uses the token set the day before only for GIFT Nifty/VIX; Yahoo cues need no token
+permissions:
+  contents: write
+concurrency:
+  group: morning
+jobs:
+  morning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Fetch and save
+        env:
+          FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
+          FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
+          LOOP: ${{ github.event.inputs.loop || 'true' }}
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "bot@users.noreply.github.com"
+          run_once() {
+            python morning_scan.py --json morning.json || return 0
+            rm -rf /tmp/out && mkdir -p /tmp/out && cp -f morning.json /tmp/out/ 2>/dev/null || true
+            for i in 1 2 3 4; do
+              git fetch origin main
+              git reset --hard origin/main
+              cp -f /tmp/out/morning.json .
+              git add morning.json
+              git diff --staged --quiet && break
+              git commit -m "Update morning view [skip ci]"
+              git push && break
+              sleep 5
+            done
+          }
+          if [ "$LOOP" = "true" ]; then
+            END=$(date -u -d "04:00" +%s)               # 9:30 AM IST
+            [ "$(date +%s)" -ge "$END" ] && END=$(date +%s)
+            while true; do
+              run_once
+              [ "$(date +%s)" -ge "$END" ] && break
+              sleep 300
+              [ "$(date +%s)" -ge "$END" ] && break
+            done
+          else
+            run_once
+          fi
