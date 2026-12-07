@@ -1,0 +1,117 @@
+"""Morning view: overnight global cues (Yahoo) + GIFT Nifty / India VIX (Fyers, if the symbol is found).
+Writes morning.json. Safe to run any time: a source that fails is skipped and listed in "warnings"."""
+import argparse, json, os
+from datetime import datetime, timedelta, timezone
+import requests
+
+IST = timezone(timedelta(hours=5, minutes=30))
+QUOTES_URL = "https://api-t1.fyers.in/data/quotes"
+
+# (label, yahoo symbol, group, used on pages)
+YAHOO = [
+    ("S&P 500 (US)", "^GSPC", "Global markets", ["opt"]),
+    ("Nasdaq (US)", "^IXIC", "Global markets", ["opt"]),
+    ("Nikkei (Japan)", "^N225", "Global markets", ["opt"]),
+    ("Hang Seng (HK)", "^HSI", "Global markets", ["opt"]),
+    ("Brent crude", "BZ=F", "Commodities (international)", ["opt", "com"]),
+    ("WTI crude", "CL=F", "Commodities (international)", ["com"]),
+    ("Gold (COMEX)", "GC=F", "Commodities (international)", ["com"]),
+    ("Silver (COMEX)", "SI=F", "Commodities (international)", ["com"]),
+    ("Natural gas", "NG=F", "Commodities (international)", ["com"]),
+    ("Copper", "HG=F", "Commodities (international)", ["com"]),
+    ("Dollar index", "DX-Y.NYB", "Currency", ["opt", "com"]),
+    ("USD / INR", "INR=X", "Currency", ["opt", "com"]),
+]
+# GIFT Nifty is not listed in Fyers' symbol docs, so these guesses are tried in order; the first that answers is used.
+GIFT_CANDIDATES = ["NSEIX:GIFTNIFTY", "NSEIX:NIFTY", "NSEIX:GIFTNIFTY-INDEX", "NSEIX:NIFTY50-INDEX", "NSEIX:NIFTY1!"]
+EXTRA_GIFT = os.environ.get("GIFT_SYMBOL", "").strip()          # optional: put the exact Fyers symbol here
+FYERS = [("India VIX", "NSE:INDIAVIX-INDEX", "India", ["opt"])]
+
+
+def yahoo_items(warn):
+    import yfinance as yf
+    out = []
+    for label, sym, grp, use in YAHOO:
+        try:
+            dd = yf.download(sym, period="10d", interval="1d", progress=False, auto_adjust=False)
+            if hasattr(dd.columns, "get_level_values") and dd.columns.nlevels > 1:
+                dd.columns = dd.columns.get_level_values(0)
+            dd = dd.dropna(subset=["Close"])
+            ii = yf.download(sym, period="2d", interval="5m", progress=False, auto_adjust=False)
+            if hasattr(ii.columns, "get_level_values") and ii.columns.nlevels > 1:
+                ii.columns = ii.columns.get_level_values(0)
+            ii = ii.dropna(subset=["Close"])
+            if len(dd) < 2:
+                raise ValueError("no daily data")
+            price, when = float(dd["Close"].iloc[-1]), dd.index[-1]
+            prev = float(dd["Close"].iloc[-2])
+            if len(ii):
+                lt = ii.index[-1]
+                if getattr(lt, "tzinfo", None) is None:
+                    lt = lt.tz_localize("UTC")
+                last_day = lt.tz_convert("UTC").date()
+                price, when = float(ii["Close"].iloc[-1]), lt
+                prev = float(dd["Close"].iloc[-2] if dd.index[-1].date() >= last_day else dd["Close"].iloc[-1])
+            when = when.tz_convert(IST) if getattr(when, "tzinfo", None) else when.tz_localize("UTC").tz_convert(IST)
+            out.append(dict(label=label, group=grp, use=use, price=round(price, 2), prev=round(prev, 2),
+                            chg=round((price / prev - 1) * 100, 2), time=when.strftime("%d %b %H:%M")))
+        except Exception as e:
+            warn.append(f"{label}: {str(e)[:80]}")
+    return out
+
+
+def fyers_items(warn):
+    app, tok = os.environ.get("FYERS_APP_ID", ""), os.environ.get("FYERS_TOKEN", "")
+    if not (app and tok):
+        warn.append("Fyers token not set: GIFT Nifty and India VIX skipped")
+        return []
+    hdr = {"Authorization": f"{app}:{tok}"}
+    cands = ([EXTRA_GIFT] if EXTRA_GIFT else []) + GIFT_CANDIDATES
+    syms = [s for _, s, _, _ in FYERS] + cands
+    try:
+        j = requests.get(QUOTES_URL, headers=hdr, timeout=30, params={"symbols": ",".join(syms)}).json()
+    except Exception as e:
+        warn.append(f"Fyers: {str(e)[:80]}")
+        return []
+    if not isinstance(j.get("d"), list):
+        warn.append(f"Fyers said: {str(j)[:100]} (token expired?)")
+        return []
+    got = {x.get("n"): x.get("v") for x in j["d"] if isinstance(x.get("v"), dict) and x["v"].get("lp")}
+    out = []
+    def add(label, sym, grp, use):
+        v = got[sym]
+        prev = v.get("prev_close_price") or v.get("lp")
+        t = v.get("tt")
+        when = datetime.fromtimestamp(t, IST).strftime("%d %b %H:%M") if t else ""
+        out.append(dict(label=label, group=grp, use=use, price=round(float(v["lp"]), 2), prev=round(float(prev), 2),
+                        chg=round((float(v["lp"]) / float(prev) - 1) * 100, 2) if prev else None, time=when, symbol=sym))
+    for label, sym, grp, use in FYERS:
+        if sym in got:
+            add(label, sym, grp, use)
+        else:
+            warn.append(f"{label}: {sym} not found in Fyers")
+    hit = next((s for s in cands if s in got), None)
+    if hit:
+        add("GIFT Nifty", hit, "India", ["opt"])
+    else:
+        warn.append("GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app.")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", default="morning.json")
+    a = ap.parse_args()
+    warn = []
+    items = fyers_items(warn) + yahoo_items(warn)
+    now = datetime.now(IST)
+    if not items:
+        print("ERROR: nothing received - nothing saved")
+        raise SystemExit(1)
+    json.dump(dict(updated=now.isoformat(timespec="seconds"), now_ist=now.strftime("%d/%m/%Y, %H:%M:%S"), items=items, warnings=warn),
+              open(a.json, "w"), indent=1)
+    print(f"Morning view: {len(items)} items saved. " + ("; ".join(warn) if warn else ""))
+
+
+if __name__ == "__main__":
+    main()

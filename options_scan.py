@@ -251,6 +251,29 @@ def plan(r, side, spot, orh, orl, vwap):
                 spot_exit=inval, spread_pct=round((ask - bid) / ask * 100, 1) if ask and bid else None)
 
 
+# ---------------------------------------------------------------- Renko (experimental)
+def renko(closes, brick):
+    """Renko bricks from a list of closes. Returns (direction of last brick 'up'/'down'/None, last brick close, number of bricks).
+    A new brick needs a move of one brick in the same direction, or two bricks to reverse."""
+    last, d, n = None, None, 0
+    for c in closes:
+        if last is None:
+            last = c
+            continue
+        while True:
+            if d in (None, "up") and c >= last + brick:
+                last, d, n = last + brick, "up", n + 1
+            elif d == "up" and c <= last - 2 * brick:
+                last, d, n = last - 2 * brick, "down", n + 1
+            elif d in (None, "down") and c <= last - brick:
+                last, d, n = last - brick, "down", n + 1
+            elif d == "down" and c >= last + 2 * brick:
+                last, d, n = last + 2 * brick, "up", n + 1
+            else:
+                break
+    return d, last, n
+
+
 # ---------------------------------------------------------------- signal tracker
 CANDLE_MIN = 3     # candle size in minutes for the index signal (3 or 5)
 ALL_ROWS = {}   # key -> full option-chain rows of this cycle (not written to the json)
@@ -295,15 +318,20 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
             p = float(q["ltp"])
             g["now"] = p
             g["high"] = max(g.get("high") or p, p)
-            if g["status"] in ("Active", "T1 hit", "T2 hit"):
+            st = g["status"]
+            if st in ("Active", "T1 hit", "T2 hit"):       # the stop trails the targets: T1 -> entry, T2 -> T1, T3 -> close at T3
                 if g.get("t3") and p >= g["t3"]:
-                    g["status"], g["t3_at"] = "T3 hit", hm
-                elif p >= g["t2"] and g["status"] != "T2 hit":
+                    g["status"], g["t3_at"], g["exit_price"] = "T3 hit", hm, g["t3"]
+                elif p >= g["t2"] and st != "T2 hit":
                     g["status"], g["t2_at"] = "T2 hit", hm
-                elif p >= g["t1"] and g["status"] == "Active":
+                elif p >= g["t1"] and st == "Active":
                     g["status"], g["t1_at"] = "T1 hit", hm
-                elif p <= g["stop"] and g["status"] == "Active":
-                    g["status"], g["stop_at"] = "Stop hit", hm
+                elif p <= g["stop"] and st == "Active":
+                    g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
+                elif st == "T1 hit" and p <= g["entry"]:
+                    g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
+                elif st == "T2 hit" and p <= g["t1"]:
+                    g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
     return sigs
 
 
@@ -349,6 +377,12 @@ def run_index(key, cfg, app_id, token, now):
     direction, headline, bull, bear, why = decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now)
     res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why,
                strength=("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None)
+    try:      # Renko: brick = 0.10% of the index (rounded to 5 points), built from today's closes
+        brick = max(5, round(spot * 0.001 / 5) * 5)
+        rd, rl, rn = renko([float(x) for x in day["Close"]], brick)
+        res["rk"] = dict(dir=rd, brick=brick, n=rn, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
+    except Exception:
+        res["rk"] = None
     exp_day = next_expiry(cfg["expiry_weekday"], now)
     res["expiry_today"] = exp_day == now.date()
 
@@ -409,12 +443,13 @@ def main():
         old, out["history"] = oj.get("track") or {}, oj.get("history") or {}
         dopen = oj.get("dayopen") or {}
         old2, out["history2"], tbs = oj.get("track2") or {}, oj.get("history2") or {}, oj.get("tbstate") or {}
+        old3 = oj.get("track3") or {}
     except Exception:
-        old, dopen, old2, tbs = {}, {}, {}, {}
+        old, dopen, old2, old3, tbs = {}, {}, {}, {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
-    out["tbstate"], out["track2"] = tbs, {}
+    out["tbstate"], out["track2"], out["track3"] = tbs, {}, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -450,6 +485,20 @@ def main():
             except Exception as e:
                 print(f"WARNING: trend-break tracker for {key}: {e}")
                 out["track2"][key] = old2.get(key) or []
+            try:      # Renko tracker (experimental): a new entry each time the last Renko brick changes colour
+                rk, hm, ev = r.get("rk"), now.strftime("%H:%M"), None
+                if rk and rk.get("dir") and not r.get("stale") and "09:30" <= hm:
+                    last = tbs.get(key + "_rk")
+                    if "09:30" <= hm <= "14:45":
+                        if last is None:
+                            ev = ("CE" if rk["dir"] == "up" else "PE") if hm <= "10:00" else None
+                        elif last != rk["dir"]:
+                            ev = "CE" if rk["dir"] == "up" else "PE"
+                    tbs[key + "_rk"] = rk["dir"]
+                out["track3"][key] = update_track(old3.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit"))
+            except Exception as e:
+                print(f"WARNING: Renko tracker for {key}: {e}")
+                out["track3"][key] = old3.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
