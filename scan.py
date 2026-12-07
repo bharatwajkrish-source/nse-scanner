@@ -194,7 +194,8 @@ def nse_extras(old_json, today):
                 oj = json.load(f)
             if oj.get("nse_date") == key:
                 for r in oj.get("rows", []):
-                    ex[r["symbol"]] = {"deliv": r.get("deliv"), "ban": r.get("ban"), "res": r.get("res")}
+                    ex[r["symbol"]] = {"deliv": r.get("deliv"), "ban": r.get("ban"), "res": r.get("res"), "oipx": r.get("oipx"),
+                                       "oi": r.get("oi"), "oich": r.get("oich"), "oib": r.get("oib"), "oid": r.get("oid")}
                 return ex, "reused"
     except Exception:
         pass
@@ -236,6 +237,50 @@ def nse_extras(old_json, today):
                     ex.setdefault(s, {})["ban"] = True
             ok.append("ban list %s" % d.strftime("%d-%b"))
             break
+        except Exception:
+            continue
+    # 2b) open interest build-up from the F&O bhavcopy (stock futures, nearest expiry; published after the close)
+    for d in days[1:] if today.hour < 19 else days:
+        if d.weekday() >= 5:
+            continue
+        try:
+            r = requests.get("https://nsearchives.nseindia.com/content/fo/BhavCopy_NSE_FO_0_0_0_%s_F_0000.csv.zip" % d.strftime("%Y%m%d"),
+                             headers=NSE_HDR, timeout=30)
+            if r.status_code != 200 or len(r.content) < 100:
+                continue
+            import zipfile
+            zf = zipfile.ZipFile(io.BytesIO(r.content))
+            fo = pd.read_csv(zf.open(zf.namelist()[0]), skipinitialspace=True)
+            fo.columns = [str(c).strip() for c in fo.columns]
+            low = {c.lower(): c for c in fo.columns}
+            pick = lambda *names: next((low[n.lower()] for n in names if n.lower() in low), None)
+            cs, ci, cx = pick("TckrSymb", "SYMBOL"), pick("FinInstrmTp", "INSTRUMENT"), pick("XpryDt", "EXPIRY_DT")
+            co, cc = pick("OpnIntrst", "OPEN_INT"), pick("ChngInOpnIntrst", "CHG_IN_OI")
+            cl, cp = pick("ClsPric", "CLOSE"), pick("PrvsClsgPric", "PREV_CLOSE", "PrvsClsPric")
+            if not (cs and ci and cx and co and cc and cl and cp):
+                print("NOTE: F&O bhavcopy columns not as expected:", list(fo.columns)[:20])
+                continue
+            fo = fo[fo[ci].astype(str).str.strip().isin(["STF", "FUTSTK"])].copy()
+            fo["_x"] = pd.to_datetime(fo[cx].astype(str).str.strip(), errors="coerce")
+            fo = fo.sort_values("_x").drop_duplicates(cs, keep="first")          # nearest expiry only
+            n = 0
+            for _, rw in fo.iterrows():
+                try:
+                    oi, ch = float(rw[co]), float(rw[cc])
+                    px, pv = float(rw[cl]), float(rw[cp])
+                    if not (oi > 0 and px > 0 and pv > 0) or ch == 0 or px == pv:
+                        continue
+                    base = oi - ch
+                    pchg = (px / pv - 1) * 100
+                    lab = ("Long build-up" if pchg > 0 else "Short build-up") if ch > 0 else ("Short covering" if pchg > 0 else "Long unwinding")
+                    e = ex.setdefault(str(rw[cs]).strip().upper(), {})
+                    e.update(oi=int(oi), oich=round(ch / base * 100, 1) if base > 0 else None, oib=lab, oid=d.strftime("%Y-%m-%d"), oipx=round(pchg, 2))
+                    n += 1
+                except Exception:
+                    continue
+            if n:
+                ok.append("open interest %s (%d stocks)" % (d.strftime("%d-%b"), n))
+                break
         except Exception:
             continue
     # 3) results / board meetings in the next 7 days (NSE API; needs a cookie, often blocked from cloud servers)
@@ -987,10 +1032,30 @@ def fetch_chunk(symbols):
                 row["pdl"] = round(float(dd["Low"].iloc[-2]), 2) if len(dd) >= 2 else None
             except Exception:
                 row["pdh"], row["pdl"] = None, None
+            row["nr"], row["nrh"], row["nrl"], row["nrd"] = nr_info(d)
             out.append(row)
         except Exception:
             continue
     return out, hist
+
+
+def nr_info(d):
+    """Narrow-range pattern of the last COMPLETED daily candle: NR7 (narrowest range of 7 days) or NR4 (of 4 days).
+    Returns (pattern, high, low, date). Today's unfinished candle is ignored while the market is open."""
+    try:
+        dd = d.dropna(subset=["Close", "High", "Low"])
+        now = datetime.now(IST)
+        if now.weekday() < 5 and (now.hour, now.minute) < (15, 45):
+            dd = dd[dd.index.date < now.date()]
+        rng = (dd["High"] - dd["Low"]).tail(7)
+        if len(rng) < 7 or float(rng.iloc[-1]) <= 0:
+            return "", None, None, None
+        last = float(rng.iloc[-1])
+        pat = "NR7" if last < float(rng.iloc[:-1].min()) else ("NR4" if last < float(rng.iloc[-4:-1].min()) else "")
+        c = dd.iloc[-1]
+        return pat, round(float(c["High"]), 2), round(float(c["Low"]), 2), dd.index[-1].date().isoformat()
+    except Exception:
+        return "", None, None, None
 
 
 def main():
@@ -1115,7 +1180,7 @@ def main():
     try:
         exd, why = nse_extras(a.json, datetime.now(IST))
         print(f"NSE extras (delivery %, F&O ban, results dates): {why}")
-        for col, k in (("deliv", "deliv"), ("ban", "ban"), ("res", "res")):
+        for col, k in (("deliv", "deliv"), ("ban", "ban"), ("res", "res"), ("oi", "oi"), ("oich", "oich"), ("oib", "oib"), ("oid", "oid"), ("oipx", "oipx")):
             df[col] = df["symbol"].map(lambda s, k=k: (exd.get(s) or {}).get(k))
         df["ban"] = df["ban"].map(lambda v: True if v is True else None)
         if exd and not why.startswith("no NSE"):
