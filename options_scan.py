@@ -330,7 +330,7 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
         return None
 
     d = ev if tb else res.get("direction")
-    if d in ("CE", "PE") and not res.get("stale") and (tb or not sigs or sigs[-1]["side"] != d):
+    if d in ("CE", "PE") and not res.get("stale") and (tb or not sigs or sigs[-1]["side"] != d) and not side_open(sigs, d, today):
         legs = []
         for row in res["rows"][d]:
             pl = row.get("plan") or {}
