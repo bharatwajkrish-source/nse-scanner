@@ -379,7 +379,8 @@ def run_index(key, cfg, app_id, token, now):
                strength=("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None)
     try:      # Renko: brick = 0.10% of the index (rounded to 5 points), built from today's closes
         brick = max(5, round(spot * 0.001 / 5) * 5)
-        rd, rl, rn = renko([float(x) for x in day["Close"]], brick)
+        cl_done = day["Close"].iloc[:-1] if len(day) > 10 else day["Close"]      # the last candle is still forming: leave it out, or the bricks repaint at every scan
+        rd, rl, rn = renko([float(x) for x in cl_done], brick)
         res["rk"] = dict(dir=rd, brick=brick, n=rn, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
     except Exception:
         res["rk"] = None
@@ -480,12 +481,15 @@ def main():
                 st, hm, ev = r.get("tb_state"), now.strftime("%H:%M"), None
                 if not r.get("stale") and "09:30" <= hm:
                     last = tbs.get(key)
+                    prev_t = ((old2.get(key) or [{}])[-1] or {}).get("time") if old2.get(key) and old2[key][-1].get("date") == today0 else None
+                    cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15   # no new entry within 15 minutes of the last one
                     if "09:30" <= hm <= "14:45" and st in ("bull", "bear"):
                         if last is None:
                             ev = ("CE" if st == "bull" else "PE") if hm <= "10:00" else None
-                        elif last != st:
+                        elif last != st and not cool:
                             ev = "CE" if st == "bull" else "PE"
-                    tbs[key] = st
+                    if not (last is not None and last != st and cool):      # during the cooldown the old state is kept, so a real turn is still taken after it
+                        tbs[key] = st
                 out["track2"][key] = update_track(old2.get(key), r, now, tb=True, ev=ev, exit_lvl=r.get("ema20"))
             except Exception as e:
                 print(f"WARNING: trend-break tracker for {key}: {e}")
@@ -494,12 +498,15 @@ def main():
                 rk, hm, ev = r.get("rk"), now.strftime("%H:%M"), None
                 if rk and rk.get("dir") and not r.get("stale") and "09:30" <= hm:
                     last = tbs.get(key + "_rk")
+                    prev_t = ((old3.get(key) or [{}])[-1] or {}).get("time") if old3.get(key) and old3[key][-1].get("date") == today0 else None
+                    cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15   # no new entry within 15 minutes of the last one
                     if "09:30" <= hm <= "14:45":
                         if last is None:
                             ev = ("CE" if rk["dir"] == "up" else "PE") if hm <= "10:00" else None
-                        elif last != rk["dir"]:
+                        elif last != rk["dir"] and not cool:
                             ev = "CE" if rk["dir"] == "up" else "PE"
-                    tbs[key + "_rk"] = rk["dir"]
+                    if not (last is not None and last != rk["dir"] and cool):      # during the cooldown the old direction is kept, so a real turn is still taken after it
+                        tbs[key + "_rk"] = rk["dir"]
                 out["track3"][key] = update_track(old3.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit"))
             except Exception as e:
                 print(f"WARNING: Renko tracker for {key}: {e}")
