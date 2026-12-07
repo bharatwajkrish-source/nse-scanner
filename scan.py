@@ -31,7 +31,18 @@ PERIODS = {"week_%": 5, "month_%": 21, "m3_%": 63, "m6_%": 126, "year_%": 250}
 CHUNK = 200
 
 
+# Popular gold / silver / index ETFs: they are not in the NSE equity list, so they are added here.
+# A name that does not exist on Yahoo/NSE is simply skipped (it just never shows up).
+ETF_SYMBOLS = ["GOLDBEES", "SILVERBEES", "TATAGOLD", "TATSILV", "GOLDCASE", "SILVERCASE", "GROWWGOLD", "GROWWSILV",
+               "HDFCGOLD", "HDFCSILVER", "AXISGOLD", "SBIGETS", "KOTAKGOLD", "KOTAKSILVER", "ICICIGOLD", "ICICISILVER",
+               "LICMFGOLD", "NIFTYBEES", "BANKBEES", "JUNIORBEES", "ITBEES", "PSUBNKBEES"]
+
+
 def load_symbols(path=None):
+    return sorted(set(_load_symbols(path)) | set(ETF_SYMBOLS))
+
+
+def _load_symbols(path=None):
     if path:
         return sorted({l.strip().upper() for l in open(path) if l.strip()})
     last = None
