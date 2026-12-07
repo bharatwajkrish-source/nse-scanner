@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-07T08:25:30+05:30",
- "now_ist": "07/12/2026, 08:25:30",
+ "updated": "2026-12-07T08:30:35+05:30",
+ "now_ist": "07/12/2026, 08:30:35",
  "items": [
   {
    "label": "India VIX",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 22311.56,
+   "price": 22335.47,
    "prev": 22272.52,
-   "chg": 0.18,
-   "time": "07 Dec 08:10"
+   "chg": 0.28,
+   "time": "07 Dec 08:15"
   },
   {
    "label": "Brent crude",
@@ -65,10 +65,10 @@
     "opt",
     "com"
    ],
-   "price": 92.88,
-   "prev": 92.88,
+   "price": 92.95,
+   "prev": 92.95,
    "chg": 0.0,
-   "time": "07 Dec 08:10"
+   "time": "07 Dec 08:20"
   },
   {
    "label": "WTI crude",
@@ -76,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 84.15,
-   "prev": 84.15,
+   "price": 84.26,
+   "prev": 84.26,
    "chg": 0.0,
-   "time": "07 Dec 08:15"
+   "time": "07 Dec 08:20"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3793.6,
-   "prev": 3793.6,
+   "price": 3795.6,
+   "prev": 3795.6,
    "chg": 0.0,
-   "time": "07 Dec 08:15"
+   "time": "07 Dec 08:20"
   },
   {
    "label": "Silver (COMEX)",
@@ -112,7 +112,7 @@
    "price": 3.52,
    "prev": 3.52,
    "chg": 0.0,
-   "time": "07 Dec 08:10"
+   "time": "07 Dec 08:15"
   },
   {
    "label": "Copper",
@@ -123,7 +123,7 @@
    "price": 5.6,
    "prev": 5.6,
    "chg": 0.0,
-   "time": "07 Dec 08:15"
+   "time": "07 Dec 08:20"
   },
   {
    "label": "Dollar index",
@@ -135,7 +135,7 @@
    "price": 105.04,
    "prev": 105.04,
    "chg": 0.0,
-   "time": "07 Dec 08:15"
+   "time": "07 Dec 08:20"
   },
   {
    "label": "USD / INR",
