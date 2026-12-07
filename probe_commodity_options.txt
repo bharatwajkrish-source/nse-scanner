@@ -1,0 +1,79 @@
+Probe run: 2026-12-07 15:27 UTC
+symbol master https://public.fyers.in/sym_details/MCX_COM.csv HTTP 200 bytes 3445743
+rows in master: 17805
+sample row: ['1120261230585860', 'MCXBULLDEX 30 Dec 26 FUT', '11', '1', '1.0', '', '0900-2355|1815-1915:', '2026-12-05', '1798655100', 'MCX:MCXBULLDEX26DECFUT', '11', '20', '585860', 'MCXBULLDEX', '568', '-1.0', 'XX', '1120000000568', '1798655100', '0', '0.0']
+sample row: ['1120270129588651', 'MCXBULLDEX 29 Jan 27 FUT', '11', '1', '1.0', '', '0900-2355|1815-1915:', '2026-12-05', '1801247100', 'MCX:MCXBULLDEX27JANFUT', '11', '20', '588651', 'MCXBULLDEX', '568', '-1.0', 'XX', '1120000000568', '1801247100', '0', '0.0']
+option rows found: 17638
+underlyings with options: ['COPPER', 'CRUDEOIL', 'CRUDEOILM', 'GOLD', 'GOLDM', 'MCXBULLDEX', 'NATGASMINI', 'NATURALGAS', 'SILVER', 'SILVERM', 'ZINC']
+--- COPPER: 432 option contracts; expiries: ['2026-12-23', '2027-01-21', '2027-02-19', '2027-03-23']
+   strikes: 980.0 ... 1590.0 | count 62 | gaps seen: [10.0]
+   lot size: ['1'] | tick: ['0.01']
+   sample: MCX:COPPER26DEC1410CE | COPPER 23 Dec 26 1410 CE | expiry 2026-12-23 | strike 1410.0 CE
+   sample: MCX:COPPER26DEC1410PE | COPPER 23 Dec 26 1410 PE | expiry 2026-12-23 | strike 1410.0 PE
+   sample: MCX:COPPER26DEC1400CE | COPPER 23 Dec 26 1400 CE | expiry 2026-12-23 | strike 1400.0 CE
+--- CRUDEOIL: 1102 option contracts; expiries: ['2026-12-16', '2027-01-15', '2027-02-17']
+   strikes: 3700.0 ... 13550.0 | count 198 | gaps seen: [50.0]
+   lot size: ['1'] | tick: ['0.1']
+   sample: MCX:CRUDEOIL26DEC8350CE | CRUDEOIL 16 Dec 26 8350 CE | expiry 2026-12-16 | strike 8350.0 CE
+   sample: MCX:CRUDEOIL26DEC8350PE | CRUDEOIL 16 Dec 26 8350 PE | expiry 2026-12-16 | strike 8350.0 PE
+   sample: MCX:CRUDEOIL26DEC8300CE | CRUDEOIL 16 Dec 26 8300 CE | expiry 2026-12-16 | strike 8300.0 CE
+--- CRUDEOILM: 1104 option contracts; expiries: ['2026-12-16', '2027-01-15', '2027-02-17']
+   strikes: 3650.0 ... 13550.0 | count 199 | gaps seen: [50.0]
+   lot size: ['1'] | tick: ['0.05']
+   sample: MCX:CRUDEOILM26DEC8350CE | CRUDEOILM 16 Dec 26 8350 CE | expiry 2026-12-16 | strike 8350.0 CE
+   sample: MCX:CRUDEOILM26DEC8350PE | CRUDEOILM 16 Dec 26 8350 PE | expiry 2026-12-16 | strike 8350.0 PE
+   sample: MCX:CRUDEOILM26DEC8300CE | CRUDEOILM 16 Dec 26 8300 CE | expiry 2026-12-16 | strike 8300.0 CE
+--- GOLD: 3924 option contracts; expiries: ['2026-12-31', '2027-01-29', '2027-02-26', '2027-03-29', '2027-04-30', '2027-05-28', '2027-06-30', '2027-07-29']
+   strikes: 98500.0 ... 210500.0 | count 225 | gaps seen: [500.0]
+   lot size: ['1'] | tick: ['0.5']
+   sample: MCX:GOLD26DEC169000CE | GOLD 31 Dec 26 169000 CE | expiry 2026-12-31 | strike 169000.0 CE
+   sample: MCX:GOLD26DEC169000PE | GOLD 31 Dec 26 169000 PE | expiry 2026-12-31 | strike 169000.0 PE
+   sample: MCX:GOLD26DEC168500CE | GOLD 31 Dec 26 168500 CE | expiry 2026-12-31 | strike 168500.0 CE
+--- GOLDM: 820 option contracts; expiries: ['2026-12-29', '2027-01-29', '2027-02-26']
+   strikes: 97500.0 ... 177500.0 | count 161 | gaps seen: [500.0]
+   lot size: ['1'] | tick: ['0.5']
+   sample: MCX:GOLDM26DEC150500CE | GOLDM 29 Dec 26 150500 CE | expiry 2026-12-29 | strike 150500.0 CE
+   sample: MCX:GOLDM26DEC150500PE | GOLDM 29 Dec 26 150500 PE | expiry 2026-12-29 | strike 150500.0 PE
+   sample: MCX:GOLDM26DEC150000CE | GOLDM 29 Dec 26 150000 CE | expiry 2026-12-29 | strike 150000.0 CE
+--- MCXBULLDEX: 734 option contracts; expiries: ['2026-12-30', '2027-01-29', '2027-02-26']
+   strikes: 22400.0 ... 38000.0 | count 157 | gaps seen: [100.0]
+   lot size: ['1'] | tick: ['0.05']
+   sample: MCX:MCXBULLDEX26DEC34800CE | MCXBULLDEX 30 Dec 26 34800 CE | expiry 2026-12-30 | strike 34800.0 CE
+   sample: MCX:MCXBULLDEX26DEC34800PE | MCXBULLDEX 30 Dec 26 34800 PE | expiry 2026-12-30 | strike 34800.0 PE
+   sample: MCX:MCXBULLDEX26DEC34400CE | MCXBULLDEX 30 Dec 26 34400 CE | expiry 2026-12-30 | strike 34400.0 CE
+--- NATGASMINI: 532 option contracts; expiries: ['2026-12-23', '2027-01-21', '2027-02-19']
+   strikes: 25.0 ... 590.0 | count 114 | gaps seen: [5.0]
+   lot size: ['1'] | tick: ['0.05']
+   sample: MCX:NATGASMINI26DEC390CE | NATGASMINI 23 Dec 26 390 CE | expiry 2026-12-23 | strike 390.0 CE
+   sample: MCX:NATGASMINI26DEC390PE | NATGASMINI 23 Dec 26 390 PE | expiry 2026-12-23 | strike 390.0 PE
+   sample: MCX:NATGASMINI26DEC370CE | NATGASMINI 23 Dec 26 370 CE | expiry 2026-12-23 | strike 370.0 CE
+--- NATURALGAS: 532 option contracts; expiries: ['2026-12-23', '2027-01-21', '2027-02-19']
+   strikes: 25.0 ... 590.0 | count 114 | gaps seen: [5.0]
+   lot size: ['1'] | tick: ['0.05']
+   sample: MCX:NATURALGAS26DEC390CE | NATURALGAS 23 Dec 26 390 CE | expiry 2026-12-23 | strike 390.0 CE
+   sample: MCX:NATURALGAS26DEC390PE | NATURALGAS 23 Dec 26 390 PE | expiry 2026-12-23 | strike 390.0 PE
+   sample: MCX:NATURALGAS26DEC370CE | NATURALGAS 23 Dec 26 370 CE | expiry 2026-12-23 | strike 370.0 CE
+--- SILVER: 4140 option contracts; expiries: ['2026-12-28', '2027-01-25', '2027-02-26', '2027-03-25', '2027-04-28', '2027-05-26', '2027-06-28', '2027-07-27']
+   strikes: 106000.0 ... 369000.0 | count 264 | gaps seen: [1000.0]
+   lot size: ['1'] | tick: ['0.5']
+   sample: MCX:SILVER26DEC292000CE | SILVER 28 Dec 26 292000 CE | expiry 2026-12-28 | strike 292000.0 CE
+   sample: MCX:SILVER26DEC292000PE | SILVER 28 Dec 26 292000 PE | expiry 2026-12-28 | strike 292000.0 PE
+   sample: MCX:SILVER26DEC291000CE | SILVER 28 Dec 26 291000 CE | expiry 2026-12-28 | strike 291000.0 CE
+--- SILVERM: 4084 option contracts; expiries: ['2026-12-28', '2027-01-25', '2027-02-19', '2027-03-25', '2027-04-23', '2027-05-26', '2027-06-23', '2027-07-27']
+   strikes: 108000.0 ... 369000.0 | count 262 | gaps seen: [1000.0]
+   lot size: ['1'] | tick: ['0.5']
+   sample: MCX:SILVERM26DEC297000CE | SILVERM 28 Dec 26 297000 CE | expiry 2026-12-28 | strike 297000.0 CE
+   sample: MCX:SILVERM26DEC297000PE | SILVERM 28 Dec 26 297000 PE | expiry 2026-12-28 | strike 297000.0 PE
+   sample: MCX:SILVERM26DEC296000CE | SILVERM 28 Dec 26 296000 CE | expiry 2026-12-28 | strike 296000.0 CE
+--- ZINC: 234 option contracts; expiries: ['2026-12-23', '2027-01-21', '2027-02-19', '2027-03-23']
+   strikes: 280.0 ... 470.0 | count 39 | gaps seen: [5.0]
+   lot size: ['1'] | tick: ['0.01']
+   sample: MCX:ZINC26DEC385CE | ZINC 23 Dec 26 385 CE | expiry 2026-12-23 | strike 385.0 CE
+   sample: MCX:ZINC26DEC385PE | ZINC 23 Dec 26 385 PE | expiry 2026-12-23 | strike 385.0 PE
+   sample: MCX:ZINC26DEC380CE | ZINC 23 Dec 26 380 CE | expiry 2026-12-23 | strike 380.0 CE
+futures (name, expiry): ['MCX:COPPER26DECFUT', 'MCX:COPPER27FEBFUT', 'MCX:COPPER27JANFUT', 'MCX:COPPER27JUNFUT', 'MCX:COPPER27MARFUT', 'MCX:COPPER27SEPFUT', 'MCX:CRUDEOIL26DECFUT', 'MCX:CRUDEOIL27APRFUT', 'MCX:CRUDEOIL27DECFUT', 'MCX:CRUDEOIL27FEBFUT', 'MCX:CRUDEOIL27JANFUT', 'MCX:CRUDEOIL27JUNFUT', 'MCX:CRUDEOIL27MARFUT', 'MCX:CRUDEOIL27MAYFUT', 'MCX:CRUDEOIL27SEPFUT', 'MCX:CRUDEOIL28MARFUT', 'MCX:CRUDEOILM26DECFUT', 'MCX:CRUDEOILM27APRFUT', 'MCX:CRUDEOILM27DECFUT', 'MCX:CRUDEOILM27FEBFUT', 'MCX:CRUDEOILM27JANFUT', 'MCX:CRUDEOILM27JUNFUT', 'MCX:CRUDEOILM27MARFUT', 'MCX:CRUDEOILM27MAYFUT', 'MCX:CRUDEOILM27SEPFUT', 'MCX:CRUDEOILM28MARFUT', 'MCX:GOLD27APRFUT', 'MCX:GOLD27AUGFUT', 'MCX:GOLD27FEBFUT', 'MCX:GOLD27JUNFUT', 'MCX:GOLD27OCTFUT', 'MCX:GOLDGUINEA26DECFUT', 'MCX:GOLDGUINEA27APRFUT', 'MCX:GOLDGUINEA27FEBFUT', 'MCX:GOLDGUINEA27JANFUT', 'MCX:GOLDGUINEA27MARFUT', 'MCX:GOLDGUINEA27MAYFUT', 'MCX:GOLDM27APRFUT', 'MCX:GOLDM27FEBFUT', 'MCX:GOLDM27JANFUT']
+options-chain-v3 MCX:GOLDM27APRFUT HTTP 200 {"code":200,"data":{"callOi":89795,"expiryData":[{"date":"29-12-2026","expiry":"1798568700","expiry_flag":"M"},{"date":"29-01-2027","expiry":"1801247100","expiry_flag":"M"},{"date":"26-02-2027","expiry":"1803666300","expiry_flag":"M"}],"indiavixData":{"ask":0,"bid":0,"description":"INDIAVIX-INDEX","ex_symbol":"INDIAVIX","exchange":"NSE","fyToken":"101000000026017","ltp":14.96,"ltpch":-0.1,"ltpchp":-0.66,"option_type":"","strike_price":-1,"symbol":"NSE:INDIAVIX-INDEX"},"optionsChain":[{"ask":129057,"bid":129050,"description":"GOLDM 05 Jan 27 FUT","ex_symbol":"GOLDM","exchange":"MCX","fp":129050,"fpch":-81,"fpchp":-0.06,"fyToken":"1120270105578779","ltp":129050,"ltpch":-81,"ltpchp":-0.06,"opti
+options-chain-v3 MCX:GOLDM27FEBFUT HTTP 200 {"code":200,"data":{"callOi":89795,"expiryData":[{"date":"29-12-2026","expiry":"1798568700","expiry_flag":"M"},{"date":"29-01-2027","expiry":"1801247100","expiry_flag":"M"},{"date":"26-02-2027","expiry":"1803666300","expiry_flag":"M"}],"indiavixData":{"ask":0,"bid":0,"description":"INDIAVIX-INDEX","ex_symbol":"INDIAVIX","exchange":"NSE","fyToken":"101000000026017","ltp":14.96,"ltpch":-0.1,"ltpchp":-0.66,"option_type":"","strike_price":-1,"symbol":"NSE:INDIAVIX-INDEX"},"optionsChain":[{"ask":129057,"bid":129050,"description":"GOLDM 05 Jan 27 FUT","ex_symbol":"GOLDM","exchange":"MCX","fp":129050,"fpch":-81,"fpchp":-0.06,"fyToken":"1120270105578779","ltp":129050,"ltpch":-81,"ltpchp":-0.06,"opti
+options-chain-v3 MCX:SILVERM27APRFUT HTTP 200 {"code":200,"data":{"callOi":76959,"expiryData":[{"date":"28-12-2026","expiry":"1798482300","expiry_flag":"M"},{"date":"25-01-2027","expiry":"1800901500","expiry_flag":"M"},{"date":"19-02-2027","expiry":"1803061500","expiry_flag":"M"},{"date":"25-03-2027","expiry":"1805999100","expiry_flag":"M"},{"date":"23-04-2027","expiry":"1808504700","expiry_flag":"M"},{"date":"26-05-2027","expiry":"1811355900","expiry_flag":"M"},{"date":"23-06-2027","expiry":"1813775100","expiry_flag":"M"},{"date":"27-07-2027","expiry":"1816712700","expiry_flag":"M"},{"date":"24-08-2027","expiry":"1819131900","expiry_flag":"M"}],"indiavixData":{"ask":0,"bid":0,"description":"INDIAVIX-INDEX","ex_symbol":"INDIAVIX","excha
+options-chain-v3 MCX:SILVERM27AUGFUT HTTP 200 {"code":200,"data":{"callOi":76959,"expiryData":[{"date":"28-12-2026","expiry":"1798482300","expiry_flag":"M"},{"date":"25-01-2027","expiry":"1800901500","expiry_flag":"M"},{"date":"19-02-2027","expiry":"1803061500","expiry_flag":"M"},{"date":"25-03-2027","expiry":"1805999100","expiry_flag":"M"},{"date":"23-04-2027","expiry":"1808504700","expiry_flag":"M"},{"date":"26-05-2027","expiry":"1811355900","expiry_flag":"M"},{"date":"23-06-2027","expiry":"1813775100","expiry_flag":"M"},{"date":"27-07-2027","expiry":"1816712700","expiry_flag":"M"},{"date":"24-08-2027","expiry":"1819131900","expiry_flag":"M"}],"indiavixData":{"ask":0,"bid":0,"description":"INDIAVIX-INDEX","ex_symbol":"INDIAVIX","excha
+quotes ['MCX:GOLDM26DEC150500CE', 'MCX:GOLDM26DEC150500PE', 'MCX:SILVERM26DEC297000CE', 'MCX:SILVERM26DEC297000PE', 'MCX:CRUDEOIL26DEC8350CE', 'MCX:CRUDEOIL26DEC8350PE'] HTTP 200 {"message":"","code":200,"d":[{"n":"MCX:GOLDM26DEC150500CE","v":{"ask":868.5,"bid":18,"chp":22.73,"ch":20,"description":"MCX:GOLDM26DEC150500CE","exchange":"MCX","fyToken":"1120261229587326","high_price":88,"low_price":88,"lp":108,"open_price":88,"original_name":"MCX:GOLDM26DEC150500CE","prev_close_price":88,"short_name":"GOLDM26DEC150500CE","spread":850.5,"symbol":"MCX:GOLDM26DEC150500CE","tt":"1796601600","volume":0,"atp":0,"imbalance":0,"mkt_imbalance":0,"reference_price":0,"indicative_price":0},"s":"ok"},{"n":"MCX:GOLDM26DEC150500PE","v":{"ask":24052.5,"bid":19689,"chp":1.99,"ch":425.5,"description":"MCX:GOLDM26DEC150500PE","exchange":"MCX","fyToken":"1120261229587327","high_price":21361,"low_price":21361,"lp":21786.5,"open_price":21361,"original_name":"MCX:GOLDM26DEC150500PE","prev_close_price":21361,"short_name":"GOLDM26DEC150500PE","spread":4363.5,"symbol":"MCX:GOLDM26DEC150500PE"
