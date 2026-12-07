@@ -75,13 +75,30 @@ function update(){const today=dayOf(),mode=modeGet();let ch=false;
       if(g>=3)close(T.t3,'T3');else if(g>=1&&bad(L[g-1]))close(L[g-1],g===1?'Trail: entry':'Trail: T'+(g-1));else if(g===0&&bad(T.stop))close(T.stop,'Stop');return}
     if(bad(T.stop))close(T.stop,'Stop');else if(mode!=='s'){const lv=T[{1:'t1',2:'t2',3:'t3'}[mode]];if(ok(lv))close(lv,'T'+mode)}});
   if(ch)sv('cbook',BK)}
+const CSSX='';
+function tchart(c,lv){if(!c||!c.t||!c.t.length)return'<div class="mut">No candle data yet for this commodity. Run the Commodities scan again with the new version.</div>';
+  const W=640,Hh=210,ML=6,MR=112,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null&&isFinite(v))];
+  const mx=Math.max(...vals),mn=Math.min(...vals),pad=(mx-mn)*0.05||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
+  const Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
+  c.t.forEach((t,i)=>{const x=ML+i*pw+pw/2,up=c.c[i]>=c.o[i],cl=up?'#0a7a3d':'#c0392b';
+    s+=`<line x1="${x}" x2="${x}" y1="${Y(c.h[i])}" y2="${Y(c.l[i])}" stroke="${cl}"/><rect x="${x-pw*0.35}" width="${pw*0.7}" y="${Y(Math.max(c.o[i],c.c[i]))}" height="${Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))}" fill="${cl}" stroke="${cl}"/>`});
+  const L=lv.filter(l=>l.y!=null&&isFinite(l.y)).map(l=>({...l,py:Y(l.y)})).sort((a,b)=>a.py-b.py);let last=-99;
+  L.forEach(l=>{l.ly=Math.max(l.py,last+12);last=l.ly});
+  L.forEach(l=>{s+=`<line x1="${ML}" x2="${W-MR}" y1="${l.py}" y2="${l.py}" stroke="${l.col}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-MR+4}" y="${l.ly+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y)}</text>`});
+  s+=`<text x="${ML}" y="${Hh-4}" font-size="11" fill="#888">${c.t[0]}</text><text x="${W-MR}" y="${Hh-4}" font-size="11" text-anchor="end" fill="#888">${c.t[n-1]}</text></svg>`;return s}
+let TCH=null;
+function tchBox(){if(TCH==null)return'';let T=null;for(const d in BK){const t=(BK[d]||[]).find(x=>x.id==TCH);if(t)T=t}if(!T)return'';const it=D&&D.items.find(x=>x.key===T.k);
+  const lv=[{n:'Entry',y:T.entry,col:'#2563eb'},{n:'Stop',y:T.stop,col:'#c0392b'},{n:'T1',y:T.t1,col:'#0a7a3d'},{n:'T2',y:T.t2,col:'#0a7a3d'},{n:'T3',y:T.t3,col:'#0a7a3d'}];
+  if(T.x!=null)lv.push({n:'Exit',y:T.x,col:'#7c3aed'});
+  return `<div style="margin-top:10px"><b>${T.label} · ${T.side} chart</b> <span class="mut">— ${CANDLE_TXT} candles of the last session(s); lines: blue = entry, red = stop, green = targets${T.x!=null?', purple = exit':''}</span> <button data-act="chx">Close chart</button><div style="margin-top:6px">${tchart(it&&it.candles,lv)}</div></div>`}
+const CANDLE_TXT='3-minute';
 function bookDraw(){const el=$('bk');if(!el||!D)return;const today=dayOf(),days=Object.keys(BK).filter(d=>(BK[d]||[]).length);if(!days.includes(today))days.push(today);days.sort().reverse();
   const cur=$('cday')&&days.includes($('cday').value)?$('cday').value:today,L=BK[cur]||[],ed=cur===today,open=L.filter(t=>t.x==null),closed=L.filter(t=>t.x!=null),mode=modeGet();
   const inp=(fld,T)=>`<input type="number" step="0.01" value="${(+T[fld]).toFixed(2)}" data-ob="${fld}" data-id="${T.id}" style="width:84px">`;let op=0,rl=0;
   const pl=(T,px)=>(px-T.entry)*(T.side==='SELL'?-1:1)*T.mult*T.lots;
   const orow=open.map(T=>{const p=T.now!=null?pl(T,T.now):null;if(p!=null)op+=p;const s=T.side==='SELL'?-1:1,rc=[];if(s>0?T.hi>=T.t1:T.lo<=T.t1)rc.push('T1');if(s>0?T.hi>=T.t2:T.lo<=T.t2)rc.push('T2');if(s>0?T.hi>=T.t3:T.lo<=T.t3)rc.push('T3');if(s>0?T.lo<=T.stop:T.hi>=T.stop)rc.push('Stop');
-    return `<tr><td>${T.label}</td><td class="${T.side==='BUY'?'up':'dn'}">${T.side}</td><td>${T.time}</td><td>${f(T.entry)}</td><td><b>${f(T.now)}</b></td><td>${T.lots}</td><td>${inp('stop',T)}</td><td>${inp('t1',T)}</td><td>${inp('t2',T)}</td><td>${inp('t3',T)}</td><td class="${cl(p)}">${p==null?'-':rs(p)}</td><td style="text-align:left">${rc.join(' + ')||'-'}</td><td>${ed?`<button data-act="ox" data-id="${T.id}">Exit</button> <button data-act="odel" data-id="${T.id}">×</button>`:''}</td></tr>`}).join('');
-  const crow=closed.map(T=>{const p=pl(T,T.x);rl+=p;return `<tr><td>${T.label}</td><td class="${T.side==='BUY'?'up':'dn'}">${T.side}</td><td>${f(T.entry)}</td><td>${f(T.x)}</td><td>${T.lots}</td><td>${T.xt||''} <span class="mut">(${T.auto||''})</span></td><td class="${cl(p)}">${rs(p)}</td><td>${ed?`<button data-act="oreopen" data-id="${T.id}">Reopen</button> <button data-act="odel" data-id="${T.id}">×</button>`:''}</td></tr>`}).join('');
+    return `<tr><td>${T.label}</td><td class="${T.side==='BUY'?'up':'dn'}">${T.side}</td><td>${T.time}</td><td>${f(T.entry)}</td><td><b>${f(T.now)}</b></td><td>${T.lots}</td><td>${inp('stop',T)}</td><td>${inp('t1',T)}</td><td>${inp('t2',T)}</td><td>${inp('t3',T)}</td><td class="${cl(p)}">${p==null?'-':rs(p)}</td><td style="text-align:left">${rc.join(' + ')||'-'}</td><td><button data-act="ch" data-id="${T.id}">Chart</button> ${ed?`<button data-act="ox" data-id="${T.id}">Exit</button> <button data-act="odel" data-id="${T.id}">×</button>`:''}</td></tr>`}).join('');
+  const crow=closed.map(T=>{const p=pl(T,T.x);rl+=p;return `<tr><td>${T.label}</td><td class="${T.side==='BUY'?'up':'dn'}">${T.side}</td><td>${f(T.entry)}</td><td>${f(T.x)}</td><td>${T.lots}</td><td>${T.xt||''} <span class="mut">(${T.auto||''})</span></td><td class="${cl(p)}">${rs(p)}</td><td><button data-act="ch" data-id="${T.id}">Chart</button> ${ed?`<button data-act="oreopen" data-id="${T.id}">Reopen</button> <button data-act="odel" data-id="${T.id}">×</button>`:''}</td></tr>`}).join('');
   const th=a=>'<thead><tr>'+a.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead>';
   el.innerHTML=`<b>My trades (day book)</b> <span class="mut">— pick a commodity, side, entry price and lots, then Add. Stop, T1, T2, T3 can be edited later. Prices are checked at each scan.</span>${form()}
 <div class="row" style="align-items:center"><select id="cday">${days.map(d=>`<option ${d===cur?'selected':''}>${d}</option>`).join('')}</select><button data-act="dl">Download CSV</button></div>
@@ -89,10 +106,13 @@ function bookDraw(){const el=$('bk');if(!el||!D)return;const today=dayOf(),days=
 ${L.length?`<div class="grid"><div>Open P&amp;L<b class="${cl(op)}">${rs(op)}</b></div><div>Closed P&amp;L<b class="${cl(rl)}">${rs(rl)}</b></div><div>Day total<b class="${cl(op+rl)}">${rs(op+rl)}</b></div></div>`:''}
 <div class="tw"><table>${th(['Open trades','Side','Since','Entry','Now','Lots','Stop','T1','T2','T3','P/L ₹','Reached',''])}<tbody>${orow||'<tr><td colspan="13" class="mut" style="text-align:left">No open trades.</td></tr>'}</tbody></table></div>
 <div class="tw" style="margin-top:8px"><table>${th(['Closed trades','Side','Entry','Exit','Lots','Exit time','P/L ₹',''])}<tbody>${crow||'<tr><td colspan="8" class="mut" style="text-align:left">No closed trades.</td></tr>'}</tbody></table></div>
+${tchBox()}
 <div class="mut" style="margin-top:6px">A trade closes at the stop or target price, not at the price at the time of the check. This is a paper book: it does not place orders. Put the real stop in your broker.</div>`}
 function csv(name,hd,L){const b=new Blob([hd+'\n'+L.join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act]');if(!b||!D)return;const act=b.dataset.act,today=dayOf();
   if(act==='use'){const it=item(b.dataset.k);CF.k=it.key;CF.side=it.signal==='SELL'?'SELL':'BUY';delete CF.entry;sv('cform',CF);draw();const e2=$('bk');if(e2)e2.scrollIntoView({behavior:'smooth',block:'start'})}
+  else if(act==='ch'){TCH=TCH==b.dataset.id?null:b.dataset.id;bookDraw()}
+  else if(act==='chx'){TCH=null;bookDraw()}
   else if(act==='add'){const S=sel();if(!S)return;const {it,side,en,lots,lv}=S;(BK[today]=BK[today]||[]).push({id:Date.now(),k:it.key,label:it.label,date:today,side,entry:en,lots,mult:it.mult,stop:lv.stop,t1:lv.t1,t2:lv.t2,t3:lv.t3,time:hmOf(),now:it.lp,hi:Math.max(en,it.lp),lo:Math.min(en,it.lp),x:null});sv('cbook',BK);draw()}
   else if(act==='ox'||act==='oreopen'||act==='odel'){const [dd,T]=find(b.dataset.id);if(!T)return;
     if(act==='ox'){T.x=T.now!=null?T.now:T.entry;T.xt=hmOf();T.auto='Manual'}else if(act==='oreopen'){T.x=null;T.xt='';T.auto='';T.man=1}else BK[dd]=BK[dd].filter(t=>t.id!=T.id);sv('cbook',BK);draw()}

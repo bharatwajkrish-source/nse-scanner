@@ -228,6 +228,13 @@ def main():
             warn.append(f"{label}: could not analyse ({e})")
             continue
         r.update({"key": name, "label": label, "symbol": sym, "mult": mult, "lot": lot})
+        try:      # the last 90 candles, for the trade charts on the page
+            tail = df.tail(90)
+            r["candles"] = {"t": [x.strftime("%H:%M") for x in tail.index], "o": [round(float(v), 2) for v in tail["Open"]],
+                            "h": [round(float(v), 2) for v in tail["High"]], "l": [round(float(v), 2) for v in tail["Low"]],
+                            "c": [round(float(v), 2) for v in tail["Close"]]}
+        except Exception:
+            pass
         o = old.get(name)
         same = o and o.get("signal") == r["signal"] and o.get("last_bar", "")[:10] == r["last_bar"][:10]
         r["since"] = o.get("since") if same and o.get("since") else now.strftime("%H:%M")
