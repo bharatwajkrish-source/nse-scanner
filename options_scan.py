@@ -279,6 +279,43 @@ CANDLE_MIN = 3     # candle size in minutes for the index signal (3 or 5)
 ALL_ROWS = {}   # key -> full option-chain rows of this cycle (not written to the json)
 
 
+def mk_short(e):
+    """Paper option-writing plan: sell at e; stop e+36; targets e-36 / e-54 / e-72 (premium falling)."""
+    e = round(float(e), 2)
+    return dict(entry=e, stop=round(e + SL_PTS, 2), t1=round(max(e - T1_PTS, 0.05), 2), t2=round(max(e - T2_PTS, 0.05), 2),
+                t3=round(max(e - T3_PTS, 0.05), 2), status="Active", now=e, low=e)
+
+
+def step_short(sh, p, hm):
+    """Mirror of the buy trailing stop for a sold option: T1 -> stop to entry, T2 -> stop to T1, T3 closes."""
+    sh["now"] = p
+    sh["low"] = min(sh.get("low") or p, p)
+    st = sh["status"]
+    if st not in ("Active", "T1 hit", "T2 hit"):
+        return
+    if p <= sh["t3"]:
+        sh["status"], sh["t3_at"], sh["exit_price"] = "T3 hit", hm, sh["t3"]
+    elif p <= sh["t2"] and st != "T2 hit":
+        sh["status"], sh["t2_at"] = "T2 hit", hm
+    elif p <= sh["t1"] and st == "Active":
+        sh["status"], sh["t1_at"] = "T1 hit", hm
+    elif p >= sh["stop"] and st == "Active":
+        sh["status"], sh["stop_at"], sh["exit_price"] = "Stop hit", hm, sh["stop"]
+    elif st == "T1 hit" and p >= sh["entry"]:
+        sh["status"], sh["exit_at"], sh["exit_price"] = "Closed at entry", hm, sh["entry"]
+    elif st == "T2 hit" and p >= sh["t1"]:
+        sh["status"], sh["exit_at"], sh["exit_price"] = "Closed at T1", hm, sh["t1"]
+
+
+def side_open(sigs, side, today):
+    """True while an earlier trade of this side today is still running (a leg not yet at stop/T3/closed, and the index has not crossed the exit level)."""
+    for s in sigs or []:
+        if s.get("date") == today and s.get("side") == side and not s.get("exit_hit") and \
+           any(g.get("status") in ("Active", "T1 hit", "T2 hit") for g in s.get("legs", [])):
+            return True
+    return False
+
+
 def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
@@ -299,11 +336,15 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
             pl = row.get("plan") or {}
             if pl.get("entry"):
                 legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"),
-                                 now=row.get("ltp"), high=row.get("ltp"), status="Active"))
+                                 now=row.get("ltp"), high=row.get("ltp"), status="Active", sh=mk_short(pl["entry"])))
+        opp = []
+        for row in res["rows"]["PE" if d == "CE" else "CE"]:      # option writing on the other side, same strike numbers
+            if row.get("ltp") and row.get("strike") is not None:
+                opp.append(dict(strike=row["strike"], sh=mk_short(row["ltp"])))
         if legs:
             sigs.append(dict(date=today, time=hm, side=d, strength="trend" if tb else res.get("strength"), spot=res["spot"],
                              exit=exit_lvl if tb else (res["rows"][d][0].get("plan") or {}).get("spot_exit"),
-                             legs=legs, exit_hit=False))
+                             legs=legs, opp=opp, exit_hit=False))
     for s in sigs:
         if s["side"] == d and res.get("strength") == "strong" and s.get("strength") == "weak":
             s["strength"], s["strong_at"] = "strong", hm            # weak signal later confirmed by a 4th check
@@ -311,11 +352,17 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
            (s["side"] == "PE" and res.get("spot") is not None and s.get("exit") and res["spot"] > s["exit"]):
             if not s.get("exit_hit"):
                 s["exit_hit"], s["exit_time"] = True, hm
+        for g in s.get("opp") or []:      # sold option on the opposite side (paper only)
+            qo = quote("PE" if s["side"] == "CE" else "CE", g["strike"])
+            if qo:
+                step_short(g["sh"], float(qo["ltp"]), hm)
         for g in s["legs"]:
             q = quote(s["side"], g["strike"])
             if not q:
                 continue
             p = float(q["ltp"])
+            if g.get("sh"):
+                step_short(g["sh"], p, hm)
             g["now"] = p
             g["high"] = max(g.get("high") or p, p)
             st = g["status"]
@@ -490,6 +537,8 @@ def main():
                             ev = "CE" if st == "bull" else "PE"
                     if not (last is not None and last != st and cool):      # during the cooldown the old state is kept, so a real turn is still taken after it
                         tbs[key] = st
+                if ev and side_open(old2.get(key), ev, today0):
+                    ev = None          # an earlier trade on this side is still running: no second entry
                 out["track2"][key] = update_track(old2.get(key), r, now, tb=True, ev=ev, exit_lvl=r.get("ema20"))
             except Exception as e:
                 print(f"WARNING: trend-break tracker for {key}: {e}")
@@ -507,6 +556,8 @@ def main():
                             ev = "CE" if rk["dir"] == "up" else "PE"
                     if not (last is not None and last != rk["dir"] and cool):      # during the cooldown the old direction is kept, so a real turn is still taken after it
                         tbs[key + "_rk"] = rk["dir"]
+                if ev and side_open(old3.get(key), ev, today0):
+                    ev = None
                 out["track3"][key] = update_track(old3.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit"))
             except Exception as e:
                 print(f"WARNING: Renko tracker for {key}: {e}")
@@ -526,6 +577,8 @@ def main():
                 for sg in out[tr].get(r["key"]) or []:
                     for g in sg.get("legs", []):
                         want.add((sg["side"], int(g["strike"])))
+                    for g in sg.get("opp") or []:
+                        want.add(("PE" if sg["side"] == "CE" else "CE", int(g["strike"])))
             for t, k in want:
                 v = ltp.get((t, k))
                 if v is None:
