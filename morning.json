@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-07T08:30:35+05:30",
- "now_ist": "07/12/2026, 08:30:35",
+ "updated": "2026-12-07T08:35:40+05:30",
+ "now_ist": "07/12/2026, 08:35:40",
  "items": [
   {
    "label": "India VIX",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 22335.47,
+   "price": 22325.91,
    "prev": 22272.52,
-   "chg": 0.28,
-   "time": "07 Dec 08:15"
+   "chg": 0.24,
+   "time": "07 Dec 08:20"
   },
   {
    "label": "Brent crude",
@@ -65,8 +65,8 @@
     "opt",
     "com"
    ],
-   "price": 92.95,
-   "prev": 92.95,
+   "price": 92.93,
+   "prev": 92.93,
    "chg": 0.0,
    "time": "07 Dec 08:20"
   },
@@ -76,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 84.26,
-   "prev": 84.26,
+   "price": 84.23,
+   "prev": 84.23,
    "chg": 0.0,
-   "time": "07 Dec 08:20"
+   "time": "07 Dec 08:25"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3795.6,
-   "prev": 3795.6,
+   "price": 3793.4,
+   "prev": 3793.4,
    "chg": 0.0,
-   "time": "07 Dec 08:20"
+   "time": "07 Dec 08:25"
   },
   {
    "label": "Silver (COMEX)",
@@ -98,10 +98,10 @@
    "use": [
     "com"
    ],
-   "price": 46.17,
-   "prev": 46.17,
+   "price": 46.13,
+   "prev": 46.13,
    "chg": 0.0,
-   "time": "07 Dec 08:15"
+   "time": "07 Dec 08:25"
   },
   {
    "label": "Natural gas",
@@ -112,7 +112,7 @@
    "price": 3.52,
    "prev": 3.52,
    "chg": 0.0,
-   "time": "07 Dec 08:15"
+   "time": "07 Dec 08:20"
   },
   {
    "label": "Copper",
@@ -123,7 +123,7 @@
    "price": 5.6,
    "prev": 5.6,
    "chg": 0.0,
-   "time": "07 Dec 08:20"
+   "time": "07 Dec 08:25"
   },
   {
    "label": "Dollar index",
@@ -132,10 +132,10 @@
     "opt",
     "com"
    ],
-   "price": 105.04,
-   "prev": 105.04,
+   "price": 105.05,
+   "prev": 105.05,
    "chg": 0.0,
-   "time": "07 Dec 08:20"
+   "time": "07 Dec 08:25"
   },
   {
    "label": "USD / INR",
@@ -147,7 +147,7 @@
    "price": 92.96,
    "prev": 92.25,
    "chg": 0.77,
-   "time": "07 Dec 08:10"
+   "time": "07 Dec 08:30"
   }
  ],
  "warnings": [
