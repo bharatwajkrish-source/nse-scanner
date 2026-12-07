@@ -3,7 +3,7 @@
 Same idea as the option helper, for crude oil, natural gas, gold, silver, copper, zinc.
 Five checks on the 3-minute chart: opening range (first 30 minutes of the session), VWAP, EMA9 vs EMA20, RSI(14),
 previous close. BUY needs >=3 bullish checks and <=1 bearish (strong = 4 or more); SELL is the mirror.
-Plan: stop = 1% of the entry price (crude 1.5%, natural gas 2%), T1 = 1x, T2 = 2x, T3 = 3x that percentage.
+Plan: stop = 0.60% of the entry price, T1 = 0.60%, T2 = 0.90%, T3 = 1.20% (1x, 1.5x, 2x the percentage).
 
 Usage:  python commodities_scan.py --json commodities.json
 Needs FYERS_APP_ID and FYERS_TOKEN (same as the other scans). Nothing is written if Fyers gives no data.
@@ -44,8 +44,9 @@ SESSION_OPEN = (9, 0)       # MCX day session starts 09:00
 OR_END = (9, 30)            # opening range = first 30 minutes
 LAST_SIGNAL = (23, 15)      # no new signals in the last minutes of the session
 MIN_CHECKS = 3
-PLAN_PCT = 0.01             # default: stop 1%, T1 1%, T2 2%, T3 3% of the entry price
-PLAN_PCT_BY = {"CRUDEOIL": 0.015, "CRUDEOILM": 0.015, "NATURALGAS": 0.02, "NATGASMINI": 0.02}   # more volatile: stop 1.5% / 2%, targets 1x, 2x, 3x of it
+PLAN_PCT = 0.006            # default: stop 0.60% of the entry price
+PLAN_MULT = (1.0, 1.5, 2.0)  # T1, T2, T3 = 0.60%, 0.90%, 1.20%
+PLAN_PCT_BY = {}             # per-commodity override, e.g. {"CRUDEOIL": 0.005}; empty = every commodity uses PLAN_PCT
 
 
 def candidate_symbols(now):
@@ -177,8 +178,8 @@ def analyse(df, quote, now, pct=PLAN_PCT):
         u = round(max(lp * pct, 0.01), 2)
         s = 1 if signal != "SELL" else -1
         plan = {"side": "BUY" if s == 1 else "SELL", "entry": round(lp, 2), "unit": u, "pct": pct,
-                "stop": round(lp - s * u, 2), "t1": round(lp + s * u, 2),
-                "t2": round(lp + s * 2 * u, 2), "t3": round(lp + s * 3 * u, 2)}
+                "stop": round(lp - s * u, 2), "t1": round(lp + s * PLAN_MULT[0] * u, 2),
+                "t2": round(lp + s * PLAN_MULT[1] * u, 2), "t3": round(lp + s * PLAN_MULT[2] * u, 2)}
     last_bar = df.index[-1]
     stale = last_day != now.date() or (now - last_bar).total_seconds() > 20 * 60
     return {"lp": round(lp, 2), "prev": prev, "chg": round(lp - prev, 2) if prev else None,
@@ -199,8 +200,8 @@ LAST_ENTRY = "23:00"
 
 def mk_leg(side, entry, pct):
     u, sg = entry * pct, (1 if side == "BUY" else -1)
-    return dict(entry=round(entry, 2), stop=round(entry - sg * u, 2), t1=round(entry + sg * u, 2), t2=round(entry + sg * 2 * u, 2),
-                t3=round(entry + sg * 3 * u, 2), now=round(entry, 2), high=round(entry, 2), low=round(entry, 2), status="Active")
+    return dict(entry=round(entry, 2), stop=round(entry - sg * u, 2), t1=round(entry + sg * PLAN_MULT[0] * u, 2), t2=round(entry + sg * PLAN_MULT[1] * u, 2),
+                t3=round(entry + sg * PLAN_MULT[2] * u, 2), now=round(entry, 2), high=round(entry, 2), low=round(entry, 2), status="Active")
 
 
 def step_leg(g, side, p, hm):
@@ -258,7 +259,7 @@ def mins(hm):
     return int(hm[:2]) * 60 + int(hm[3:])
 
 
-def update_tracker(prev, r, now, ev, exit_lvl, strength):
+def update_tracker(prev, r, now, ev, exit_lvl, strength, close_on_exit=False):
     """Follow today's trades of one commodity; add a new one when ev is BUY/SELL and no trade of that side is still running."""
     today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
     sigs = [x for x in (prev or []) if x.get("date") == today]
@@ -268,6 +269,9 @@ def update_tracker(prev, r, now, ev, exit_lvl, strength):
         e = x.get("exit")
         if e and not x.get("exit_hit") and ((x["side"] == "BUY" and p < e) or (x["side"] == "SELL" and p > e)):
             x["exit_hit"], x["exit_time"] = True, hm
+            lg = x["leg"]
+            if close_on_exit and lg.get("status") in ("Active", "T1 hit", "T2 hit"):
+                lg["status"], lg["exit_at"], lg["exit_price"] = "Exit (bricks back)", hm, p      # the price fell back through the Renko exit line
     if ev in ("BUY", "SELL") and not r.get("stale") and not side_open(sigs, ev, today):
         sigs.append(dict(date=today, time=hm, side=ev, strength=strength, price=p, exit=round(exit_lvl, 2) if exit_lvl else None,
                          exit_hit=False, leg=mk_leg(ev, p, (r.get("plan") or {}).get("pct") or PLAN_PCT)))
@@ -282,7 +286,7 @@ def cooled(sigs, now):
 
 def run_trackers(out, tbs, key, r, df, now):
     today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
-    p1, p2, p3 = (out[k].get(key) or [] for k in ("track", "track2", "track3"))
+    p1, p2, p3, p4 = (out[k].get(key) or [] for k in ("track", "track2", "track3", "track4"))
     live = not r.get("stale") and "09:30" <= hm <= LAST_ENTRY
     # 1) signal tracker: the BUY/SELL call of the page
     sg = r["signal"] if r["signal"] in ("BUY", "SELL") else None
@@ -309,7 +313,7 @@ def run_trackers(out, tbs, key, r, df, now):
         cl = [float(x) for x in (day["Close"].iloc[:-1] if len(day) > 10 else day["Close"])]
         brick = round(max(r["lp"] * RENKO_PCT, 0.01), 2)
         rd, rl, rn = renko(cl, brick)
-        rk = dict(dir=rd, brick=brick, n=rn, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
+        rk = dict(dir=rd, brick=brick, n=rn, last=rl, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
     except Exception:
         pass
     if rk and rk["dir"] and live:
@@ -322,6 +326,23 @@ def run_trackers(out, tbs, key, r, df, now):
         if not (last is not None and last != rk["dir"] and cool):
             tbs[key + "_rk"] = rk["dir"]
     out["track3"][key] = update_tracker(p3, r, now, ev, (rk or {}).get("exit"), "renko")
+    # 4) Renko, exit 3 bricks back (experimental): enter on a colour change, or on a new brick in the same direction once flat;
+    #    the trade is closed when the price falls 3 bricks back from the last brick; no cooldown
+    ev4, rk3 = None, None
+    if rk and rk["dir"] and rk.get("last") is not None:
+        b, last = rk["brick"], rk["last"]
+        rk3 = last - 3 * b if rk["dir"] == "up" else last + 3 * b
+        want = "BUY" if rk["dir"] == "up" else "SELL"
+        prev4 = tbs.get(key + "_rk4")
+        if live:
+            if prev4 is None:
+                ev4 = want if hm <= "10:00" else None
+            elif prev4["d"] != rk["dir"]:
+                ev4 = want
+            elif rk["n"] > prev4["n"]:
+                ev4 = want               # a new brick in the same direction; it is taken only if no trade of this side is running
+            tbs[key + "_rk4"] = {"d": rk["dir"], "n": rk["n"]}
+    out["track4"][key] = update_tracker(p4, r, now, ev4, rk3, "renko3", close_on_exit=True)
 
 
 def main():
@@ -347,7 +368,7 @@ def main():
     tbs = old_all.get("tbstate") or {}
     if tbs.get("date") != now.strftime("%Y-%m-%d"):
         tbs = {"date": now.strftime("%Y-%m-%d")}
-    trk = {k: dict(old_all.get(k) or {}) for k in ("track", "track2", "track3")}
+    trk = {k: dict(old_all.get(k) or {}) for k in ("track", "track2", "track3", "track4")}
     pxs = old_all.get("px") or {}
     if pxs.get("date") != now.strftime("%Y-%m-%d"):
         pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
@@ -401,7 +422,7 @@ def main():
     sig = ", ".join(f"{i['label']} {i['signal']}" for i in items if i["signal"] != "WAIT") or "none"
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
-           "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "tbstate": tbs, "px": pxs}
+           "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs}
     with open(a.json, "w") as f:
         json.dump(out, f)
 
