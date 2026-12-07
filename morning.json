@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-07T08:45:49+05:30",
- "now_ist": "07/12/2026, 08:45:49",
+ "updated": "2026-12-07T08:50:54+05:30",
+ "now_ist": "07/12/2026, 08:50:54",
  "items": [
   {
    "label": "India VIX",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 22320.24,
+   "price": 22332.73,
    "prev": 22272.52,
-   "chg": 0.21,
-   "time": "07 Dec 08:30"
+   "chg": 0.27,
+   "time": "07 Dec 08:35"
   },
   {
    "label": "Brent crude",
@@ -65,10 +65,10 @@
     "opt",
     "com"
    ],
-   "price": 92.91,
-   "prev": 92.91,
+   "price": 92.81,
+   "prev": 92.81,
    "chg": 0.0,
-   "time": "07 Dec 08:35"
+   "time": "07 Dec 08:40"
   },
   {
    "label": "WTI crude",
@@ -76,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 84.23,
-   "prev": 84.23,
+   "price": 84.16,
+   "prev": 84.16,
    "chg": 0.0,
-   "time": "07 Dec 08:35"
+   "time": "07 Dec 08:40"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3803.2,
-   "prev": 3803.3,
-   "chg": -0.0,
-   "time": "07 Dec 08:35"
+   "price": 3797.9,
+   "prev": 3797.9,
+   "chg": 0.0,
+   "time": "07 Dec 08:40"
   },
   {
    "label": "Silver (COMEX)",
@@ -98,10 +98,10 @@
    "use": [
     "com"
    ],
-   "price": 46.32,
-   "prev": 46.32,
+   "price": 46.17,
+   "prev": 46.17,
    "chg": 0.0,
-   "time": "07 Dec 08:35"
+   "time": "07 Dec 08:40"
   },
   {
    "label": "Natural gas",
@@ -112,7 +112,7 @@
    "price": 3.53,
    "prev": 3.53,
    "chg": 0.0,
-   "time": "07 Dec 08:35"
+   "time": "07 Dec 08:40"
   },
   {
    "label": "Copper",
@@ -120,10 +120,10 @@
    "use": [
     "com"
    ],
-   "price": 5.62,
-   "prev": 5.62,
+   "price": 5.61,
+   "prev": 5.61,
    "chg": 0.0,
-   "time": "07 Dec 08:35"
+   "time": "07 Dec 08:40"
   },
   {
    "label": "Dollar index",
@@ -132,10 +132,10 @@
     "opt",
     "com"
    ],
-   "price": 105.03,
-   "prev": 105.03,
-   "chg": -0.0,
-   "time": "07 Dec 08:35"
+   "price": 105.02,
+   "prev": 105.02,
+   "chg": 0.0,
+   "time": "07 Dec 08:40"
   },
   {
    "label": "USD / INR",
