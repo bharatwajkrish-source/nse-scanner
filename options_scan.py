@@ -444,8 +444,9 @@ def main():
         dopen = oj.get("dayopen") or {}
         old2, out["history2"], tbs = oj.get("track2") or {}, oj.get("history2") or {}, oj.get("tbstate") or {}
         old3 = oj.get("track3") or {}
+        prem = oj.get("prem") or {}
     except Exception:
-        old, dopen, old2, old3, tbs = {}, {}, {}, {}, {}
+        old, dopen, old2, old3, tbs, prem = {}, {}, {}, {}, {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
@@ -453,6 +454,10 @@ def main():
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
+    if prem.get("date") != today0:
+        prem = {"date": today0, "s": {}}          # premium history of today, per contract (for the trade charts)
+    prem.setdefault("s", {})
+    out["prem"] = prem
     for key, cfg in INDICES.items():
         try:
             out["indices"].append(run_index(key, cfg, app_id, token, now))
@@ -503,6 +508,27 @@ def main():
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
             out["indices"].append(dict(key=key, name=cfg["name"], error=str(e)[:200]))
+    try:      # remember each shown contract's premium at every scan: the page draws it as the trade chart
+        hm = now.strftime("%H:%M")
+        for r in out["indices"]:
+            if r.get("error") or r.get("stale") or not r.get("chain"):
+                continue
+            ltp = {(t, int(k)): v for t, k, v, *_ in r["chain"] if v}
+            want = {(side, int(x["strike"])) for side in ("CE", "PE") for x in (r.get("rows") or {}).get(side, []) if x.get("strike") is not None}
+            for tr in ("track", "track2", "track3"):
+                for sg in out[tr].get(r["key"]) or []:
+                    for g in sg.get("legs", []):
+                        want.add((sg["side"], int(g["strike"])))
+            for t, k in want:
+                v = ltp.get((t, k))
+                if v is None:
+                    continue
+                ser = prem["s"].setdefault(f'{r["key"]}|{t}|{k}', [])
+                if not ser or ser[-1][0] != hm:
+                    ser.append([hm, round(float(v), 2)])
+                del ser[:-400]
+    except Exception as e:
+        print(f"WARNING: premium history not saved ({e})")
     today = now.strftime("%Y-%m-%d")
     if any(out["track"].values()):
         out["history"][today] = {k: v for k, v in out["track"].items() if v}     # kept, one entry per day
