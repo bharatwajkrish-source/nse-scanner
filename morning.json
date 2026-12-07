@@ -1,7 +1,19 @@
 {
- "updated": "2026-12-07T07:03:41+05:30",
- "now_ist": "07/12/2026, 07:03:41",
+ "updated": "2026-12-07T07:14:25+05:30",
+ "now_ist": "07/12/2026, 07:14:25",
  "items": [
+  {
+   "label": "India VIX",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 15.06,
+   "prev": 15.06,
+   "chg": 0.0,
+   "time": "07 Dec 05:30",
+   "symbol": "NSE:INDIAVIX-INDEX"
+  },
   {
    "label": "S&P 500 (US)",
    "group": "Global markets",
@@ -30,10 +42,10 @@
    "use": [
     "opt"
    ],
-   "price": 59690.19,
+   "price": 59678.94,
    "prev": 59944.73,
-   "chg": -0.42,
-   "time": "07 Dec 06:45"
+   "chg": -0.44,
+   "time": "07 Dec 06:55"
   },
   {
    "label": "Hang Seng (HK)",
@@ -53,10 +65,10 @@
     "opt",
     "com"
    ],
-   "price": 92.26,
-   "prev": 92.26,
+   "price": 92.6,
+   "prev": 92.6,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "WTI crude",
@@ -64,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 83.67,
-   "prev": 83.67,
+   "price": 84.03,
+   "prev": 84.03,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "Gold (COMEX)",
@@ -75,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3800.6,
-   "prev": 3800.6,
+   "price": 3795.0,
+   "prev": 3795.0,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "Silver (COMEX)",
@@ -89,7 +101,7 @@
    "price": 46.38,
    "prev": 46.38,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "Natural gas",
@@ -97,10 +109,10 @@
    "use": [
     "com"
    ],
-   "price": 3.51,
-   "prev": 3.51,
+   "price": 3.5,
+   "prev": 3.5,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "Copper",
@@ -111,7 +123,7 @@
    "price": 5.64,
    "prev": 5.64,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "Dollar index",
@@ -120,10 +132,10 @@
     "opt",
     "com"
    ],
-   "price": 104.93,
-   "prev": 104.93,
+   "price": 105.0,
+   "prev": 105.0,
    "chg": 0.0,
-   "time": "07 Dec 06:50"
+   "time": "07 Dec 07:00"
   },
   {
    "label": "USD / INR",
@@ -139,6 +151,6 @@
   }
  ],
  "warnings": [
-  "Fyers said: {'message': 'Please provide valid token', 'code': -15, 's': 'error'} (token expired?)"
+  "GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app."
  ]
 }
