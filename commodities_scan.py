@@ -3,7 +3,7 @@
 Same idea as the option helper, for crude oil, natural gas, gold, silver, copper, zinc.
 Five checks on the 3-minute chart: opening range (first 30 minutes of the session), VWAP, EMA9 vs EMA20, RSI(14),
 previous close. BUY needs >=3 bullish checks and <=1 bearish (strong = 4 or more); SELL is the mirror.
-Plan: stop = 3% of the entry price, T1 = +3%, T2 = +6%, T3 = +9%.
+Plan: stop = 1% of the entry price (crude 1.5%, natural gas 2%), T1 = 1x, T2 = 2x, T3 = 3x that percentage.
 
 Usage:  python commodities_scan.py --json commodities.json
 Needs FYERS_APP_ID and FYERS_TOKEN (same as the other scans). Nothing is written if Fyers gives no data.
@@ -44,7 +44,8 @@ SESSION_OPEN = (9, 0)       # MCX day session starts 09:00
 OR_END = (9, 30)            # opening range = first 30 minutes
 LAST_SIGNAL = (23, 15)      # no new signals in the last minutes of the session
 MIN_CHECKS = 3
-PLAN_PCT = 0.03             # stop 3%, T1 3%, T2 6%, T3 9% of the entry price
+PLAN_PCT = 0.01             # default: stop 1%, T1 1%, T2 2%, T3 3% of the entry price
+PLAN_PCT_BY = {"CRUDEOIL": 0.015, "CRUDEOILM": 0.015, "NATURALGAS": 0.02, "NATGASMINI": 0.02}   # more volatile: stop 1.5% / 2%, targets 1x, 2x, 3x of it
 
 
 def candidate_symbols(now):
@@ -126,7 +127,7 @@ def atr14(df):
     return float(a.iloc[-1]) if len(a) and pd.notna(a.iloc[-1]) else None
 
 
-def analyse(df, quote, now):
+def analyse(df, quote, now, pct=PLAN_PCT):
     """All the numbers and the five checks for one contract. df = short-interval candles (IST index)."""
     last_day = df.index[-1].date()
     today = df[[x == last_day for x in df.index.date]]
@@ -173,9 +174,9 @@ def analyse(df, quote, now):
             signal, strength = "SELL", "strong" if bear >= 4 else "weak"
     plan = None
     if lp:
-        u = round(max(lp * PLAN_PCT, 0.01), 2)
+        u = round(max(lp * pct, 0.01), 2)
         s = 1 if signal != "SELL" else -1
-        plan = {"side": "BUY" if s == 1 else "SELL", "entry": round(lp, 2), "unit": u,
+        plan = {"side": "BUY" if s == 1 else "SELL", "entry": round(lp, 2), "unit": u, "pct": pct,
                 "stop": round(lp - s * u, 2), "t1": round(lp + s * u, 2),
                 "t2": round(lp + s * 2 * u, 2), "t3": round(lp + s * 3 * u, 2)}
     last_bar = df.index[-1]
@@ -222,7 +223,7 @@ def main():
             warn.append(f"{label}: no {CANDLE_MIN}-minute candles")
             continue
         try:
-            r = analyse(df, q, now)
+            r = analyse(df, q, now, PLAN_PCT_BY.get(name, PLAN_PCT))
         except Exception as e:
             warn.append(f"{label}: could not analyse ({e})")
             continue
