@@ -99,10 +99,18 @@ code{background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:0
 <li>Zoom with + / −, double-tap, pinch or the mouse wheel; drag to move; tap a candle to read its values.</li>
 <li><b>Open in TradingView</b> opens the stock on TradingView for anything else (your own plan's data).</li></ul></details>
 
+<details><summary>7c. Commodity options (gold and silver)</summary>
+<ul><li>Open it from the link at the top of the Commodities page. It covers the options of <b>Gold, Gold mini, Silver and Silver mini</b> (the commodities with MCX options that you follow).</li>
+<li><b>ATM 1 to ATM 4:</b> for Calls the strike just below the futures price and the three below it, for Puts the strike just above and the three above it (gaps: gold 500, silver 1000). Each row shows the premium and a stop and three targets as a percentage of the premium (stop 15%, T1 15%, T2 22.5%, T3 30%). The <b>Chart</b> button draws the premium during the day.</li>
+<li><b>Signal:</b> the same BUY / SELL call as the Commodity Helper. A BUY call means buying a Call, a SELL call means buying a Put.</li>
+<li><b>Three trackers</b> (Signal, Trend-break, Renko) follow the options automatically, with the same rules as the Options page: trailing stop, no second trade on a side while the first is running, 15 minutes between entries for Trend-break and Renko.</li>
+<li><b>Trade table:</b> choose the commodity, the tracker, <b>Buy</b> or <b>Sell (write) the same / the opposite option</b>, the signal side and ATM level, then lots. You can type your own percentages of the premium and enter the margin per lot (for sold options). Download CSV saves what you see.</li>
+<li><b>Selling options can lose far more than the premium.</b> Everything here is a paper test. Thinly traded strikes can show old prices.</li>
+<li>Data comes from the same <b>Commodities scan</b> (needs the new commodities_scan.py).</li></ul></details>
 <details><summary>7b. Commodity Helper (MCX futures)</summary>
 <ul><li>Open it with the <b>Commodities &rarr;</b> button at the top of the stock page. It covers crude oil (and mini), natural gas (and mini), gold (mini, 10 gram, guinea 8 gram and petal 1 gram), silver (mini and micro), copper and zinc, as <b>futures of the most traded month</b>.</li>
 <li>Same five checks as the options page, on the 3-minute chart: opening range (first 30 minutes from 9:00), VWAP, EMA9 vs EMA20, RSI(14), previous close. <b>BUY</b> needs 3 or more bullish and at most 1 bearish checks; <b>SELL</b> is the opposite; 4 or more is <b>strong</b>, exactly 3 is <b>weak</b>. No signal before 9:30 AM or after 11:15 PM.</li>
-<li>Plan: stop = 1% of the entry price (crude oil 1.5%, natural gas 2%, because they move more), T1 = 1&times; that percentage, T2 = 2&times;, T3 = 3&times;. Futures use leverage, so even 1% on one lot can be a large rupee amount. Rupee profit or loss per lot is shown for every level.</li>
+<li>Plan: stop = 0.60% of the entry price, T1 = 0.60%, T2 = 0.90%, T3 = 1.20% (the same for every commodity; you can try other percentages in the Trade table). Futures use leverage, so even 0.60% on one lot can be a large rupee amount. Rupee profit or loss per lot is shown for every level.</li>
 <li><b>My trades</b> works like the stock and option books: BUY or SELL, entry price, lots, editable stop and targets, automatic close at the stop or a target (or trailing), day selector, Download CSV. It is a paper book; it places no orders.</li>
 <li>How to run it: GitHub &rarr; Actions &rarr; <b>Commodities scan</b> &rarr; Run workflow (loop ticked), once in the morning after the token update. It restarts itself at about 2:30 PM and 8:00 PM for the evening session, until about 11:55 PM. Your Fyers account needs the commodity (MCX) segment active.</li>
 <li>Lot sizes and rupee-per-point values are the usual ones; <b>confirm them with your broker</b>. Futures need margin and one lot is large.</li></ul></details>
