@@ -191,6 +191,139 @@ def analyse(df, quote, now, pct=PLAN_PCT):
             "day_closed": last_day != now.date()}
 
 
+# ---------------------------------------------------------------- trackers (same rules as the Options page)
+RENKO_PCT = 0.001          # Renko brick = 0.1% of the price
+COOLDOWN_MIN = 15          # Trend-break and Renko: no new entry within 15 minutes of the last one
+LAST_ENTRY = "23:00"
+
+
+def mk_leg(side, entry, pct):
+    u, sg = entry * pct, (1 if side == "BUY" else -1)
+    return dict(entry=round(entry, 2), stop=round(entry - sg * u, 2), t1=round(entry + sg * u, 2), t2=round(entry + sg * 2 * u, 2),
+                t3=round(entry + sg * 3 * u, 2), now=round(entry, 2), high=round(entry, 2), low=round(entry, 2), status="Active")
+
+
+def step_leg(g, side, p, hm):
+    """Trailing stop: T1 -> stop to entry, T2 -> stop to T1, T3 closes at T3. SELL is the mirror image."""
+    sg = 1 if side == "BUY" else -1
+    fav = lambda v: p * sg >= v * sg           # price has reached v in the profitable direction
+    adv = lambda v: p * sg <= v * sg           # price has fallen back to v
+    g["now"] = p
+    g["high"], g["low"] = max(g.get("high", p), p), min(g.get("low", p), p)
+    st = g["status"]
+    if st not in ("Active", "T1 hit", "T2 hit"):
+        return
+    if fav(g["t3"]):
+        g["status"], g["t3_at"], g["exit_price"] = "T3 hit", hm, g["t3"]
+    elif fav(g["t2"]) and st != "T2 hit":
+        g["status"], g["t2_at"] = "T2 hit", hm
+    elif fav(g["t1"]) and st == "Active":
+        g["status"], g["t1_at"] = "T1 hit", hm
+    elif adv(g["stop"]) and st == "Active":
+        g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
+    elif st == "T1 hit" and adv(g["entry"]):
+        g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
+    elif st == "T2 hit" and adv(g["t1"]):
+        g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
+
+
+def side_open(sigs, side, today):
+    for s in sigs or []:
+        if s.get("date") == today and s.get("side") == side and not s.get("exit_hit") and (s.get("leg") or {}).get("status") in ("Active", "T1 hit", "T2 hit"):
+            return True
+    return False
+
+
+def renko(closes, brick):
+    last, d, n = None, None, 0
+    for c in closes:
+        if last is None:
+            last = c
+            continue
+        while True:
+            if d in (None, "up") and c >= last + brick:
+                last, d, n = last + brick, "up", n + 1
+            elif d == "up" and c <= last - 2 * brick:
+                last, d, n = last - 2 * brick, "down", n + 1
+            elif d in (None, "down") and c <= last - brick:
+                last, d, n = last - brick, "down", n + 1
+            elif d == "down" and c >= last + 2 * brick:
+                last, d, n = last + 2 * brick, "up", n + 1
+            else:
+                break
+    return d, last, n
+
+
+def mins(hm):
+    return int(hm[:2]) * 60 + int(hm[3:])
+
+
+def update_tracker(prev, r, now, ev, exit_lvl, strength):
+    """Follow today's trades of one commodity; add a new one when ev is BUY/SELL and no trade of that side is still running."""
+    today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+    sigs = [x for x in (prev or []) if x.get("date") == today]
+    p = r["lp"]
+    for x in sigs:
+        step_leg(x["leg"], x["side"], p, hm)
+        e = x.get("exit")
+        if e and not x.get("exit_hit") and ((x["side"] == "BUY" and p < e) or (x["side"] == "SELL" and p > e)):
+            x["exit_hit"], x["exit_time"] = True, hm
+    if ev in ("BUY", "SELL") and not r.get("stale") and not side_open(sigs, ev, today):
+        sigs.append(dict(date=today, time=hm, side=ev, strength=strength, price=p, exit=round(exit_lvl, 2) if exit_lvl else None,
+                         exit_hit=False, leg=mk_leg(ev, p, (r.get("plan") or {}).get("pct") or PLAN_PCT)))
+    return sigs
+
+
+def cooled(sigs, now):
+    if not sigs or sigs[-1].get("date") != now.strftime("%Y-%m-%d"):
+        return False
+    return mins(now.strftime("%H:%M")) - mins(sigs[-1]["time"]) < COOLDOWN_MIN
+
+
+def run_trackers(out, tbs, key, r, df, now):
+    today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+    p1, p2, p3 = (out[k].get(key) or [] for k in ("track", "track2", "track3"))
+    live = not r.get("stale") and "09:30" <= hm <= LAST_ENTRY
+    # 1) signal tracker: the BUY/SELL call of the page
+    sg = r["signal"] if r["signal"] in ("BUY", "SELL") else None
+    p1s = [x for x in p1 if x.get("date") == today]
+    ev1 = sg if sg and (not p1s or p1s[-1]["side"] != sg) else None
+    out["track"][key] = update_tracker(p1, r, now, ev1, None, r.get("strength"))
+    # 2) trend-break tracker: price turns through EMA20 and VWAP
+    st = "bull" if r["lp"] > r["ema20"] * 1.0005 and r["lp"] > r["vwap"] else "bear" if r["lp"] < r["ema20"] * 0.9995 and r["lp"] < r["vwap"] else "flat"
+    ev, last = None, tbs.get(key)
+    cool = cooled(p2, now)
+    if live and st in ("bull", "bear"):
+        want = "BUY" if st == "bull" else "SELL"
+        if last is None:
+            ev = want if hm <= "10:00" else None
+        elif last != st and not cool:
+            ev = want
+    if live and not (last is not None and last != st and cool):
+        tbs[key] = st
+    out["track2"][key] = update_tracker(p2, r, now, ev, r["ema20"], "trend")
+    # 3) Renko tracker: the last brick changes colour (completed candles only, so it does not repaint)
+    ev, rk = None, None
+    try:
+        day = df[[x == now.date() for x in df.index.date]]
+        cl = [float(x) for x in (day["Close"].iloc[:-1] if len(day) > 10 else day["Close"])]
+        brick = round(max(r["lp"] * RENKO_PCT, 0.01), 2)
+        rd, rl, rn = renko(cl, brick)
+        rk = dict(dir=rd, brick=brick, n=rn, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
+    except Exception:
+        pass
+    if rk and rk["dir"] and live:
+        last, cool = tbs.get(key + "_rk"), cooled(p3, now)
+        want = "BUY" if rk["dir"] == "up" else "SELL"
+        if last is None:
+            ev = want if hm <= "10:00" else None
+        elif last != rk["dir"] and not cool:
+            ev = want
+        if not (last is not None and last != rk["dir"] and cool):
+            tbs[key + "_rk"] = rk["dir"]
+    out["track3"][key] = update_tracker(p3, r, now, ev, (rk or {}).get("exit"), "renko")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="commodities.json")
@@ -207,9 +340,18 @@ def main():
         print("ERROR: no commodity prices received - nothing saved.")
         sys.exit(1)
     try:
-        old = {i["key"]: i for i in json.load(open(a.json)).get("items", [])}
+        old_all = json.load(open(a.json))
     except Exception:
-        old = {}
+        old_all = {}
+    old = {i["key"]: i for i in old_all.get("items", [])}
+    tbs = old_all.get("tbstate") or {}
+    if tbs.get("date") != now.strftime("%Y-%m-%d"):
+        tbs = {"date": now.strftime("%Y-%m-%d")}
+    trk = {k: dict(old_all.get(k) or {}) for k in ("track", "track2", "track3")}
+    pxs = old_all.get("px") or {}
+    if pxs.get("date") != now.strftime("%Y-%m-%d"):
+        pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
+    pxs.setdefault("s", {})
     items, warn = [], []
     for name, label, mult, lot in ITEMS:
         found = [(s, quotes[s]) for n, s in cands if n == name and s in quotes]
@@ -235,6 +377,18 @@ def main():
                             "c": [round(float(v), 2) for v in tail["Close"]]}
         except Exception:
             pass
+        try:
+            ser = pxs["s"].setdefault(name, [])
+            hm0 = now.strftime("%H:%M")
+            if not ser or ser[-1][0] != hm0:
+                ser.append([hm0, r["lp"]])
+            del ser[:-700]
+        except Exception:
+            pass
+        try:
+            run_trackers(trk, tbs, name, r, df, now)
+        except Exception as e:
+            print(f"WARNING: trackers for {label}: {e}")
         o = old.get(name)
         same = o and o.get("signal") == r["signal"] and o.get("last_bar", "")[:10] == r["last_bar"][:10]
         r["since"] = o.get("since") if same and o.get("since") else now.strftime("%H:%M")
@@ -247,7 +401,7 @@ def main():
     sig = ", ".join(f"{i['label']} {i['signal']}" for i in items if i["signal"] != "WAIT") or "none"
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
-           "items": items, "warnings": warn}
+           "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "tbstate": tbs, "px": pxs}
     with open(a.json, "w") as f:
         json.dump(out, f)
 
