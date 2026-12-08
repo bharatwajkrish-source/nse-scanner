@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-08T08:23:02+05:30",
- "now_ist": "08/12/2026, 08:23:02",
+ "updated": "2026-12-08T08:28:16+05:30",
+ "now_ist": "08/12/2026, 08:28:16",
  "items": [
   {
    "label": "India VIX",
@@ -13,17 +13,6 @@
    "chg": 0.0,
    "time": "08 Dec 05:30",
    "symbol": "NSE:INDIAVIX-INDEX"
-  },
-  {
-   "label": "S&P 500 (US)",
-   "group": "Global markets",
-   "use": [
-    "opt"
-   ],
-   "price": 7222.57,
-   "prev": 7297.07,
-   "chg": -1.02,
-   "time": "08 Dec 02:25"
   },
   {
    "label": "Nasdaq (US)",
@@ -53,10 +42,10 @@
    "use": [
     "opt"
    ],
-   "price": 22473.07,
+   "price": 22466.34,
    "prev": 22351.86,
-   "chg": 0.54,
-   "time": "08 Dec 08:05"
+   "chg": 0.51,
+   "time": "08 Dec 08:10"
   },
   {
    "label": "Brent crude",
@@ -65,10 +54,10 @@
     "opt",
     "com"
    ],
-   "price": 89.42,
-   "prev": 89.42,
+   "price": 89.41,
+   "prev": 89.41,
    "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "time": "08 Dec 08:15"
   },
   {
    "label": "WTI crude",
@@ -76,10 +65,10 @@
    "use": [
     "com"
    ],
-   "price": 81.11,
-   "prev": 81.11,
+   "price": 81.06,
+   "prev": 81.06,
    "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "time": "08 Dec 08:15"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 3805.3,
-   "prev": 3805.3,
+   "price": 3797.8,
+   "prev": 3797.8,
    "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "time": "08 Dec 08:15"
   },
   {
    "label": "Silver (COMEX)",
@@ -98,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 46.01,
-   "prev": 46.01,
+   "price": 45.78,
+   "prev": 45.78,
    "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "time": "08 Dec 08:15"
   },
   {
    "label": "Natural gas",
@@ -112,7 +101,7 @@
    "price": 3.51,
    "prev": 3.51,
    "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "time": "08 Dec 08:15"
   },
   {
    "label": "Copper",
@@ -120,10 +109,10 @@
    "use": [
     "com"
    ],
-   "price": 5.64,
-   "prev": 5.64,
+   "price": 5.63,
+   "prev": 5.63,
    "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "time": "08 Dec 08:15"
   },
   {
    "label": "Dollar index",
@@ -132,10 +121,10 @@
     "opt",
     "com"
    ],
-   "price": 104.73,
-   "prev": 104.73,
-   "chg": 0.0,
-   "time": "08 Dec 08:10"
+   "price": 104.7,
+   "prev": 104.7,
+   "chg": -0.0,
+   "time": "08 Dec 08:15"
   },
   {
    "label": "USD / INR",
@@ -147,10 +136,11 @@
    "price": 92.71,
    "prev": 92.97,
    "chg": -0.28,
-   "time": "08 Dec 07:35"
+   "time": "08 Dec 08:25"
   }
  ],
  "warnings": [
-  "GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app."
+  "GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app.",
+  "S&P 500 (US): no daily data"
  ]
 }
