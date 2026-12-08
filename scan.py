@@ -136,6 +136,33 @@ NIFTY500_URLS = ["https://nsearchives.nseindia.com/content/indices/ind_nifty500l
                  "https://www.niftyindices.com/IndexConstituent/ind_nifty500list.csv"]
 
 
+def load_mtf(path="mtf_stocks.csv"):
+    """{symbol: leverage} from your broker's MTF list (a CSV you upload to the repository: Symbol like NSE:CIPLA-EQ, Leverage)."""
+    if not os.path.exists(path):
+        return None
+    try:
+        d = pd.read_csv(path, encoding="utf-8-sig")
+        cs = {c.strip().lower(): c for c in d.columns}
+        sc, lc = cs["symbol"], cs.get("leverage")
+        out = {}
+        for i in range(len(d)):
+            v = d[sc].iloc[i]
+            if v != v:
+                continue
+            sym = str(v).strip().upper().split(":")[-1]
+            if "-" in sym and sym.rsplit("-", 1)[1] in ("EQ", "BE", "BZ", "SM", "ST"):
+                sym = sym.rsplit("-", 1)[0]
+            try:
+                lev = float(d[lc].iloc[i]) if lc is not None else None
+            except Exception:
+                lev = None
+            out[sym] = lev if lev == lev else None
+        return out or None
+    except Exception as e:
+        print(f"WARNING: could not read {path} ({type(e).__name__}: {e})")
+        return None
+
+
 def load_nifty500():
     """Set of Nifty 500 symbols from NSE, or None if the download fails."""
     for url in NIFTY500_URLS:
@@ -1132,6 +1159,10 @@ def main():
     df["n500"] = [s in n500 for s in df["symbol"]] if n500 else None
     if n500:
         print(f"Nifty 500 stocks found in the data: {int(df['n500'].sum())}")
+    mtf = load_mtf()
+    df["mtf"] = [(mtf[x] if mtf[x] is not None else 1.0) if x in mtf else None for x in df["symbol"]] if mtf else None
+    if mtf:
+        print(f"MTF stocks found in the data: {int(df['mtf'].notna().sum())} (list has {len(mtf)})")
     wl = [x for x in load_watchlist() if x in set(df["symbol"])]
     if wl:
         print(f"Watchlist: {len(wl)} stocks always get intraday data ({', '.join(wl[:12])}{'...' if len(wl) > 12 else ''})")
