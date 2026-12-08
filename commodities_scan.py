@@ -390,7 +390,7 @@ def opt_strikes(ref, grid, side):
 
 def oside_open(sigs, side, today):
     for s in sigs or []:
-        if s.get("date") == today and s.get("side") == side and not s.get("exit_hit") and any(g.get("status") in ("Active", "T1 hit", "T2 hit") for g in s.get("legs", [])):
+        if s.get("date") == today and s.get("side") == side and any(g.get("status") in ("Active", "T1 hit", "T2 hit") for g in s.get("legs", [])):
             return True
     return False
 
@@ -463,7 +463,7 @@ def run_options(oc, name, r, evs, hdr, now):
                 sg["exit_hit"], sg["exit_time"] = True, hm
         ev, ex = evs.get(t, (None, None))
         side = "CE" if ev == "BUY" else "PE" if ev == "SELL" else None
-        if side and not r.get("stale") and not oside_open(sigs, side, today):
+        if side and not r.get("stale") and not oside_open(sigs, side, today) and not (t in ("2", "3") and cooled(sigs, now)):
             other = "PE" if side == "CE" else "CE"
             legs = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT), **mk_leg("BUY", x["ltp"], OPT_PCT)) for x in rows[side] if x.get("ltp")]
             opp = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT)) for x in rows[other] if x.get("ltp")]
