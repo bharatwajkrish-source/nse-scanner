@@ -40,7 +40,7 @@ const rs=v=>(v>=0?'+':'−')+'₹'+f(Math.abs(v),0),cl=v=>v==null?'':v>=0?'up':'
 function csv(name,hd,L){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[hd,...L].join('\n')],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 const KEYS=['GOLD','GOLDM','SILVER','SILVERM'];let D=null,CH=null,RCH=null,ROWS=[];
 const OT=Object.assign({k:'ALL',w:'otrack',m:'buy',side:'ALL',sn:'ALL',lots:1},rd('otf')),OP=Object.assign({sl:'',t1:'',t2:'',t3:''},rd('opct')),OMG=rd('omg');
-const OTN={otrack:'Signal tracker',otrack2:'Trend-break tracker',otrack3:'Renko tracker (experimental)'};
+const OTN={otrack:'Signal tracker',otrack2:'Trend-break tracker',otrack3:'Renko tracker (experimental)',otrack4:'Renko, exit 3 bricks back (experimental)'};
 const OMN={buy:'Buy the option',same:'Sell (write) the same option',opp:'Sell (write) the opposite option'};
 const DEF={sl:15,t1:15,t2:22.5,t3:30},oCustom=()=>['sl','t1','t2','t3'].some(k=>OP[k]!==''&&OP[k]!=null);
 const cDone=g=>g.exit_price!=null||/^(Stop hit|T3 hit|Closed)/.test(g.status||''),cAt=g=>g.exit_at||g.t3_at||g.stop_at||'';
@@ -49,9 +49,9 @@ function cStep(g,sg,p,hm){const fav=v=>p*sg>=v*sg,adv=v=>p*sg<=v*sg;g.now=p;cons
   if(fav(g.t3)){g.status='T3 hit';g.t3_at=hm;g.exit_price=g.t3}else if(fav(g.t2)&&st!=='T2 hit'){g.status='T2 hit';g.t2_at=hm}else if(fav(g.t1)&&st==='Active'){g.status='T1 hit';g.t1_at=hm}
   else if(adv(g.stop)&&st==='Active'){g.status='Stop hit';g.stop_at=hm;g.exit_price=g.stop}else if(st==='T1 hit'&&adv(g.entry)){g.status='Closed at entry';g.exit_at=hm;g.exit_price=g.entry}else if(st==='T2 hit'&&adv(g.t1)){g.status='Closed at T1';g.exit_at=hm;g.exit_price=g.t1}}
 /* re-run a trade with your own percentages of the premium on the premiums saved at every scan */
-function oSim(key,typ,strike,entry,t0,sell){const ser=D.oprem&&D.oprem.s&&D.oprem.s[key+'|'+typ+'|'+Math.round(strike)];if(!ser||!entry)return null;
+function oSim(key,typ,strike,entry,t0,sell,tEnd){const ser=D.oprem&&D.oprem.s&&D.oprem.s[key+'|'+typ+'|'+Math.round(strike)];if(!ser||!entry)return null;
   const P={};['sl','t1','t2','t3'].forEach(k=>P[k]=(OP[k]!==''&&OP[k]!=null?+OP[k]:DEF[k])/100);const e=+entry,d=sell?-1:1,g={entry:e,stop:e-d*e*P.sl,t1:e+d*e*P.t1,t2:e+d*e*P.t2,t3:e+d*e*P.t3,now:e,status:'Active'};
-  ser.forEach(x=>{if(x[0]>t0)cStep(g,d,x[1],x[0])});return g}
+  ser.forEach(x=>{if(x[0]>t0&&(!tEnd||x[0]<=tEnd))cStep(g,d,x[1],x[0])});if(tEnd&&!cDone(g)){g.status='Exit (bricks back)';g.exit_at=tEnd;g.exit_price=g.now}return g}
 function lchart(P,lv){const W=640,Hh=220,ML=6,MR=104,MT=8,MB=18,n=P.length,vs=[...P.map(p=>p[1]),...lv.map(l=>l.y).filter(v=>v!=null&&isFinite(v))];
   const mx=Math.max(...vs),mn=Math.min(...vs),pad=(mx-mn)*0.06||1,hi=mx+pad,lo=mn-pad,X=i=>ML+(n<2?0:i/(n-1))*(W-ML-MR),Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);
   let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="${P.map((p,i)=>X(i).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
@@ -72,7 +72,7 @@ function oRows(){const rows=[],lots=Math.max(1,Math.floor(+OT.lots)||1),m=OT.m;
   KEYS.forEach(key=>{if(OT.k!=='ALL'&&OT.k!==key||!D.opt||!D.opt[key])return;const mult=D.opt[key].mult,S=(D[OT.w]&&D[OT.w][key])||[];
     S.forEach(s=>{if(OT.side!=='ALL'&&s.side!==OT.side)return;const typ=m==='opp'?(s.side==='CE'?'PE':'CE'):s.side,legs=m==='opp'?(s.opp||[]):s.legs;
       legs.forEach((g,i)=>{if(OT.sn!=='ALL'&&(i+1)!==+OT.sn)return;let L=m==='buy'?g:g.sh;if(!L)return;const sell=m!=='buy';
-        if(oCustom()){const sm=oSim(key,typ,g.strike,L.entry,s.time,sell);if(sm)L=sm}
+        if(oCustom()){const sm=oSim(key,typ,g.strike,L.entry,s.time,sell,s.exit_close?s.exit_time:null);if(sm)L=sm}
         const pts=cPts(L,sell?'SELL':'BUY'),mg=sell?(+OMG[key]||0)*lots:0;
         rows.push({key,label:D.opt[key].label,date:s.date||'',time:s.time,side:s.side,typ,n:i+1,strike:g.strike,entry:L.entry,now:L.exit_price!=null?L.exit_price:L.now,stop:L.stop,t1:L.t1,t2:L.t2,t3:L.t3,status:L.status,sell:sell?L.entry-pts:L.entry+pts,sat:cAt(L),closed:cDone(L),pts,rs:pts*mult*lots,pct:L.entry?pts/L.entry*100:null,fund:L.entry*mult*lots,mg,pctm:mg?pts*mult*lots/mg*100:null,lots,mult,sellmode:sell})})})});
   rows.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));return rows}

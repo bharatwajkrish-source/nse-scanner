@@ -348,6 +348,7 @@ def run_trackers(out, tbs, key, r, df, now):
                 ev4 = want               # a new brick in the same direction; it is taken only if no trade of this side is running
             tbs[key + "_rk4"] = {"d": rk["dir"], "n": rk["n"]}
     out["track4"][key] = update_tracker(p4, r, now, ev4, rk3, "renko3", close_on_exit=True)
+    evs["4"] = (ev4, rk3)
     return evs
 
 
@@ -414,7 +415,7 @@ def run_options(oc, name, r, evs, hdr, now):
     ref = ref or r["lp"]
     picks = {side: opt_strikes(ref, grid, side) for side in ("CE", "PE")}
     tracked = {}
-    for t in ("1", "2", "3"):
+    for t in ("1", "2", "3", "4"):
         for sg in oc["tr"][t].get(name) or []:
             if sg.get("date") != today:
                 continue
@@ -446,7 +447,7 @@ def run_options(oc, name, r, evs, hdr, now):
                 ser.append([hm, round(float(v), 2)])
             del ser[:-700]
     # trackers
-    for t in ("1", "2", "3"):
+    for t in ("1", "2", "3", "4"):
         sigs = [x for x in (oc["tr"][t].get(name) or []) if x.get("date") == today]
         for sg in sigs:
             for g in sg["legs"]:
@@ -462,6 +463,18 @@ def run_options(oc, name, r, evs, hdr, now):
             e = sg.get("exit")
             if e and not sg.get("exit_hit") and ((sg["side"] == "CE" and ref < e) or (sg["side"] == "PE" and ref > e)):
                 sg["exit_hit"], sg["exit_time"] = True, hm
+                if t == "4":
+                    sg["exit_close"] = True
+            if sg.get("exit_close"):      # 3-bricks-back tracker: the futures price fell back through the exit line, so close everything still open at the latest premium
+                for g in sg["legs"]:
+                    p = (q.get(g["symbol"]) or {}).get("lp")
+                    for h in (g, g.get("sh")):
+                        if h and p and h.get("status") in ("Active", "T1 hit", "T2 hit"):
+                            h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(p)
+                for g in sg.get("opp") or []:
+                    p = (q.get(g["symbol"]) or {}).get("lp")
+                    if p and g["sh"].get("status") in ("Active", "T1 hit", "T2 hit"):
+                        g["sh"]["status"], g["sh"]["exit_at"], g["sh"]["exit_price"] = "Exit (bricks back)", hm, float(p)
         ev, ex = evs.get(t, (None, None))
         side = "CE" if ev == "BUY" else "PE" if ev == "SELL" else None
         if side and not r.get("stale") and not oside_open(sigs, side, today) and not (t in ("2", "3") and cooled(sigs, now)):
@@ -501,7 +514,7 @@ def main():
     if pxs.get("date") != now.strftime("%Y-%m-%d"):
         pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
     pxs.setdefault("s", {})
-    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3")},
+    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4")},
           "prem": old_all.get("oprem") or {}}
     if oc["prem"].get("date") != now.strftime("%Y-%m-%d"):
         oc["prem"] = {"date": now.strftime("%Y-%m-%d"), "s": {}}
@@ -564,7 +577,7 @@ def main():
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
-           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "oprem": oc["prem"]}
+           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "oprem": oc["prem"]}
     with open(a.json, "w") as f:
         json.dump(out, f)
 
