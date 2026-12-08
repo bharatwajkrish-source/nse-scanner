@@ -24,7 +24,7 @@ INDICES = {
 }
 LEVELS = [("Strike 1", 0), ("Strike 2", 1), ("Strike 3", 2), ("Strike 4", 3), ("Strike 5", 4)]
 GRID = 100   # strikes are picked on a 100-point grid
-SL_PTS, T1_PTS, T2_PTS, T3_PTS = 36, 36, 54, 72   # option premium points (stop-loss, targets 1-3)
+SL_PTS, T1_PTS, T2_PTS, T3_PTS, T4_PTS, T5_PTS = 36, 36, 54, 72, 108, 144   # option premium points (stop-loss, targets 1-5)
 MIN_CHECKS = 3                                    # checks (of 5) needed for a signal; 4+ = strong, 3 = weak
 DIP_PCT = 10                                       # 'wait for a dip' limit price = entry minus this %
 
@@ -246,7 +246,7 @@ def plan(r, side, spot, orh, orl, vwap):
         above = [x for x in (orh, vwap) if x is not None and x > spot]
         inval = min(above) if above else orh
     bid = r.get("bid") or 0
-    return dict(entry=round(entry, 2), stop=round(max(entry - SL_PTS, 0.05), 2), t1=round(entry + T1_PTS, 2), t2=round(entry + T2_PTS, 2), t3=round(entry + T3_PTS, 2),
+    return dict(entry=round(entry, 2), stop=round(max(entry - SL_PTS, 0.05), 2), t1=round(entry + T1_PTS, 2), t2=round(entry + T2_PTS, 2), t3=round(entry + T3_PTS, 2), t4=round(entry + T4_PTS, 2), t5=round(entry + T5_PTS, 2),
                 dip=round(entry * (1 - DIP_PCT / 100), 2),
                 spot_exit=inval, spread_pct=round((ask - bid) / ask * 100, 1) if ask and bid else None)
 
@@ -283,40 +283,64 @@ def mk_short(e):
     """Paper option-writing plan: sell at e; stop e+36; targets e-36 / e-54 / e-72 (premium falling)."""
     e = round(float(e), 2)
     return dict(entry=e, stop=round(e + SL_PTS, 2), t1=round(max(e - T1_PTS, 0.05), 2), t2=round(max(e - T2_PTS, 0.05), 2),
-                t3=round(max(e - T3_PTS, 0.05), 2), status="Active", now=e, low=e)
+                t3=round(max(e - T3_PTS, 0.05), 2), t4=round(max(e - T4_PTS, 0.05), 2), t5=round(max(e - T5_PTS, 0.05), 2), status="Active", now=e, low=e)
+
+
+RENKO_BRICK = {"NIFTY": 25, "SENSEX": 80}      # fixed Renko brick in index points
+
+LADDER = ("Active", "T1 hit", "T2 hit", "T3 hit", "T4 hit")
+
+
+def is_open(g):
+    """A leg is still running while it is Active/T1/T2, or (new 5-target legs) T3/T4. Old legs without T5 end at T3."""
+    st = g.get("status")
+    return st in ("Active", "T1 hit", "T2 hit") or (st in ("T3 hit", "T4 hit") and g.get("t5") is not None)
+
+
+def step_ladder(g, p, hm, sell):
+    """Trailing stop. Buy: premium rising is profit. Sell: premium falling is profit.
+    T1 -> stop to entry, T2 -> stop to T1, T3 -> stop to T2, T4 -> stop to T3, T5 closes. Old legs (no T5) close at T3."""
+    sg = -1 if sell else 1
+    g["now"] = p
+    if sell:
+        g["low"] = min(g.get("low") or p, p)
+    else:
+        g["high"] = max(g.get("high") or p, p)
+    if not is_open(g):
+        return
+    last = 5 if g.get("t5") is not None else 3
+    ts = [g.get("t%d" % k) for k in range(1, last + 1)]
+    rank = LADDER.index(g["status"])
+    lv = 0
+    for k, t in enumerate(ts, 1):
+        if p * sg >= t * sg:
+            lv = k
+    if lv >= last:
+        g["status"], g["t%d_at" % last], g["exit_price"] = "T%d hit" % last, hm, ts[-1]
+    elif lv > rank:
+        g["status"], g["t%d_at" % lv] = "T%d hit" % lv, hm
+    elif rank == 0 and p * sg <= g["stop"] * sg:
+        g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
+    elif rank >= 1:
+        tr = g["entry"] if rank == 1 else ts[rank - 2]
+        if p * sg <= tr * sg:
+            g["status"], g["exit_at"], g["exit_price"] = ("Closed at entry" if rank == 1 else "Closed at T%d" % (rank - 1)), hm, tr
 
 
 def step_short(sh, p, hm):
-    """Mirror of the buy trailing stop for a sold option: T1 -> stop to entry, T2 -> stop to T1, T3 closes."""
-    sh["now"] = p
-    sh["low"] = min(sh.get("low") or p, p)
-    st = sh["status"]
-    if st not in ("Active", "T1 hit", "T2 hit"):
-        return
-    if p <= sh["t3"]:
-        sh["status"], sh["t3_at"], sh["exit_price"] = "T3 hit", hm, sh["t3"]
-    elif p <= sh["t2"] and st != "T2 hit":
-        sh["status"], sh["t2_at"] = "T2 hit", hm
-    elif p <= sh["t1"] and st == "Active":
-        sh["status"], sh["t1_at"] = "T1 hit", hm
-    elif p >= sh["stop"] and st == "Active":
-        sh["status"], sh["stop_at"], sh["exit_price"] = "Stop hit", hm, sh["stop"]
-    elif st == "T1 hit" and p >= sh["entry"]:
-        sh["status"], sh["exit_at"], sh["exit_price"] = "Closed at entry", hm, sh["entry"]
-    elif st == "T2 hit" and p >= sh["t1"]:
-        sh["status"], sh["exit_at"], sh["exit_price"] = "Closed at T1", hm, sh["t1"]
+    step_ladder(sh, p, hm, True)
 
 
 def side_open(sigs, side, today):
-    """True while an earlier trade of this side today is still running (a leg not yet at stop/T3/closed, and the index has not crossed the exit level)."""
+    """True while an earlier trade of this side today is still running (a leg not yet at stop/T3/closed; crossing the exit level does not end it)."""
     for s in sigs or []:
-        if s.get("date") == today and s.get("side") == side and not s.get("exit_hit") and \
-           any(g.get("status") in ("Active", "T1 hit", "T2 hit") for g in s.get("legs", [])):
+        if s.get("date") == today and s.get("side") == side and \
+           any(is_open(g) for g in s.get("legs", [])):
             return True
     return False
 
 
-def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
+def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
     sigs = [s for s in (prev or []) if s.get("date") == today]
@@ -335,7 +359,7 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
         for row in res["rows"][d]:
             pl = row.get("plan") or {}
             if pl.get("entry"):
-                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"),
+                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"), t4=pl.get("t4"), t5=pl.get("t5"),
                                  now=row.get("ltp"), high=row.get("ltp"), status="Active", sh=mk_short(pl["entry"])))
         opp = []
         for row in res["rows"]["PE" if d == "CE" else "CE"]:      # option writing on the other side, same strike numbers
@@ -352,6 +376,8 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
            (s["side"] == "PE" and res.get("spot") is not None and s.get("exit") and res["spot"] > s["exit"]):
             if not s.get("exit_hit"):
                 s["exit_hit"], s["exit_time"] = True, hm
+                if close_exit:
+                    s["exit_close"] = True
         for g in s.get("opp") or []:      # sold option on the opposite side (paper only)
             qo = quote("PE" if s["side"] == "CE" else "CE", g["strike"])
             if qo:
@@ -365,20 +391,18 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None):
                 step_short(g["sh"], p, hm)
             g["now"] = p
             g["high"] = max(g.get("high") or p, p)
-            st = g["status"]
-            if st in ("Active", "T1 hit", "T2 hit"):       # the stop trails the targets: T1 -> entry, T2 -> T1, T3 -> close at T3
-                if g.get("t3") and p >= g["t3"]:
-                    g["status"], g["t3_at"], g["exit_price"] = "T3 hit", hm, g["t3"]
-                elif p >= g["t2"] and st != "T2 hit":
-                    g["status"], g["t2_at"] = "T2 hit", hm
-                elif p >= g["t1"] and st == "Active":
-                    g["status"], g["t1_at"] = "T1 hit", hm
-                elif p <= g["stop"] and st == "Active":
-                    g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
-                elif st == "T1 hit" and p <= g["entry"]:
-                    g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
-                elif st == "T2 hit" and p <= g["t1"]:
-                    g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
+            step_ladder(g, p, hm, False)
+        if s.get("exit_close"):      # 3-bricks-back tracker: the index fell back through the exit line, so close everything still open at the latest premium
+            for g in s["legs"]:
+                q = quote(s["side"], g["strike"])
+                for h in (g, g.get("sh")):
+                    if h and q and is_open(h) and not h.get("exit_price"):
+                        h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(q["ltp"])
+            for g in s.get("opp") or []:
+                q = quote("PE" if s["side"] == "CE" else "CE", g["strike"])
+                h = g["sh"]
+                if q and is_open(h) and not h.get("exit_price"):
+                    h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(q["ltp"])
     return sigs
 
 
@@ -425,10 +449,11 @@ def run_index(key, cfg, app_id, token, now):
     res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why,
                strength=("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None)
     try:      # Renko: brick = 0.10% of the index (rounded to 5 points), built from today's closes
-        brick = max(5, round(spot * 0.001 / 5) * 5)
+        brick = RENKO_BRICK.get(key) or max(5, round(spot * 0.001 / 5) * 5)
         cl_done = day["Close"].iloc[:-1] if len(day) > 10 else day["Close"]      # the last candle is still forming: leave it out, or the bricks repaint at every scan
         rd, rl, rn = renko([float(x) for x in cl_done], brick)
-        res["rk"] = dict(dir=rd, brick=brick, n=rn, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
+        res["rk"] = dict(dir=rd, brick=brick, n=rn, last=rl, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None,
+                         exit3=(rl - 3 * brick if rd == "up" else rl + 3 * brick) if rd else None)
     except Exception:
         res["rk"] = None
     exp_day = next_expiry(cfg["expiry_weekday"], now)
@@ -492,13 +517,14 @@ def main():
         dopen = oj.get("dayopen") or {}
         old2, out["history2"], tbs = oj.get("track2") or {}, oj.get("history2") or {}, oj.get("tbstate") or {}
         old3 = oj.get("track3") or {}
+        old4 = oj.get("track4") or {}
         prem = oj.get("prem") or {}
     except Exception:
-        old, dopen, old2, old3, tbs, prem = {}, {}, {}, {}, {}, {}
+        old, dopen, old2, old3, old4, tbs, prem = {}, {}, {}, {}, {}, {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
-    out["tbstate"], out["track2"], out["track3"] = tbs, {}, {}
+    out["tbstate"], out["track2"], out["track3"], out["track4"] = tbs, {}, {}, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -562,6 +588,22 @@ def main():
             except Exception as e:
                 print(f"WARNING: Renko tracker for {key}: {e}")
                 out["track3"][key] = old3.get(key) or []
+            try:      # Renko, exit 3 bricks back (experimental): enter on a colour change or a new same-direction brick; close when the index falls 3 bricks back; no cooldown
+                rk, hm, ev = r.get("rk"), now.strftime("%H:%M"), None
+                if rk and rk.get("dir") and rk.get("exit3") is not None and not r.get("stale") and "09:30" <= hm <= "14:45":
+                    prev4 = tbs.get(key + "_rk4")
+                    want = "CE" if rk["dir"] == "up" else "PE"
+                    if prev4 is None:
+                        ev = want if hm <= "10:00" else None
+                    elif prev4["d"] != rk["dir"] or rk["n"] > prev4["n"]:
+                        ev = want
+                    tbs[key + "_rk4"] = {"d": rk["dir"], "n": rk["n"]}
+                if ev and side_open(old4.get(key), ev, today0):
+                    ev = None
+                out["track4"][key] = update_track(old4.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit3"), close_exit=True)
+            except Exception as e:
+                print(f"WARNING: Renko 3-bricks-back tracker for {key}: {e}")
+                out["track4"][key] = old4.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
@@ -573,7 +615,7 @@ def main():
                 continue
             ltp = {(t, int(k)): v for t, k, v, *_ in r["chain"] if v}
             want = {(side, int(x["strike"])) for side in ("CE", "PE") for x in (r.get("rows") or {}).get(side, []) if x.get("strike") is not None}
-            for tr in ("track", "track2", "track3"):
+            for tr in ("track", "track2", "track3", "track4"):
                 for sg in out[tr].get(r["key"]) or []:
                     for g in sg.get("legs", []):
                         want.add((sg["side"], int(g["strike"])))

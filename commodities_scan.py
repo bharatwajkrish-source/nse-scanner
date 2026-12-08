@@ -194,7 +194,8 @@ def analyse(df, quote, now, pct=PLAN_PCT):
 
 
 # ---------------------------------------------------------------- trackers (same rules as the Options page)
-RENKO_PCT = 0.001          # Renko brick = 0.1% of the price
+RENKO_PCT = 0.001          # Renko brick = 0.1% of the price, for any commodity not listed below
+RENKO_BRICK = {"GOLD": 100, "GOLDM": 100, "GOLDPETAL": 10, "SILVER": 150, "SILVERM": 150}      # fixed brick in price points
 COOLDOWN_MIN = 15          # Trend-break and Renko: no new entry within 15 minutes of the last one
 LAST_ENTRY = "23:00"
 
@@ -231,7 +232,7 @@ def step_leg(g, side, p, hm):
 
 def side_open(sigs, side, today):
     for s in sigs or []:
-        if s.get("date") == today and s.get("side") == side and not s.get("exit_hit") and (s.get("leg") or {}).get("status") in ("Active", "T1 hit", "T2 hit"):
+        if s.get("date") == today and s.get("side") == side and (s.get("leg") or {}).get("status") in ("Active", "T1 hit", "T2 hit"):
             return True
     return False
 
@@ -314,7 +315,7 @@ def run_trackers(out, tbs, key, r, df, now):
     try:
         day = df[[x == now.date() for x in df.index.date]]
         cl = [float(x) for x in (day["Close"].iloc[:-1] if len(day) > 10 else day["Close"])]
-        brick = round(max(r["lp"] * RENKO_PCT, 0.01), 2)
+        brick = RENKO_BRICK.get(key) or round(max(r["lp"] * RENKO_PCT, 0.01), 2)
         rd, rl, rn = renko(cl, brick)
         rk = dict(dir=rd, brick=brick, n=rn, last=rl, exit=(rl - 2 * brick if rd == "up" else rl + 2 * brick) if rd else None)
     except Exception:
