@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-08T09:03:48+05:30",
- "now_ist": "08/12/2026, 09:03:48",
+ "updated": "2026-12-08T09:08:53+05:30",
+ "now_ist": "08/12/2026, 09:08:53",
  "items": [
   {
    "label": "India VIX",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 22530.7,
+   "price": 22509.1,
    "prev": 22351.86,
-   "chg": 0.8,
-   "time": "08 Dec 08:45"
+   "chg": 0.7,
+   "time": "08 Dec 08:50"
   },
   {
    "label": "Brent crude",
@@ -65,10 +65,10 @@
     "opt",
     "com"
    ],
-   "price": 89.54,
-   "prev": 89.54,
+   "price": 89.62,
+   "prev": 89.62,
    "chg": 0.0,
-   "time": "08 Dec 08:50"
+   "time": "08 Dec 08:55"
   },
   {
    "label": "WTI crude",
@@ -76,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 81.21,
-   "prev": 81.21,
+   "price": 81.24,
+   "prev": 81.24,
    "chg": 0.0,
-   "time": "08 Dec 08:50"
+   "time": "08 Dec 08:55"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3810.5,
-   "prev": 3810.6,
-   "chg": -0.0,
-   "time": "08 Dec 08:50"
+   "price": 3809.4,
+   "prev": 3809.4,
+   "chg": 0.0,
+   "time": "08 Dec 08:55"
   },
   {
    "label": "Silver (COMEX)",
@@ -98,10 +98,10 @@
    "use": [
     "com"
    ],
-   "price": 46.04,
-   "prev": 46.04,
+   "price": 46.02,
+   "prev": 46.02,
    "chg": 0.0,
-   "time": "08 Dec 08:50"
+   "time": "08 Dec 08:55"
   },
   {
    "label": "Natural gas",
@@ -112,7 +112,7 @@
    "price": 3.51,
    "prev": 3.51,
    "chg": 0.0,
-   "time": "08 Dec 08:50"
+   "time": "08 Dec 08:55"
   },
   {
    "label": "Copper",
@@ -122,8 +122,8 @@
    ],
    "price": 5.63,
    "prev": 5.63,
-   "chg": 0.01,
-   "time": "08 Dec 08:50"
+   "chg": 0.0,
+   "time": "08 Dec 08:55"
   },
   {
    "label": "Dollar index",
@@ -134,8 +134,8 @@
    ],
    "price": 104.71,
    "prev": 104.71,
-   "chg": 0.0,
-   "time": "08 Dec 08:50"
+   "chg": -0.0,
+   "time": "08 Dec 08:55"
   },
   {
    "label": "USD / INR",
@@ -144,10 +144,10 @@
     "opt",
     "com"
    ],
-   "price": 92.51,
+   "price": 92.47,
    "prev": 92.97,
-   "chg": -0.5,
-   "time": "08 Dec 09:00"
+   "chg": -0.54,
+   "time": "08 Dec 09:05"
   }
  ],
  "warnings": [
