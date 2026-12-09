@@ -15,6 +15,8 @@ IST = timezone(timedelta(hours=5, minutes=30))
 PICK_FROM, PICK_UNTIL, DAY_END = "09:30", "10:30", "15:15"
 RENKO_PCT = 0.2          # Renko brick = 0.2% of the price (3-minute candles)
 KEEP_DAYS = 40
+MAX_STOP_PCT = 3.0       # intraday picks whose stop is more than this % away from the entry are skipped
+MAX_PRICE = 1000         # shares dearer than this are skipped too (too few shares for a small fund)
 MIN_PRICE = 50           # penny stocks are skipped: one price tick is a big move there and some barely trade
 
 
@@ -85,7 +87,7 @@ def pick_top5(df, bars, signal_label, stats=None):
     for r in df.to_dict("records"):
         sym, p = r["symbol"], r.get("close")
         b = bars.get(sym)
-        if b is None or not len(b) or not _ok(p) or p < MIN_PRICE:
+        if b is None or not len(b) or not _ok(p) or p < MIN_PRICE or p > MAX_PRICE:
             continue
         st["scanned"] += 1
         pl = plan(r)
@@ -104,6 +106,8 @@ def pick_top5(df, bars, signal_label, stats=None):
         else:
             continue
         st["triggered"] += 1
+        if abs(ent - sl) / ent * 100 > MAX_STOP_PCT:
+            continue
         cl = [float(x) for x in b["Close"].tolist() if x == x]
         rk = renko(cl, cl[-1] * RENKO_PCT / 100) if len(cl) > 3 else None
         buy = side == "BUY"
@@ -164,10 +168,10 @@ ROUNDS = (("0930", "09:30", "10:30"), ("1100", "11:00", "12:00"), ("1300", "13:0
 
 
 def _trades(picks, hm):
-    return [dict(symbol=p["sym"], side=p["side"], time=hm, entry=round(p["price"], 2), trig=p["trig"], stop=p["stop"],
+    return [dict(pos=i, symbol=p["sym"], side=p["side"], time=hm, entry=round(p["price"], 2), trig=p["trig"], stop=p["stop"],
                  t1=p["t"][0], t2=p["t"][1], t3=p["t"][2], t4=p["t"][3], t=p["t"], status="Active", rank=0,
                  now=round(p["price"], 2), last=p["last"], exit=None, exit_time=None, mtf=p["mtf"],
-                 renko=p["renko"], score=p["score"], checks=p["checks"], fresh=p["fresh"]) for p in picks]
+                 renko=p["renko"], score=p["score"], checks=p["checks"], fresh=p["fresh"]) for i, p in enumerate(picks)]
 
 
 def update_top5(path, df, bars, signal_label, now=None):

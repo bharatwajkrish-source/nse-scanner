@@ -17,8 +17,9 @@ IST = timezone(timedelta(hours=5, minutes=30))
 PICK_FROM, PICK_UNTIL = "15:00", "15:45"
 ENTRY_FROM, ENTRY_UNTIL = "09:30", "11:00"
 DAY_CLOSE = "15:15"
-MIN_PRICE, MIN_TURNOVER = 50, 1e7        # price in rupees; day turnover (volume x price) in rupees
+MIN_PRICE, MAX_PRICE, MIN_TURNOVER = 50, 1000, 1e7        # price in rupees; day turnover (volume x price) in rupees
 MAX_DAYS, MAX_GAP, N_PICKS = 3, 2.0, 5
+MAX_STOP_PCT = 6.0       # swing picks whose stop would be more than this % under the entry are skipped
 TMULT = (1.5, 2.5, 3.5)
 KEEP_DAYS = 90
 
@@ -46,10 +47,12 @@ def pick_swing(df):
         hi, lo, rv = r.get("high"), r.get("low"), r.get("rvol")
         if not (_ok(p) and _ok(atr) and _ok(sm20) and _ok(sh20) and _ok(hi) and _ok(lo) and _ok(rv)):
             continue
-        if p < MIN_PRICE or atr <= 0 or hi <= lo:
+        if p < MIN_PRICE or p > MAX_PRICE or atr <= 0 or hi <= lo:
             continue
         vol = r.get("volume")
         if _ok(vol) and vol * p < MIN_TURNOVER:
+            continue
+        if (p - calc_stop(p, atr, r.get("sl5") if _ok(r.get("sl5")) else None)) / p * 100 > MAX_STOP_PCT:
             continue
         pos = (p - lo) / (hi - lo)                       # where the stock closes inside today's range
         if not (p > sm20 and p >= 0.995 * sh20 and rv >= 1.5 and pos >= 0.7 and p <= sm20 * 1.10):
@@ -70,17 +73,20 @@ def pick_swing(df):
     return out[:N_PICKS]
 
 
-def make_trade(p, entry, now):
-    atr = p["atr"]
+def calc_stop(entry, atr, sl5):
     stop = entry - 1.5 * atr
-    sl5 = p.get("sl5")
     if sl5 is not None:
         alt = sl5 - 0.1 * atr
         if stop < alt < entry - 0.5 * atr:
             stop = alt
     if entry - stop < entry * 0.01:
         stop = entry * 0.99
-    stop = round(stop, 2)
+    return round(stop, 2)
+
+
+def make_trade(p, entry, now):
+    atr = p["atr"]
+    stop = calc_stop(entry, atr, p.get("sl5"))
     R = entry - stop
     t = [round(entry + m * R, 2) for m in TMULT]
     d, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
@@ -175,10 +181,13 @@ def update_swing(path, df, bars, dly, now=None):
     # 1) entry for the picks of an earlier day
     if pend and pend["date"] < today and wk and ENTRY_FROM <= hm <= ENTRY_UNTIL:
         rows = {r["symbol"]: r for r in df.to_dict("records")}
-        for p in pend["picks"]:
+        for pos, p in enumerate(pend["picks"]):
             px = (rows.get(p["symbol"]) or {}).get("close")
             if not _ok(px) or px <= 0:
                 j["skipped"].append(dict(symbol=p["symbol"], pick_date=pend["date"], date=today, why="no price"))
+                continue
+            if (float(px) - calc_stop(float(px), p["atr"], p.get("sl5"))) / float(px) * 100 > MAX_STOP_PCT:
+                j["skipped"].append(dict(symbol=p["symbol"], pick_date=pend["date"], date=today, why="stop wider than %g%%" % MAX_STOP_PCT))
                 continue
             if any(t["symbol"] == p["symbol"] and t.get("exit") is None for t in j["trades"]):
                 j["skipped"].append(dict(symbol=p["symbol"], pick_date=pend["date"], date=today, why="already held"))
@@ -189,7 +198,9 @@ def update_swing(path, df, bars, dly, now=None):
                                          why="gap %+.1f%%" % gap))
                 continue
             p = dict(p, pick_date=pend["date"])
-            j["trades"].append(make_trade(p, float(px), now))
+            tr = make_trade(p, float(px), now)
+            tr["pos"] = pos
+            j["trades"].append(tr)
         print(f"Swing paper trades entered at {hm}: {', '.join(p['symbol'] for p in pend['picks'])}")
         j["pending"] = pend = None
     # 2) pick for the next day
