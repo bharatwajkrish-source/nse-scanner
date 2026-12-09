@@ -1,6 +1,7 @@
 """Paper trades of the "Top 5 stocks triggered now" list.
 
-At the first scan after 09:30 IST (until 10:30) the five best triggered stocks are picked and frozen as paper trades.
+Three rounds a day: the first scan after 09:30, after 11:00 and after 13:00 IST (each within an hour) pick the five best
+triggered stocks and freeze them as paper trades. The rounds are tracked separately so they can be compared.
 Each later scan walks the 3-minute candles since the entry and moves the trailing stop:
     BUY : T1 -> stop to entry, T2 -> stop to T1, T3 -> stop to T2, T4 closes the trade (SELL mirrored)
 Targets use the intraday plan: risk R = trigger - stop; T1 = 1.5R, T2 = 2R, T3 = 2.5R, T4 = 3R from the trigger level.
@@ -153,36 +154,53 @@ def step(tr, bars):
             return
 
 
+ROUNDS = (("0930", "09:30", "10:30"), ("1100", "11:00", "12:00"), ("1300", "13:00", "14:00"))   # (id, pick from, pick until)
+
+
+def _trades(picks, hm):
+    return [dict(symbol=p["sym"], side=p["side"], time=hm, entry=round(p["price"], 2), trig=p["trig"], stop=p["stop"],
+                 t1=p["t"][0], t2=p["t"][1], t3=p["t"][2], t4=p["t"][3], t=p["t"], status="Active", rank=0,
+                 now=round(p["price"], 2), last=p["last"], exit=None, exit_time=None, mtf=p["mtf"],
+                 renko=p["renko"], score=p["score"], checks=p["checks"], fresh=p["fresh"]) for p in picks]
+
+
 def update_top5(path, df, bars, signal_label, now=None):
+    """Three separate rounds per day (09:30, 11:00, 13:00): each freezes its own Top 5 and is tracked on its own."""
     now = now or datetime.now(IST)
     today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
-    j = {"v": 1, "days": {}}
+    j = {"v": 2, "days": {}}
     if path and os.path.exists(path):
         try:
             j = json.load(open(path))
         except Exception:
             pass
+    j["v"] = 2
     days = j.setdefault("days", {})
-    day = days.get(today)
-    if day is None and PICK_FROM <= hm <= PICK_UNTIL and now.weekday() < 5:
-        picks = pick_top5(df, bars, signal_label)
-        trades = [dict(symbol=p["sym"], side=p["side"], time=hm, entry=round(p["price"], 2), trig=p["trig"], stop=p["stop"],
-                       t1=p["t"][0], t2=p["t"][1], t3=p["t"][2], t4=p["t"][3], t=p["t"], status="Active", rank=0,
-                       now=round(p["price"], 2), last=p["last"], exit=None, exit_time=None, mtf=p["mtf"],
-                       renko=p["renko"], score=p["score"], checks=p["checks"], fresh=p["fresh"]) for p in picks]
-        day = days[today] = {"time": hm, "trades": trades}
-        print(f"Top 5 paper trades picked at {hm}: {', '.join(p['sym'] + ' ' + p['side'] for p in picks) or 'none passed'}")
-    if day:
-        for tr in day["trades"]:
+    for d, v in list(days.items()):                    # old files held one list per day: it becomes the 09:30 round
+        if "rounds" not in v:
+            days[d] = {"rounds": {"0930": {"time": v.get("time"), "trades": v.get("trades", [])}}}
+    day = days.setdefault(today, {"rounds": {}})
+    rounds = day["rounds"]
+    if now.weekday() < 5:
+        for rid, a, b in ROUNDS:
+            if rid not in rounds and a <= hm <= b:
+                picks = pick_top5(df, bars, signal_label)
+                rounds[rid] = {"time": hm, "trades": _trades(picks, hm)}
+                print(f"Top 5 paper trades round {rid} picked at {hm}: "
+                      f"{', '.join(p['sym'] + ' ' + p['side'] for p in picks) or 'none passed'}")
+    for rd in rounds.values():
+        for tr in rd["trades"]:
             b = bars.get(tr["symbol"])
             if b is not None and len(b):
                 step(tr, b[b.index.strftime("%Y-%m-%d") == today])
         if hm >= "15:25":
-            for tr in day["trades"]:
+            for tr in rd["trades"]:
                 if tr.get("exit") is None:
                     tr["exit"], tr["exit_time"], tr["status"] = tr.get("now", tr["entry"]), hm, "Closed at day end"
     for k in sorted(days)[:-KEEP_DAYS]:
         del days[k]
+    if not rounds and not day.get("trades"):
+        days.pop(today, None)
     j["updated"] = now.isoformat()
     if path:
         with open(path, "w") as f:
