@@ -1107,6 +1107,7 @@ def main():
     ap.add_argument("--history", default=None, help="write day-by-day closes (last ~1 year) to this JSON file")
     ap.add_argument("--fo-file", default=None, help="text file of F&O symbols (one per line) if NSE download fails")
     ap.add_argument("--journal", default=None, help="track-record journal file (journal.json)")
+    ap.add_argument("--swing", default="swing.json", help="swing paper trades (BUY, max 3 days)")
     ap.add_argument("--charts", default=None, help="write charts.json (candles + VWAP) for the web app")
     ap.add_argument("--ohlc", default=None, help="folder for ohlc/*.json (daily candles for every stock) for the chart page")
     ap.add_argument("--top5", default="top5.json", help="paper trades of the Top 5 triggered stocks (top5.json)")
@@ -1199,8 +1200,17 @@ def main():
         extra = list(dict.fromkeys(base_extra + [x for x in seen_old if x not in have]))[:220]
         seen_all = list(dict.fromkeys(seen_old + list(cand["symbol"]) + base_extra))[:400]
         print(f"Fetching intraday data for {len(cand)} gainers + {len(extra)} most-traded stocks (order-flow proxies)...")
+        sw_hold, sw_win = [], False
+        try:
+            from swing import open_symbols, PICK_FROM, PICK_UNTIL
+            nw = datetime.now(IST)
+            sw_win = nw.weekday() < 5 and PICK_FROM <= nw.strftime("%H:%M") <= PICK_UNTIL
+            sw_hold = [x for x in open_symbols(a.swing) if x in set(df["symbol"])]
+        except Exception as e:
+            print(f"WARNING: swing symbol list skipped ({e})")
+        extra = list(dict.fromkeys(extra + [x for x in sw_hold if x not in have]))
         fl = intraday_flow(list(cand["symbol"]) + extra, bars, m1, priority=wl)
-        lv = daily_levels(list(cand["symbol"]), dly)
+        lv = daily_levels(list(dict.fromkeys(list(cand["symbol"]) + (extra if sw_win else []) + sw_hold)), dly)
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
         fl, lv = {}, {}
@@ -1225,6 +1235,13 @@ def main():
             update_top5(a.top5, df, bars, signal_label)
         except Exception as e:
             print(f"WARNING: Top 5 paper trades not updated ({type(e).__name__}: {e})")
+
+    if a.swing:
+        try:
+            from swing import update_swing
+            update_swing(a.swing, df, bars, dly)
+        except Exception as e:
+            print(f"WARNING: swing paper trades not updated ({type(e).__name__}: {e})")
 
     nse_date = None
     try:
