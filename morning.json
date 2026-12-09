@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-09T07:27:30+05:30",
- "now_ist": "09/12/2026, 07:27:30",
+ "updated": "2026-12-09T07:32:34+05:30",
+ "now_ist": "09/12/2026, 07:32:34",
  "items": [
   {
    "label": "India VIX",
@@ -42,10 +42,10 @@
    "use": [
     "opt"
    ],
-   "price": 59432.54,
+   "price": 59426.67,
    "prev": 60012.33,
-   "chg": -0.97,
-   "time": "09 Dec 07:10"
+   "chg": -0.98,
+   "time": "09 Dec 07:15"
   },
   {
    "label": "Hang Seng (HK)",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 22331.27,
+   "price": 22305.34,
    "prev": 22552.78,
-   "chg": -0.98,
-   "time": "09 Dec 07:10"
+   "chg": -1.1,
+   "time": "09 Dec 07:15"
   },
   {
    "label": "Brent crude",
@@ -76,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 82.34,
-   "prev": 82.34,
+   "price": 82.29,
+   "prev": 82.29,
    "chg": 0.0,
-   "time": "09 Dec 07:15"
+   "time": "09 Dec 07:20"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3776.8,
-   "prev": 3776.8,
+   "price": 3770.7,
+   "prev": 3770.7,
    "chg": 0.0,
-   "time": "09 Dec 07:15"
+   "time": "09 Dec 07:20"
   },
   {
    "label": "Silver (COMEX)",
@@ -98,10 +98,10 @@
    "use": [
     "com"
    ],
-   "price": 44.92,
-   "prev": 44.92,
+   "price": 44.79,
+   "prev": 44.79,
    "chg": 0.0,
-   "time": "09 Dec 07:15"
+   "time": "09 Dec 07:20"
   },
   {
    "label": "Natural gas",
@@ -109,10 +109,10 @@
    "use": [
     "com"
    ],
-   "price": 3.58,
-   "prev": 3.58,
+   "price": 3.56,
+   "prev": 3.56,
    "chg": 0.0,
-   "time": "09 Dec 07:15"
+   "time": "09 Dec 07:20"
   },
   {
    "label": "Copper",
@@ -123,7 +123,7 @@
    "price": 5.57,
    "prev": 5.57,
    "chg": 0.0,
-   "time": "09 Dec 07:15"
+   "time": "09 Dec 07:20"
   },
   {
    "label": "Dollar index",
@@ -135,7 +135,7 @@
    "price": 104.73,
    "prev": 104.73,
    "chg": 0.0,
-   "time": "09 Dec 07:15"
+   "time": "09 Dec 07:20"
   },
   {
    "label": "USD / INR",
@@ -147,7 +147,7 @@
    "price": 92.53,
    "prev": 92.73,
    "chg": -0.22,
-   "time": "09 Dec 07:10"
+   "time": "09 Dec 07:30"
   }
  ],
  "warnings": [
