@@ -9,6 +9,10 @@
   function gset(v){try{localStorage.setItem('giftman',JSON.stringify({d:today(),v:v,t:new Date(Date.now()+19800000).toISOString().slice(11,16)}))}catch(e){}}
   function gclr(){try{localStorage.removeItem('giftman')}catch(e){}}
   function draw(el,j){var ut=String(j.now_ist||'').slice(12,17);
+    var MO={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11},ns=String(j.now_ist||'').match(/(\d+)\/(\d+)\/(\d+), (\d+):(\d+)/),nowM=ns?Date.UTC(+ns[3],+ns[2]-1,+ns[1],+ns[4],+ns[5]):null;
+    function tl(x){var t=x.time||'';if(x.group==='India'&&/ 05:30$/.test(t))return ut>='09:15'&&ut<='15:30'?'live, read '+ut:'close';
+      var q=t.match(/^(\d+) (\w+) (\d+):(\d+)$/);if(!q||nowM==null||MO[q[2]]==null)return t;
+      var tm=Date.UTC(+ns[3],MO[q[2]],+q[1],+q[3],+q[4]),d=(nowM-tm)/60000;if(d<0)d+=0;return d<=45?'live · '+q[3]+':'+q[4]:'closed · last '+t}
     var it=(j.items||[]).filter(function(x){return (x.use||[]).indexOf(FOR)>-1});
     if(!it.length){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow.</div>';return}
     var groups={},order=[];it.forEach(function(x){if(!groups[x.group]){groups[x.group]=[];order.push(x.group)}groups[x.group].push(x)});
@@ -20,7 +24,7 @@
       if(gift)mood+=(mood?' · ':'')+'GIFT Nifty '+(gift.chg>=0?'suggests a gap up':'suggests a gap down')+' ('+(gift.chg>=0?'+':'')+gift.chg.toFixed(2)+'% vs previous close)'}
     var h='<b>Morning view</b> <span class="mut">· overnight cues, updated '+(j.now_ist||'')+'</span>'+(mood?'<div style="margin:6px 0;font-weight:600">'+mood+'</div>':'');
     order.forEach(function(gn){h+='<div class="mut" style="margin-top:8px;font-size:12px">'+gn+'</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:4px">'+
-      groups[gn].map(function(x){var up=x.chg>=0;return '<div style="border:1px solid var(--bd);border-radius:10px;padding:6px 8px"><div class="mut" style="font-size:12px">'+x.label+'</div><div><b>'+f(x.price)+'</b> <span class="'+(x.chg==null?'':up?'up':'dn')+'">'+(x.chg==null?'':(up?'+':'')+x.chg.toFixed(2)+'%')+'</span></div><div class="mut" style="font-size:11px">'+((/ 05:30$/.test(x.time||'')&&x.group==='India')?(ut>='09:15'&&ut<='15:30'?'live, read '+ut:'close'):(x.time||''))+'</div></div>'}).join('')+'</div>'});
+      groups[gn].map(function(x){var up=x.chg>=0;return '<div style="border:1px solid var(--bd);border-radius:10px;padding:6px 8px"><div class="mut" style="font-size:12px">'+x.label+'</div><div><b>'+f(x.price)+'</b> <span class="'+(x.chg==null?'':up?'up':'dn')+'">'+(x.chg==null?'':(up?'+':'')+x.chg.toFixed(2)+'%')+'</span></div><div class="mut" style="font-size:11px">'+tl(x)+'</div></div>'}).join('')+'</div>'});
     var w=(j.warnings||[]).filter(function(s){return FOR==='opt'?/GIFT|VIX|Fyers/.test(s):/Fyers/.test(s)&&false});
     if(FOR==='opt'&&!it.some(function(x){return x.label==='GIFT Nifty'&&!x.man})){var gm2=gget();
       h+='<div style="margin-top:8px;font-size:13px">GIFT Nifty (type once, from TradingView): <input id="gin" type="number" step="0.05" inputmode="decimal" placeholder="e.g. 25900" value="'+(gm2?gm2.v:'')+'" style="width:110px;padding:4px"> <button id="gok" type="button">Save</button>'+(gm2?' <button id="gcl" type="button">Clear</button>':'')+(NC?'<span class="mut"> &nbsp;Nifty last close '+f(NC)+'</span>':'')+'</div>'}
