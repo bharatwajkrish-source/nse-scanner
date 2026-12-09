@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-09T08:33:27+05:30",
- "now_ist": "09/12/2026, 08:33:27",
+ "updated": "2026-12-09T08:38:31+05:30",
+ "now_ist": "09/12/2026, 08:38:31",
  "items": [
   {
    "label": "India VIX",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 22367.11,
+   "price": 22339.92,
    "prev": 22552.78,
-   "chg": -0.82,
-   "time": "09 Dec 08:15"
+   "chg": -0.94,
+   "time": "09 Dec 08:20"
   },
   {
    "label": "Brent crude",
@@ -65,10 +65,10 @@
     "opt",
     "com"
    ],
-   "price": 90.53,
-   "prev": 90.53,
+   "price": 90.43,
+   "prev": 90.43,
    "chg": 0.0,
-   "time": "09 Dec 08:20"
+   "time": "09 Dec 08:25"
   },
   {
    "label": "WTI crude",
@@ -76,10 +76,10 @@
    "use": [
     "com"
    ],
-   "price": 82.04,
-   "prev": 82.04,
+   "price": 82.0,
+   "prev": 82.0,
    "chg": 0.0,
-   "time": "09 Dec 08:20"
+   "time": "09 Dec 08:25"
   },
   {
    "label": "Gold (COMEX)",
@@ -87,10 +87,10 @@
    "use": [
     "com"
    ],
-   "price": 3774.0,
-   "prev": 3774.0,
+   "price": 3777.3,
+   "prev": 3777.3,
    "chg": 0.0,
-   "time": "09 Dec 08:20"
+   "time": "09 Dec 08:25"
   },
   {
    "label": "Silver (COMEX)",
@@ -98,10 +98,10 @@
    "use": [
     "com"
    ],
-   "price": 44.93,
-   "prev": 44.93,
+   "price": 45.03,
+   "prev": 45.03,
    "chg": 0.0,
-   "time": "09 Dec 08:20"
+   "time": "09 Dec 08:25"
   },
   {
    "label": "Natural gas",
@@ -112,7 +112,7 @@
    "price": 3.57,
    "prev": 3.57,
    "chg": 0.0,
-   "time": "09 Dec 08:20"
+   "time": "09 Dec 08:25"
   },
   {
    "label": "Copper",
@@ -120,10 +120,10 @@
    "use": [
     "com"
    ],
-   "price": 5.58,
+   "price": 5.59,
    "prev": 5.59,
-   "chg": -0.02,
-   "time": "09 Dec 08:20"
+   "chg": 0.0,
+   "time": "09 Dec 08:25"
   },
   {
    "label": "Dollar index",
@@ -132,10 +132,10 @@
     "opt",
     "com"
    ],
-   "price": 104.72,
-   "prev": 104.72,
+   "price": 104.71,
+   "prev": 104.71,
    "chg": 0.0,
-   "time": "09 Dec 08:20"
+   "time": "09 Dec 08:25"
   },
   {
    "label": "USD / INR",
