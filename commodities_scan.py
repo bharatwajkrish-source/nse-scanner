@@ -201,6 +201,9 @@ LAST_ENTRY = "23:00"
 OPT_LAST_ENTRY = "23:00"     # commodity options: no new trade after 11 pm (any tracker)
 
 
+OPT_BE_FRAC = 0.5          # option trades: after a gain of half the stop distance (7.5% of the premium) the stop moves to the entry price
+
+
 def mk_leg(side, entry, pct, t4=False, tb=None):
     u, sg = entry * pct, (1 if side == "BUY" else -1)
     g = dict(entry=round(entry, 2), stop=round(entry - sg * u, 2), t1=round(entry + sg * PLAN_MULT[0] * u, 2), t2=round(entry + sg * PLAN_MULT[1] * u, 2),
@@ -239,6 +242,8 @@ def step_leg(g, side, p, hm):
         elif st == "T2 hit" and adv(g["t1"]):
             g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
         return
+    if st == "Active" and not g.get("be_hit") and (p - g["entry"]) * sg >= abs(g["entry"] - g["stop"]) * OPT_BE_FRAC:
+        g["be_hit"] = True      # gained half the stop distance: the stop moves up to the entry price
     tb = g.get("tb")
     lv = [g["entry"], g["t1"], g["t2"], g["t3"]]           # trailing stop after T1, T2, T3 (plain ladder)
     if fav(g["t4"]):
@@ -249,6 +254,8 @@ def step_leg(g, side, p, hm):
         g["status"], g["t2_at"] = "T2 hit", hm
     elif fav(g["t1"]) and st == "Active":
         g["status"], g["t1_at"] = "T1 hit", hm
+    elif st == "Active" and g.get("be_hit") and adv(g["entry"]):
+        g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
     elif st == "Active" and adv(g["stop"]):
         g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
     else:

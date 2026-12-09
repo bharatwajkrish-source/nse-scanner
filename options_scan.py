@@ -289,6 +289,8 @@ def mk_short(e):
 RENKO_TRAIL_BACK = 15    # plain Renko tracker: after target Tk is hit the stop sits 15 premium points under Tk (stop loss before T1 stays 36)
 RENKO_BRICK = {"NIFTY": 25, "SENSEX": 80}      # fixed Renko brick in index points
 
+BE_FRAC = 0.5     # once a trade gains half the stop distance (18 of 36 points) the stop moves up to the entry price
+
 LADDER = ("Active", "T1 hit", "T2 hit", "T3 hit", "T4 hit")
 
 
@@ -310,6 +312,10 @@ def step_ladder(g, p, hm, sell):
         g["high"] = max(g.get("high") or p, p)
     if not is_open(g):
         return
+    if g["status"] == "Active" and not g.get("be_hit"):
+        risk = abs(g["entry"] - g["stop"])
+        if risk and (p - g["entry"]) * sg >= risk * BE_FRAC:
+            g["be_hit"] = True
     last = 5 if g.get("t5") is not None else 3
     ts = [g.get("t%d" % k) for k in range(1, last + 1)]
     rank = LADDER.index(g["status"])
@@ -321,6 +327,8 @@ def step_ladder(g, p, hm, sell):
         g["status"], g["t%d_at" % last], g["exit_price"] = "T%d hit" % last, hm, ts[-1]
     elif lv > rank:
         g["status"], g["t%d_at" % lv] = "T%d hit" % lv, hm
+    elif rank == 0 and g.get("be_hit") and p * sg <= g["entry"] * sg:
+        g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
     elif rank == 0 and p * sg <= g["stop"] * sg:
         g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
     elif rank >= 1:
