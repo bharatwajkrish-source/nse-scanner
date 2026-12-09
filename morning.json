@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-09T17:25:07+05:30",
- "now_ist": "09/12/2026, 17:25:07",
+ "updated": "2026-12-09T17:30:13+05:30",
+ "now_ist": "09/12/2026, 17:30:13",
  "items": [
   {
    "label": "India VIX",
@@ -53,10 +53,10 @@
    "use": [
     "opt"
    ],
-   "price": 10981.26,
+   "price": 10981.28,
    "prev": 10951.7,
    "chg": 0.27,
-   "time": "09 Dec 17:05"
+   "time": "09 Dec 17:15"
   },
   {
    "label": "DAX (Germany)",
@@ -64,10 +64,10 @@
    "use": [
     "opt"
    ],
-   "price": 25878.76,
+   "price": 25872.63,
    "prev": 25758.99,
-   "chg": 0.46,
-   "time": "09 Dec 17:05"
+   "chg": 0.44,
+   "time": "09 Dec 17:15"
   },
   {
    "label": "CAC 40 (France)",
@@ -75,10 +75,10 @@
    "use": [
     "opt"
    ],
-   "price": 8345.79,
+   "price": 8346.34,
    "prev": 8310.46,
    "chg": 0.43,
-   "time": "09 Dec 17:05"
+   "time": "09 Dec 17:15"
   },
   {
    "label": "Euro Stoxx 50",
@@ -86,10 +86,10 @@
    "use": [
     "opt"
    ],
-   "price": 6184.1,
+   "price": 6183.22,
    "prev": 6173.87,
-   "chg": 0.17,
-   "time": "09 Dec 17:05"
+   "chg": 0.15,
+   "time": "09 Dec 17:15"
   },
   {
    "label": "Nikkei (Japan)",
@@ -97,10 +97,10 @@
    "use": [
     "opt"
    ],
-   "price": 59354.99,
+   "price": 59293.49,
    "prev": 60012.33,
-   "chg": -1.1,
-   "time": "09 Dec 05:30"
+   "chg": -1.2,
+   "time": "09 Dec 11:55"
   },
   {
    "label": "Hang Seng (HK)",
@@ -114,15 +114,27 @@
    "time": "09 Dec 13:35"
   },
   {
+   "label": "Brent crude",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 88.32,
+   "prev": 90.75,
+   "chg": -2.68,
+   "time": "09 Dec 17:15"
+  },
+  {
    "label": "WTI crude",
    "group": "Commodities (international)",
    "use": [
     "com"
    ],
-   "price": 82.21,
+   "price": 82.37,
    "prev": 82.29,
-   "chg": -0.1,
-   "time": "09 Dec 17:15"
+   "chg": 0.1,
+   "time": "09 Dec 17:20"
   },
   {
    "label": "Gold (COMEX)",
@@ -130,10 +142,10 @@
    "use": [
     "com"
    ],
-   "price": 3799.4,
+   "price": 3799.8,
    "prev": 3797.1,
-   "chg": 0.06,
-   "time": "09 Dec 17:15"
+   "chg": 0.07,
+   "time": "09 Dec 17:20"
   },
   {
    "label": "Silver (COMEX)",
@@ -141,10 +153,10 @@
    "use": [
     "com"
    ],
-   "price": 45.28,
+   "price": 45.32,
    "prev": 44.92,
-   "chg": 0.79,
-   "time": "09 Dec 17:10"
+   "chg": 0.88,
+   "time": "09 Dec 17:15"
   },
   {
    "label": "Natural gas",
@@ -152,10 +164,10 @@
    "use": [
     "com"
    ],
-   "price": 3.56,
+   "price": 3.57,
    "prev": 3.61,
-   "chg": -1.25,
-   "time": "09 Dec 17:15"
+   "chg": -1.16,
+   "time": "09 Dec 17:20"
   },
   {
    "label": "Copper",
@@ -165,8 +177,8 @@
    ],
    "price": 5.61,
    "prev": 5.5,
-   "chg": 2.0,
-   "time": "09 Dec 17:15"
+   "chg": 2.02,
+   "time": "09 Dec 17:20"
   },
   {
    "label": "Dollar index",
@@ -175,10 +187,10 @@
     "opt",
     "com"
    ],
-   "price": 104.78,
+   "price": 104.75,
    "prev": 104.74,
-   "chg": 0.03,
-   "time": "09 Dec 17:15"
+   "chg": 0.01,
+   "time": "09 Dec 17:20"
   },
   {
    "label": "USD / INR",
@@ -194,7 +206,6 @@
   }
  ],
  "warnings": [
-  "GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app.",
-  "Brent crude: no daily data"
+  "GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app."
  ]
 }
