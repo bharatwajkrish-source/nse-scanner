@@ -78,13 +78,16 @@ def renko(closes, brick):
     return d, n
 
 
-def pick_top5(df, bars, signal_label):
+def pick_top5(df, bars, signal_label, stats=None):
     out = []
+    st = stats if stats is not None else {}
+    st.update(scanned=0, triggered=0, renko=0)
     for r in df.to_dict("records"):
         sym, p = r["symbol"], r.get("close")
         b = bars.get(sym)
         if b is None or not len(b) or not _ok(p) or p < MIN_PRICE:
             continue
+        st["scanned"] += 1
         pl = plan(r)
         if not pl:
             continue
@@ -100,11 +103,13 @@ def pick_top5(df, bars, signal_label):
             fresh = p >= ent - R * 0.5
         else:
             continue
+        st["triggered"] += 1
         cl = [float(x) for x in b["Close"].tolist() if x == x]
         rk = renko(cl, cl[-1] * RENKO_PCT / 100) if len(cl) > 3 else None
         buy = side == "BUY"
         if not rk or rk[0] != (1 if buy else -1) or rk[1] < 2:
             continue                                   # Renko bricks must run the same way for at least 2 bricks
+        st["renko"] += 1
         sg = signal_label(r.get("rvol"), r.get("delta_%"), r.get("vwap_%"), r.get("flow"))
         vw = r.get("vwap")
         chk = ([sg == "Strong bullish", opat(r) == "Open=Low", r.get("flow") == "Buying", _ok(vw) and p > vw] if buy else
@@ -185,8 +190,9 @@ def update_top5(path, df, bars, signal_label, now=None):
     if now.weekday() < 5:
         for rid, a, b in ROUNDS:
             if rid not in rounds and a <= hm <= b:
-                picks = pick_top5(df, bars, signal_label)
-                rounds[rid] = {"time": hm, "trades": _trades(picks, hm)}
+                stats = {}
+                picks = pick_top5(df, bars, signal_label, stats)
+                rounds[rid] = {"time": hm, "trades": _trades(picks, hm), **stats}
                 print(f"Top 5 paper trades round {rid} picked at {hm}: "
                       f"{', '.join(p['sym'] + ' ' + p['side'] for p in picks) or 'none passed'}")
     for rd in rounds.values():
