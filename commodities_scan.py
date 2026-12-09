@@ -198,36 +198,65 @@ RENKO_PCT = 0.001          # Renko brick = 0.1% of the price, for any commodity 
 RENKO_BRICK = {"GOLD": 100, "GOLDM": 100, "GOLDPETAL": 10, "SILVER": 150, "SILVERM": 150}      # fixed brick in price points
 COOLDOWN_MIN = 15          # Trend-break and Renko: no new entry within 15 minutes of the last one
 LAST_ENTRY = "23:00"
+OPT_LAST_ENTRY = "23:00"     # commodity options: no new trade after 11 pm (any tracker)
 
 
-def mk_leg(side, entry, pct):
+def mk_leg(side, entry, pct, t4=False, tb=None):
     u, sg = entry * pct, (1 if side == "BUY" else -1)
-    return dict(entry=round(entry, 2), stop=round(entry - sg * u, 2), t1=round(entry + sg * PLAN_MULT[0] * u, 2), t2=round(entry + sg * PLAN_MULT[1] * u, 2),
-                t3=round(entry + sg * PLAN_MULT[2] * u, 2), now=round(entry, 2), high=round(entry, 2), low=round(entry, 2), status="Active")
+    g = dict(entry=round(entry, 2), stop=round(entry - sg * u, 2), t1=round(entry + sg * PLAN_MULT[0] * u, 2), t2=round(entry + sg * PLAN_MULT[1] * u, 2),
+             t3=round(entry + sg * PLAN_MULT[2] * u, 2), now=round(entry, 2), high=round(entry, 2), low=round(entry, 2), status="Active")
+    if t4:      # option trades: a fourth target (3x the stop distance) that closes the trade
+        g["t4"] = round(entry + sg * 3 * u, 2)
+    if tb:      # Renko option tracker: after Tk the stop sits tb premium points back from Tk (not at the previous level)
+        g["tb"] = round(entry * tb, 2)
+    return g
 
 
 def step_leg(g, side, p, hm):
-    """Trailing stop: T1 -> stop to entry, T2 -> stop to T1, T3 closes at T3. SELL is the mirror image."""
+    """Trailing stop. Futures legs: T1 -> stop to entry, T2 -> stop to T1, T3 closes. SELL is the mirror image.
+    Option legs (they carry t4): T1 -> entry, T2 -> T1, T3 -> T2, T4 closes. With tb (Renko option tracker): after Tk the stop is Tk - tb."""
     sg = 1 if side == "BUY" else -1
     fav = lambda v: p * sg >= v * sg           # price has reached v in the profitable direction
     adv = lambda v: p * sg <= v * sg           # price has fallen back to v
     g["now"] = p
     g["high"], g["low"] = max(g.get("high", p), p), min(g.get("low", p), p)
     st = g["status"]
-    if st not in ("Active", "T1 hit", "T2 hit"):
+    if st not in ("Active", "T1 hit", "T2 hit", "T3 hit") or g.get("exit_price") is not None:
         return
-    if fav(g["t3"]):
-        g["status"], g["t3_at"], g["exit_price"] = "T3 hit", hm, g["t3"]
-    elif fav(g["t2"]) and st != "T2 hit":
+    if "t4" not in g:
+        if st == "T3 hit":
+            return
+        if fav(g["t3"]):
+            g["status"], g["t3_at"], g["exit_price"] = "T3 hit", hm, g["t3"]
+        elif fav(g["t2"]) and st != "T2 hit":
+            g["status"], g["t2_at"] = "T2 hit", hm
+        elif fav(g["t1"]) and st == "Active":
+            g["status"], g["t1_at"] = "T1 hit", hm
+        elif adv(g["stop"]) and st == "Active":
+            g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
+        elif st == "T1 hit" and adv(g["entry"]):
+            g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
+        elif st == "T2 hit" and adv(g["t1"]):
+            g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
+        return
+    tb = g.get("tb")
+    lv = [g["entry"], g["t1"], g["t2"], g["t3"]]           # trailing stop after T1, T2, T3 (plain ladder)
+    if fav(g["t4"]):
+        g["status"], g["t4_at"], g["exit_price"] = "T4 hit", hm, g["t4"]
+    elif fav(g["t3"]) and st != "T3 hit":
+        g["status"], g["t3_at"] = "T3 hit", hm
+    elif fav(g["t2"]) and st in ("Active", "T1 hit"):
         g["status"], g["t2_at"] = "T2 hit", hm
     elif fav(g["t1"]) and st == "Active":
         g["status"], g["t1_at"] = "T1 hit", hm
-    elif adv(g["stop"]) and st == "Active":
+    elif st == "Active" and adv(g["stop"]):
         g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
-    elif st == "T1 hit" and adv(g["entry"]):
-        g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
-    elif st == "T2 hit" and adv(g["t1"]):
-        g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
+    else:
+        k = {"T1 hit": 1, "T2 hit": 2, "T3 hit": 3}.get(st)
+        if k:
+            lvl = g["t%d" % k] - sg * tb if tb else lv[k - 1]
+            if adv(lvl):
+                g["status"], g["exit_at"], g["exit_price"] = ("Closed at T%d-%g" % (k, tb) if tb else "Closed at " + ("entry" if k == 1 else "T%d" % (k - 1))), hm, round(lvl, 2)
 
 
 def side_open(sigs, side, today):
@@ -303,7 +332,7 @@ def run_trackers(out, tbs, key, r, df, now):
     if live and st in ("bull", "bear"):
         want = "BUY" if st == "bull" else "SELL"
         if last is None:
-            ev = want if hm <= "10:00" else None
+            ev = want
         elif last != st and not cool:
             ev = want
     if live and not (last is not None and last != st and cool):
@@ -324,7 +353,7 @@ def run_trackers(out, tbs, key, r, df, now):
         last, cool = tbs.get(key + "_rk"), cooled(p3, now)
         want = "BUY" if rk["dir"] == "up" else "SELL"
         if last is None:
-            ev = want if hm <= "10:00" else None
+            ev = want
         elif last != rk["dir"] and not cool:
             ev = want
         if not (last is not None and last != rk["dir"] and cool):
@@ -341,7 +370,7 @@ def run_trackers(out, tbs, key, r, df, now):
         prev4 = tbs.get(key + "_rk4")
         if live:
             if prev4 is None:
-                ev4 = want if hm <= "10:00" else None
+                ev4 = want
             elif prev4["d"] != rk["dir"]:
                 ev4 = want
             elif rk["n"] > prev4["n"]:
@@ -349,12 +378,26 @@ def run_trackers(out, tbs, key, r, df, now):
             tbs[key + "_rk4"] = {"d": rk["dir"], "n": rk["n"]}
     out["track4"][key] = update_tracker(p4, r, now, ev4, rk3, "renko3", close_on_exit=True)
     evs["4"] = (ev4, rk3)
+    # 5) weak-signal tracker (options only): 2 of the 5 checks (the Signal tracker needs 3); one entry per change of side, 15-minute wait
+    ev5, bu, be = None, r.get("bull") or 0, r.get("bear") or 0
+    wd = "BUY" if (bu >= 2 and be <= 1 and bu > be) else "SELL" if (be >= 2 and bu <= 1 and be > bu) else None
+    if wd and live:
+        last, lt = tbs.get(key + "_wk"), tbs.get(key + "_wkt")
+        cool5 = lt is not None and mins(hm) - mins(lt) < COOLDOWN_MIN
+        if last != wd and not cool5:
+            ev5 = wd
+        if not (last is not None and last != wd and cool5):
+            tbs[key + "_wk"] = wd
+        if ev5:
+            tbs[key + "_wkt"] = hm
+    evs["5"] = (ev5, r["ema20"])
     return evs
 
 
 # ---------------------------------------------------------------- commodity OPTIONS (gold, gold mini, silver, silver mini)
 OPT_ITEMS = {"GOLD": 500, "GOLDM": 500, "SILVER": 1000, "SILVERM": 1000}      # strike gap, from the Fyers symbol master (probe run)
 OPT_PCT = 0.15             # option premium: stop 15%, T1 15%, T2 22.5%, T3 30% (1x, 1.5x, 2x), a long trade; a sold option is the mirror image
+OPT_TRAIL_BACK = 0.0625    # Renko option tracker: after Tk the stop is Tk minus 6.25% of the entry premium (the Nifty rule: 15 points on a 36-point stop)
 OPT_LEVELS = 4             # ATM 1 .. ATM 4
 CHAIN_URL = "https://api-t1.fyers.in/data/options-chain-v3"
 
@@ -392,7 +435,7 @@ def opt_strikes(ref, grid, side):
 
 def oside_open(sigs, side, today):
     for s in sigs or []:
-        if s.get("date") == today and s.get("side") == side and any(g.get("status") in ("Active", "T1 hit", "T2 hit") for g in s.get("legs", [])):
+        if s.get("date") == today and s.get("side") == side and any(g.get("status") in ("Active", "T1 hit", "T2 hit", "T3 hit") and g.get("exit_price") is None for g in s.get("legs", [])):
             return True
     return False
 
@@ -415,7 +458,7 @@ def run_options(oc, name, r, evs, hdr, now):
     ref = ref or r["lp"]
     picks = {side: opt_strikes(ref, grid, side) for side in ("CE", "PE")}
     tracked = {}
-    for t in ("1", "2", "3", "4"):
+    for t in ("1", "2", "3", "4", "5"):
         for sg in oc["tr"][t].get(name) or []:
             if sg.get("date") != today:
                 continue
@@ -447,7 +490,7 @@ def run_options(oc, name, r, evs, hdr, now):
                 ser.append([hm, round(float(v), 2)])
             del ser[:-700]
     # trackers
-    for t in ("1", "2", "3", "4"):
+    for t in ("1", "2", "3", "4", "5"):
         sigs = [x for x in (oc["tr"][t].get(name) or []) if x.get("date") == today]
         for sg in sigs:
             for g in sg["legs"]:
@@ -469,18 +512,19 @@ def run_options(oc, name, r, evs, hdr, now):
                 for g in sg["legs"]:
                     p = (q.get(g["symbol"]) or {}).get("lp")
                     for h in (g, g.get("sh")):
-                        if h and p and h.get("status") in ("Active", "T1 hit", "T2 hit"):
+                        if h and p and h.get("status") in ("Active", "T1 hit", "T2 hit", "T3 hit") and h.get("exit_price") is None:
                             h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(p)
                 for g in sg.get("opp") or []:
                     p = (q.get(g["symbol"]) or {}).get("lp")
-                    if p and g["sh"].get("status") in ("Active", "T1 hit", "T2 hit"):
+                    if p and g["sh"].get("status") in ("Active", "T1 hit", "T2 hit", "T3 hit") and g["sh"].get("exit_price") is None:
                         g["sh"]["status"], g["sh"]["exit_at"], g["sh"]["exit_price"] = "Exit (bricks back)", hm, float(p)
         ev, ex = evs.get(t, (None, None))
         side = "CE" if ev == "BUY" else "PE" if ev == "SELL" else None
-        if side and not r.get("stale") and not oside_open(sigs, side, today) and not (t in ("2", "3") and cooled(sigs, now)):
+        if side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not oside_open(sigs, side, today) and not (t in ("2", "3", "5") and cooled(sigs, now)):
             other = "PE" if side == "CE" else "CE"
-            legs = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT), **mk_leg("BUY", x["ltp"], OPT_PCT)) for x in rows[side] if x.get("ltp")]
-            opp = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT)) for x in rows[other] if x.get("ltp")]
+            tbp = OPT_TRAIL_BACK if t == "3" else None
+            legs = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp), **mk_leg("BUY", x["ltp"], OPT_PCT, True, tbp)) for x in rows[side] if x.get("ltp")]
+            opp = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp)) for x in rows[other] if x.get("ltp")]
             if legs:
                 sigs.append(dict(date=today, time=hm, side=side, ref=round(ref, 2), exit=round(ex, 2) if ex else None, exit_hit=False, legs=legs, opp=opp))
         oc["tr"][t][name] = sigs
@@ -514,7 +558,7 @@ def main():
     if pxs.get("date") != now.strftime("%Y-%m-%d"):
         pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
     pxs.setdefault("s", {})
-    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4")},
+    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5")},
           "prem": old_all.get("oprem") or {}}
     if oc["prem"].get("date") != now.strftime("%Y-%m-%d"):
         oc["prem"] = {"date": now.strftime("%Y-%m-%d"), "s": {}}
@@ -577,7 +621,7 @@ def main():
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
-           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "oprem": oc["prem"]}
+           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "oprem": oc["prem"]}
     with open(a.json, "w") as f:
         json.dump(out, f)
 
