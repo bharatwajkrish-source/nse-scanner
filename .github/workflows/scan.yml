@@ -40,12 +40,12 @@ jobs:
             HIST=""
             if [ "$FULL" = "true" ] || [ "$(date -u +%H%M)" -ge 1040 ]; then HIST="--history history.json --base base.json --ohlc ohlc"; fi
             python scan.py --json results.json --charts charts.json --journal journal.json $HIST --out gainers.csv || return 0
-            rm -rf /tmp/out && mkdir -p /tmp/out && cp -f results.json charts.json journal.json history.json base.json top5.json /tmp/out/ ; cp -rf ohlc /tmp/out/ 2>/dev/null || true
+            rm -rf /tmp/out && mkdir -p /tmp/out && cp -f results.json charts.json journal.json history.json base.json top5.json swing.json /tmp/out/ ; cp -rf ohlc /tmp/out/ 2>/dev/null || true
             for i in 1 2 3 4; do
               git fetch origin main
               git reset --hard origin/main
               cp -rf /tmp/out/* .
-              git add results.json charts.json journal.json history.json base.json; git add ohlc 2>/dev/null || true; git add top5.json 2>/dev/null || true
+              git add results.json charts.json journal.json history.json base.json; git add ohlc 2>/dev/null || true; git add top5.json 2>/dev/null || true; git add swing.json 2>/dev/null || true
               git diff --staged --quiet && break
               git commit -m "Update results [skip ci]"
               git push && break
