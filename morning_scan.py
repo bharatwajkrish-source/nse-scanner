@@ -87,7 +87,11 @@ def fyers_items(warn):
         v = got[sym]
         prev = v.get("prev_close_price") or v.get("lp")
         try:
-            when = datetime.fromtimestamp(int(float(v.get("tt"))), IST).strftime("%d %b %H:%M")
+            tdt = datetime.fromtimestamp(int(float(v.get("tt"))), IST)
+            when = tdt.strftime("%d %b %H:%M")
+            if tdt.strftime("%H:%M") == "05:30":          # index quotes carry only the date: show when the scan read it
+                nw = datetime.now(IST)
+                when = nw.strftime("%d %b %H:%M") if nw.weekday() < 5 and "09:15" <= nw.strftime("%H:%M") <= "15:30" else tdt.strftime("%d %b") + " close"
         except Exception:
             when = ""
         out.append(dict(label=label, group=grp, use=use, price=round(float(v["lp"]), 2), prev=round(float(prev), 2),
