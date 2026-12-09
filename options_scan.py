@@ -348,7 +348,7 @@ def side_open(sigs, side, today):
     return False
 
 
-def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None):
+def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None, label=None, checks=None):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
     sigs = [s for s in (prev or []) if s.get("date") == today]
@@ -374,7 +374,7 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=Fa
             if row.get("ltp") and row.get("strike") is not None:
                 opp.append(dict(strike=row["strike"], sh=mk_short(row["ltp"])))
         if legs:
-            sigs.append(dict(date=today, time=hm, side=d, strength="trend" if tb else res.get("strength"), spot=res["spot"],
+            sigs.append(dict(date=today, time=hm, side=d, strength=label or ("trend" if tb else res.get("strength")), chk=checks, spot=res["spot"],
                              exit=exit_lvl if tb else (res["rows"][d][0].get("plan") or {}).get("spot_exit"),
                              legs=legs, opp=opp, exit_hit=False))
     for s in sigs:
@@ -526,13 +526,14 @@ def main():
         old2, out["history2"], tbs = oj.get("track2") or {}, oj.get("history2") or {}, oj.get("tbstate") or {}
         old3 = oj.get("track3") or {}
         old4 = oj.get("track4") or {}
+        old5 = oj.get("track5") or {}
         prem = oj.get("prem") or {}
     except Exception:
-        old, dopen, old2, old3, old4, tbs, prem = {}, {}, {}, {}, {}, {}, {}
+        old, dopen, old2, old3, old4, old5, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
-    out["tbstate"], out["track2"], out["track3"], out["track4"] = tbs, {}, {}, {}
+    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"] = tbs, {}, {}, {}, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -612,6 +613,24 @@ def main():
             except Exception as e:
                 print(f"WARNING: Renko 3-bricks-back tracker for {key}: {e}")
                 out["track4"][key] = old4.get(key) or []
+            try:      # weak-signal tracker: also takes 2-of-5 check signals (the Signal tracker needs 3); one entry per change of side, 15-minute wait
+                hm, ev = now.strftime("%H:%M"), None
+                bu, be = r.get("bull") or 0, r.get("bear") or 0
+                wd = "CE" if (bu >= 2 and be <= 1 and bu > be) else "PE" if (be >= 2 and bu <= 1 and be > bu) else None
+                if wd and not r.get("stale") and "09:30" <= hm <= "14:45":
+                    last = tbs.get(key + "_wk")
+                    prev_t = ((old5.get(key) or [{}])[-1] or {}).get("time") if old5.get(key) and old5[key][-1].get("date") == today0 else None
+                    cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
+                    if last != wd and not cool:
+                        ev = wd
+                    if not (last is not None and last != wd and cool):
+                        tbs[key + "_wk"] = wd
+                if ev and side_open(old5.get(key), ev, today0):
+                    ev = None
+                out["track5"][key] = update_track(old5.get(key), r, now, tb=True, ev=ev, exit_lvl=r.get("ema20"), label="weak2", checks=max(bu, be))
+            except Exception as e:
+                print(f"WARNING: weak-signal tracker for {key}: {e}")
+                out["track5"][key] = old5.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
@@ -623,7 +642,7 @@ def main():
                 continue
             ltp = {(t, int(k)): v for t, k, v, *_ in r["chain"] if v}
             want = {(side, int(x["strike"])) for side in ("CE", "PE") for x in (r.get("rows") or {}).get(side, []) if x.get("strike") is not None}
-            for tr in ("track", "track2", "track3", "track4"):
+            for tr in ("track", "track2", "track3", "track4", "track5"):
                 for sg in out[tr].get(r["key"]) or []:
                     for g in sg.get("legs", []):
                         want.add((sg["side"], int(g["strike"])))
