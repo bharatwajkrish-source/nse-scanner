@@ -1109,6 +1109,7 @@ def main():
     ap.add_argument("--journal", default=None, help="track-record journal file (journal.json)")
     ap.add_argument("--charts", default=None, help="write charts.json (candles + VWAP) for the web app")
     ap.add_argument("--ohlc", default=None, help="folder for ohlc/*.json (daily candles for every stock) for the chart page")
+    ap.add_argument("--top5", default="top5.json", help="paper trades of the Top 5 triggered stocks (top5.json)")
     ap.add_argument("--base", default=None, help="write base.json for the live Netlify function")
     ap.add_argument("--json", default=None, help="write ALL rows to this JSON file (for the web app)")
     a = ap.parse_args()
@@ -1217,6 +1218,13 @@ def main():
             write_charts(a.charts, bars, dly, chart_syms, m1, extra, seen_all)
         except Exception as e:
             print(f"WARNING: charts.json not written ({e})")
+
+    if a.top5 and bars:
+        try:
+            from top5 import update_top5
+            update_top5(a.top5, df, bars, signal_label)
+        except Exception as e:
+            print(f"WARNING: Top 5 paper trades not updated ({type(e).__name__}: {e})")
 
     nse_date = None
     try:

@@ -29,11 +29,13 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 #wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style><link rel="stylesheet" href="smp.css"><script src="smp.js" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
-<div id="nav" style="position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:6px"><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="nr">NR4/NR7</button><button data-g="oi">OI build-up</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button></div>
+<div id="nav" style="position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:6px"><button data-g="bp">Best buy</button><button data-g="bpm">MTF best buy</button><button data-g="t5">Top 5 now</button><button data-g="tp">Top 5 paper trades</button><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="nr">NR4/NR7</button><button data-g="oi">OI build-up</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button></div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
 <div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
 <div class="card" id="bp"></div>
+<div class="card" id="t5"></div>
+<div class="card" id="tp"></div>
 <div class="card" id="cf"></div>
 <div class="card" id="nr"></div>
 <div class="card" id="oi"></div>
@@ -195,6 +197,57 @@ function avgOk(x){
 function opat(x,tt,fut){const o=fut?x.f_open:x.open,h=fut?x.f_high:x.high,l=fut?x.f_low:x.low,t=tt==null?num('ot',0.1):tt;if(!o||!h||!l)return '';
   if((o-l)/o*100<=t&&(h-l)/o*100>t)return 'Open=Low';if((h-o)/o*100<=t&&(h-l)/o*100>t)return 'Open=High';return ''}
 let BPS={a:{side:'both',conf:'any'},m:{side:'both',conf:'any'}};try{const q=JSON.parse(localStorage.getItem('bps')||'null');if(q&&q.a&&q.m)BPS=q}catch(e){}
+
+/* Top 5 triggered now: intraday-plan triggers that the Renko bricks of the 3-minute candles agree with */
+let T5S={side:'both',stk:'all',pct:'0.2'};try{const q=JSON.parse(localStorage.getItem('t5s')||'null');if(q&&q.side)T5S=q}catch(e){}
+function rkJS(c,b){if(!c||c.length<2||!(b>0))return null;let last=c[0],dir=0,n=0;
+  for(const p of c){let mv=true;while(mv){mv=false;
+    if(dir===0){if(p-last>=b){dir=1;n=1;last+=b;mv=true}else if(last-p>=b){dir=-1;n=1;last-=b;mv=true}}
+    else if(dir===1){if(p-last>=b){last+=b;n++;mv=true}else if(last-p>=2*b){dir=-1;n=1;last-=2*b;mv=true}}
+    else{if(last-p>=b){last-=b;n++;mv=true}else if(p-last>=2*b){dir=1;n=1;last+=2*b;mv=true}}}}
+  return {dir,n}}
+function t5Render(){const el=$('t5');if(!el)return;const rows=(typeof scanAll!=='undefined'&&scanAll)||[];if(!rows.length)return;
+  if(!CH){loadC().then(()=>t5Render());return}
+  const pct=parseFloat(T5S.pct)||0.2,f2=v=>v==null?'-':v.toFixed(2);const got=[];
+  rows.forEach(x=>{if(x.orh==null||x.orl==null||x.close==null)return;if(T5S.stk==='mtf'&&x.mtf==null)return;
+    const p=ipPlan(x);if(!p.trig||/target 1/.test(p.st))return;const side=x.close>=p.eB?'BUY':'SELL';if(T5S.side!=='both'&&T5S.side!==side.toLowerCase())return;
+    const bars=bkBars(x.symbol),cs=bars&&bars.c?bars.c.filter(v=>v!=null&&isFinite(v)):null,rk=cs&&cs.length>3?rkJS(cs,cs[cs.length-1]*pct/100):null,buy=side==='BUY';
+    const ok=rk?(buy?rk.dir===1:rk.dir===-1)&&rk.n>=2:null;if(ok===false)return;
+    const chk=buy?[['Strong bullish',sig(x)==='Strong bullish'],['Open = Low',opat(x)==='Open=Low'],['Buying flow',x.flow==='Buying'],['Above VWAP',x.vwap!=null&&x.close>x.vwap]]:[['Strong bearish',sig(x)==='Strong bearish'],['Open = High',opat(x)==='Open=High'],['Selling flow',x.flow==='Selling'],['Below VWAP',x.vwap!=null&&x.close<x.vwap]];
+    const fresh=!/extended/.test(p.st);let sc=chk.filter(c=>c[1]).length+(x.rvol>=2?1:0)+(fresh?1:0)+(ok?Math.min(rk.n,4):0);
+    got.push({x,p,side,buy,rk,ok,chk,sc,fresh})});
+  got.sort((a,b)=>(b.ok===true)-(a.ok===true)||b.sc-a.sc||(b.x.rvol||0)-(a.x.rvol||0));const top=got.slice(0,5);
+  const opt=(k,v,t)=>`<option value="${v}"${T5S[k]===v?' selected':''}>${t}</option>`;
+  const tr=top.map((o,i)=>{const x=o.x,p=o.p,e=o.buy?p.eB:p.eS,sl=o.buy?p.sB:p.sS,t1=o.buy?p.tB1:p.tS1,tx=o.buy?[p.tB2,p.tB3,p.tB4]:[p.tS2,p.tS3,p.tS4];
+    return `<tr><td>${i+1}</td><td><b>${x.symbol}</b>${x.mtf!=null?` <small class="mut">MTF${x.mtf>1?' '+x.mtf+'x':''}</small>`:''}</td><td class="${o.buy?'up':'dn'}">${o.side}</td><td>${f2(x.close)}</td><td class="${cl(x['day_%'])}">${f(x['day_%'])}</td><td class="${o.buy?'up':'dn'}">${o.rk?(o.rk.dir===1?'▲ ':'▼ ')+o.rk.n+' bricks':'<span class="mut">no candles</span>'}</td><td style="text-align:left;white-space:nowrap">${o.buy?'above':'below'} ${f2(e)} · SL ${f2(sl)} · T1 ${f2(t1)} · T2 ${f2(tx[0])} · T3 ${f2(tx[1])} · T4 ${f2(tx[2])}</td><td style="text-align:left">${p.st}</td><td style="text-align:left">${o.chk.map(c=>`<span class="${c[1]?'up':'dn'}">${c[1]?'✓':'✗'} ${c[0]}</span>`).join(' · ')}</td></tr>`}).join('');
+  el.innerHTML=`<b>Top 5 stocks triggered now (live)</b><span style="color:var(--mut);font-size:12px"> — stocks whose intraday plan (opening range break) has triggered, kept only if the Renko bricks of their 3-minute candles run the same way for at least 2 bricks. Ranked by the checks passed, volume and Renko strength. An idea list to study, not a sure buy; a stock marked "extended" has already run, so do not chase.</span>
+  <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="mut" style="font-size:12px">Side <select data-t5="side">${opt('side','both','Buy and sell')}${opt('side','buy','Buy only')}${opt('side','sell','Sell only')}</select></label><label class="mut" style="font-size:12px">Stocks <select data-t5="stk">${opt('stk','all','All stocks')}${opt('stk','mtf','MTF stocks only')}</select></label><label class="mut" style="font-size:12px">Renko brick <select data-t5="pct">${opt('pct','0.15','0.15% of price')}${opt('pct','0.2','0.2% of price')}${opt('pct','0.3','0.3% of price')}${opt('pct','0.5','0.5% of price')}</select></label></div>
+  <div class="tw"><table><thead><tr><th>#</th><th>Symbol</th><th>Side</th><th>Price</th><th>Day %</th><th>Renko</th><th>Plan</th><th>Status</th><th>Checks</th></tr></thead><tbody>${tr||'<tr><td colspan="9" class="mut" style="text-align:left">No stock is triggered with the Renko bricks agreeing right now. Check again after the next scan.</td></tr>'}</tbody></table></div>
+  <div class="mut" style="font-size:12px">${got.length} stock(s) pass; only stocks with candle data (the shortlist the scan tracks) can be checked for Renko.</div>`;
+  el.querySelectorAll('[data-t5]').forEach(s=>s.onchange=()=>{T5S[s.dataset.t5]=s.value;try{localStorage.setItem('t5s',JSON.stringify(T5S))}catch(e){}t5Render()})}
+/* Top 5 paper trades: picked and frozen by the scan at the first scan after 09:30 (top5.json), results shown here */
+let TPD=null,TPCAP=20000;try{const q=parseFloat(localStorage.getItem('tpcap'));if(q>0)TPCAP=q}catch(e){}
+function tpLoad(){const u='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/top5.json?'+Date.now();
+  return fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('top5.json?'+Date.now()).then(r=>r.json())).then(j=>{TPD=j;tpRender()}).catch(()=>{TPD=TPD||{days:{}};tpRender()})}
+function tpPnl(t){const px=t.exit!=null?t.exit:t.now,sg=t.side==='BUY'?1:-1,pts=sg*(px-t.entry),qty=Math.max(1,Math.floor(TPCAP/t.entry));return {px,pts,pct:pts/t.entry*100,qty,rs:pts*qty}}
+function tpRender(){const el=$('tp');if(!el)return;if(!TPD){tpLoad();return}
+  const days=(TPD.days)||{},ds=Object.keys(days).sort(),istDay=new Date(Date.now()+19800000).toISOString().slice(0,10),dk=days[istDay]?istDay:ds[ds.length-1],D=dk?days[dk]:null;
+  const f2=v=>v==null?'-':(+v).toFixed(2),rs=v=>(v<0?'−':'')+'₹'+Math.abs(Math.round(v)).toLocaleString('en-IN');
+  let h=`<b>Top 5 paper trades</b><span style="color:var(--mut);font-size:12px"> — the five best triggered stocks (Renko agreeing) are picked by the scan at the first scan after 9:30 AM and frozen as paper trades. Each later scan walks the 3-minute candles: the stop trails up one level at each target (T1 → entry, T2 → T1, T3 → T2) and the trade closes at T4, at the stop, or at 3:15 PM. Targets use the intraday plan (T1 1.5R, T2 2R, T3 2.5R, T4 3R). Paper only, no brokerage or slippage.</span>
+  <div style="margin-top:6px"><label class="mut" style="font-size:12px">Capital per trade ₹ <input id="tpcap" type="number" min="1000" step="1000" value="${TPCAP}" style="width:100px"></label> <button id="tpdl" type="button" style="padding:4px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)">Download CSV</button></div>`;
+  if(!D||!D.trades||!D.trades.length){h+=`<div class="mut" style="margin-top:8px">${D?'The scan found no triggered stock with Renko agreeing at '+D.time+' today.':'No picks yet. They appear after the first scan following 9:30 AM (scan.py, top5.py and scan.yml must be uploaded and the NSE scan restarted).'}</div>`}
+  else{let tot=0,tc=0;const rows=D.trades.map((t,i)=>{const q=tpPnl(t);tot+=q.rs;tc+=q.qty*t.entry;const buy=t.side==='BUY',c=q.pts>0?'up':q.pts<0?'dn':'';
+    return `<tr><td>${i+1}</td><td><b>${t.symbol}</b>${t.mtf!=null?` <small class="mut">MTF${t.mtf>1?' '+t.mtf+'x':''}</small>`:''}</td><td class="${buy?'up':'dn'}">${t.side}</td><td>${t.time}</td><td>${f2(t.entry)}</td><td><b>${f2(q.px)}</b></td><td class="${c}">${q.pts>=0?'+':''}${f2(q.pts)}</td><td class="${c}">${rs(q.rs)}</td><td class="${c}">${q.pct>=0?'+':''}${q.pct.toFixed(2)}%</td><td>${f2(t.stop)}</td><td>${f2(t.t1)}</td><td>${f2(t.t2)}</td><td>${f2(t.t3)}</td><td>${f2(t.t4)}</td><td class="${/^T\d hit$/.test(t.status)||/Closed at T/.test(t.status)?'up':t.status==='Stop hit'?'dn':''}" style="text-align:left">${t.status}${t.exit_time?' '+t.exit_time:''}</td></tr>`}).join('');
+    const wn=D.trades.filter(t=>tpPnl(t).pts>0).length;
+    h+=`<div class="mut" style="margin-top:6px">${dk}${dk!==istDay?' (latest day with picks)':''} · picked at ${D.time} · ${D.trades.length} trades · ${wn} winning · capital ₹${TPCAP.toLocaleString('en-IN')} per trade</div><div class="tw"><table><thead><tr><th>#</th><th>Symbol</th><th>Side</th><th>Entry time</th><th>Entry</th><th>Now / exit</th><th>P/L pts</th><th>Profit ₹</th><th>Profit %</th><th>Stop</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th><th>Status</th></tr></thead><tbody>${rows}<tr><td colspan="7"><b>Total</b></td><td class="${tot>=0?'up':'dn'}"><b>${rs(tot)}</b></td><td class="${tot>=0?'up':'dn'}"><b>${tc?(tot/tc*100).toFixed(2):'0.00'}%</b></td><td colspan="6"></td></tr></tbody></table></div>`}
+  if(ds.length>1||(ds.length&&dk!==istDay)){const hr=ds.slice().reverse().map(d=>{const T=days[d].trades||[],P=T.map(tpPnl),tot=P.reduce((a,q)=>a+q.rs,0),w=P.filter(q=>q.pts>0).length;return `<tr><td>${d}</td><td>${days[d].time}</td><td>${T.length}</td><td>${w}</td><td>${P.length-w}</td><td class="${tot>=0?'up':'dn'}"><b>${rs(tot)}</b></td></tr>`}).join('');
+    h+=`<div style="margin-top:10px"><b>Day by day</b><div class="tw"><table><thead><tr><th>Date</th><th>Picked</th><th>Trades</th><th>Winning</th><th>Not winning</th><th>Profit ₹</th></tr></thead><tbody>${hr}</tbody></table></div></div>`}
+  el.innerHTML=h;
+  const ci=$('tpcap');if(ci)ci.onchange=()=>{const v=parseFloat(ci.value);if(v>0){TPCAP=v;try{localStorage.setItem('tpcap',String(v))}catch(e){}tpRender()}};
+  const dl=$('tpdl');if(dl)dl.onclick=()=>{const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"',L=['Date,Symbol,Side,Entry time,Entry,Now/Exit,P/L pts,Profit Rs,Profit %,Stop,T1,T2,T3,T4,Status,Exit time'];
+    ds.forEach(d=>(days[d].trades||[]).forEach(t=>{const p=tpPnl(t);L.push([d,t.symbol,t.side,t.time,t.entry,p.px,p.pts.toFixed(2),Math.round(p.rs),p.pct.toFixed(2),t.stop,t.t1,t.t2,t.t3,t.t4,q(t.status),t.exit_time||''].join(','))}));
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L.join('\n')],{type:'text/csv'}));a.download='top5-paper-trades.csv';document.body.appendChild(a);a.click();a.remove()}}
+setTimeout(tpLoad,800);setInterval(tpLoad,120000);
 function bpRender(){const el=$('bp');if(!el)return;const rows=(typeof scanAll!=='undefined'&&scanAll)||[],gm=0.5,hasFo=rows.some(x=>x.fo!=null);
   const pv=x=>x.close/(1+(x['day_%']||0)/100),gp=x=>x.open&&x.close?(x.open/pv(x)-1)*100:null;
   const chk={buy:[['Strong bullish',x=>sig(x)==='Strong bullish'],['Open = Low',x=>opat(x)==='Open=Low'],['Buying flow',x=>x.flow==='Buying'],['Gap up held',x=>{const g=gp(x);return g!=null&&g>=gm&&x.low>pv(x)}]],
@@ -206,8 +259,8 @@ function bpRender(){const el=$('bp');if(!el)return;const rows=(typeof scanAll!==
   const sect=(k,mtf)=>{const S=BPS[k],b1=mk('buy',mtf),s1=mk('sell',mtf);return (S.side!=='sell'?tb('BUY picks','' + b1,'up'):'')+(S.side!=='buy'?tb('SELL picks','' + s1,'dn'):'')};
   const A=sel('a','Buy / Sell stocks','Non-F&amp;O stocks from the latest scan that pass the strongest checks. ▲ above the previous day high (BUY), ▼ below the previous day low (SELL). Shortlists to check, not sure winners.')+sect('a',false);
   const M=hasMtf?sel('m','MTF stocks','Stocks from your broker\'s MTF list (F&amp;O stocks included); the small figure is the MTF leverage.')+sect('m',true):'';
-  el.innerHTML=`<b>Best picks today</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px"><div>${A}</div>${M?`<div>${M}</div>`:''}</div>`;
-  el.querySelectorAll('[data-bps]').forEach(s=>s.onchange=()=>{const[k,f]=s.dataset.bps.split('.');BPS[k][f]=s.value;try{localStorage.setItem('bps',JSON.stringify(BPS))}catch(e){}bpRender()});try{cfSave(got)}catch(e){}try{cfRender()}catch(e){}try{bkPickRender()}catch(e){}}
+  el.innerHTML=`<b>Best picks today</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px"><div>${A}</div>${M?`<div id="bpm">${M}</div>`:''}</div>`;
+  el.querySelectorAll('[data-bps]').forEach(s=>s.onchange=()=>{const[k,f]=s.dataset.bps.split('.');BPS[k][f]=s.value;try{localStorage.setItem('bps',JSON.stringify(BPS))}catch(e){}bpRender()});try{t5Render()}catch(e){console.error(e)}try{cfSave(got)}catch(e){}try{cfRender()}catch(e){}try{bkPickRender()}catch(e){}}
 function oiRender(){const el=$('oi');if(!el)return;const rows=((typeof scanAll!=='undefined'&&scanAll)||[]).filter(x=>x.oib&&x.oich!=null);
   const head='<b>OI build-up (F&amp;O stocks)</b><span style="color:var(--mut);font-size:12px"> — open interest (open contracts) read with the price move of the last full session. New money entering (build-up) is a stronger sign than exits (covering / unwinding). Data comes from the NSE file published after the close. Not a recommendation.</span>';
   if(!rows.length){el.innerHTML=head+'<div class="mut" style="margin-top:6px">No data yet. It appears after the NSE scan has run once with this version and NSE has published the F&amp;O file (evening).</div>';return}
@@ -696,8 +749,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-bka]
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['Date,Symbol,Side,Entry time,Entry,Qty,Stop,T1,T2,T3,Status,Now/Exit price,Exit time,PnL per share,PnL Rs,Reached',...L].join('\n')],{type:'text/csv'}));a.download='my-trades-'+sel+'.csv';document.body.appendChild(a);a.click();a.remove()}});
 function wlAdd(){const v=$('wlin').value.trim().toUpperCase();if(!v)return;WL.add(v);$('wlin').value='';wlSave();wlDraw();ipRender();try{render()}catch(e){}}
 let IPR=[];
-function ipDl(){const h='Symbol,LTP,Day %,Open pattern,Bias,OR low,OR high,VWAP,Buy above,Buy stop,Buy T1,Buy T2,Sell below,Sell stop,Sell T1,Sell T2,Status',n=v=>v==null?'':(+v).toFixed(2);
-  const L=IPR.map(({x,p})=>[x.symbol,n(x.close),n(x['day_%']),opat(x,ipTol(),ipFut())||'',p.bias,n(x.orl),n(x.orh),n(x.vwap),n(p.eB),n(p.sB),n(p.tB1),n(p.tB2),n(p.eS),n(p.sS),n(p.tS1),n(p.tS2),'"'+p.st+'"'].join(','));
+function ipDl(){const h='Symbol,LTP,Day %,Open pattern,Bias,OR low,OR high,VWAP,Buy above,Buy stop,Buy T1,Buy T2,Buy T3,Buy T4,Sell below,Sell stop,Sell T1,Sell T2,Sell T3,Sell T4,Status',n=v=>v==null?'':(+v).toFixed(2);
+  const L=IPR.map(({x,p})=>[x.symbol,n(x.close),n(x['day_%']),opat(x,ipTol(),ipFut())||'',p.bias,n(x.orl),n(x.orh),n(x.vwap),n(p.eB),n(p.sB),n(p.tB1),n(p.tB2),n(p.tB3),n(p.tB4),n(p.eS),n(p.sS),n(p.tS1),n(p.tS2),n(p.tS3),n(p.tS4),'"'+p.st+'"'].join(','));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[h,...L].join('\n')],{type:'text/csv'}));a.download='intraday-plan.csv';document.body.appendChild(a);a.click();a.remove()}
 function ipTol(){const v=parseFloat(($('ipot')||{}).value);return isNaN(v)?0.2:v}
 function ipPlan(x){
@@ -707,13 +760,13 @@ function ipPlan(x){
   let sS=Math.min(...[H,vw].filter(v=>v!=null&&v>eS));if(!isFinite(sS))sS=H;
   if(eB-sB<eB*0.003)sB=+(eB*0.997).toFixed(2);
   if(sS-eS<eS*0.003)sS=+(eS*1.003).toFixed(2);
-  const rB=eB-sB,rS=sS-eS,tB1=eB+1.5*rB,tB2=eB+2*rB,tS1=eS-1.5*rS,tS2=eS-2*rS;
+  const rB=eB-sB,rS=sS-eS,tB1=eB+1.5*rB,tB2=eB+2*rB,tB3=eB+2.5*rB,tB4=eB+3*rB,tS1=eS-1.5*rS,tS2=eS-2*rS,tS3=eS-2.5*rS,tS4=eS-3*rS;
   const above=vw!=null?p>vw:null;
   const bias=((pat==='Open=Low'&&above)||(p>H&&above))?'Buy':((pat==='Open=High'&&above===false)||(p<L&&above===false))?'Sell':'Neutral';
   let st='Waiting inside range',cls='';
   if(p>=eB){if(p>=tB1){st='BUY: target 1 reached';cls='up'}else if(p>eB+rB*0.5){st="BUY triggered - extended, don't chase";cls='up'}else{st='BUY triggered';cls='up'}}
   else if(p<=eS){if(p<=tS1){st='SELL: target 1 reached';cls='dn'}else if(p<eS-rS*0.5){st="SELL triggered - extended, don't chase";cls='dn'}else{st='SELL triggered';cls='dn'}}
-  return {eB,sB,tB1,tB2,eS,sS,tS1,tS2,wideB:rB/eB>0.02,wideS:rS/eS>0.02,bias,st,cls,trig:p>=eB||p<=eS};
+  return {eB,sB,tB1,tB2,tB3,tB4,eS,sS,tS1,tS2,tS3,tS4,wideB:rB/eB>0.02,wideS:rS/eS>0.02,bias,st,cls,trig:p>=eB||p<=eS};
 }
 function ipCols(x){if(x.orh==null||x.orl==null||x.close==null)return {ib:null,ipl:null,ist:null};
   const p=ipPlan(x),t=v=>v.toFixed(2);
@@ -732,7 +785,7 @@ function ipRender(){try{wlDraw();
   r.sort((a,b)=>(b.p.trig-a.p.trig)||((b.p.bias!=='Neutral')-(a.p.bias!=='Neutral'))||((b.x['day_%']||0)-(a.x['day_%']||0)));
   IPR=r;$('ipn').textContent+=` · showing ${r.length} (scroll the table down)`;try{simDraw()}catch(e){console.error(e)}
   const f2=v=>v.toFixed(2);
-  $('ipb').innerHTML=r.map(({x,p})=>`<tr><td>${x.symbol}</td><td>${f2(x.close)}</td><td class="${cl(x['day_%'])}">${f(x['day_%'])}</td><td class="${opat(x,ipTol(),ipFut())=='Open=Low'?'up':opat(x,ipTol(),ipFut())=='Open=High'?'dn':''}" style="text-align:left">${opat(x,ipTol(),ipFut())||'-'}</td><td style="white-space:nowrap">${x.f_open!=null?[x.f_open,x.f_high,x.f_low,x.f_ltp].map(v=>v==null?'-':v.toFixed(2)).join(' / '):'-'}</td><td class="${p.bias==='Buy'?'up':p.bias==='Sell'?'dn':''}">${p.bias}</td><td>${f2(x.orl)} - ${f2(x.orh)}</td><td>${x.vwap!=null?f2(x.vwap):'-'}</td><td style="text-align:left;white-space:nowrap">above ${f2(p.eB)} · SL ${f2(p.sB)} · T1 ${f2(p.tB1)} · T2 ${f2(p.tB2)}${p.wideB?' · wide stop':''}</td><td style="text-align:left;white-space:nowrap">below ${f2(p.eS)} · SL ${f2(p.sS)} · T1 ${f2(p.tS1)} · T2 ${f2(p.tS2)}${p.wideS?' · wide stop':''}</td><td class="${p.cls}" style="text-align:left">${p.st}</td></tr>`).join('');
+  $('ipb').innerHTML=r.map(({x,p})=>`<tr><td>${x.symbol}</td><td>${f2(x.close)}</td><td class="${cl(x['day_%'])}">${f(x['day_%'])}</td><td class="${opat(x,ipTol(),ipFut())=='Open=Low'?'up':opat(x,ipTol(),ipFut())=='Open=High'?'dn':''}" style="text-align:left">${opat(x,ipTol(),ipFut())||'-'}</td><td style="white-space:nowrap">${x.f_open!=null?[x.f_open,x.f_high,x.f_low,x.f_ltp].map(v=>v==null?'-':v.toFixed(2)).join(' / '):'-'}</td><td class="${p.bias==='Buy'?'up':p.bias==='Sell'?'dn':''}">${p.bias}</td><td>${f2(x.orl)} - ${f2(x.orh)}</td><td>${x.vwap!=null?f2(x.vwap):'-'}</td><td style="text-align:left;white-space:nowrap">above ${f2(p.eB)} · SL ${f2(p.sB)} · T1 ${f2(p.tB1)} · T2 ${f2(p.tB2)} · T3 ${f2(p.tB3)} · T4 ${f2(p.tB4)}${p.wideB?' · wide stop':''}</td><td style="text-align:left;white-space:nowrap">below ${f2(p.eS)} · SL ${f2(p.sS)} · T1 ${f2(p.tS1)} · T2 ${f2(p.tS2)} · T3 ${f2(p.tS3)} · T4 ${f2(p.tS4)}${p.wideS?' · wide stop':''}</td><td class="${p.cls}" style="text-align:left">${p.st}</td></tr>`).join('');
 }catch(e){console.error(e)}}
 try{WL=new Set(JSON.parse(localStorage.getItem('wl')||'[]'))}catch(e){WL=new Set()}
 $('wla').onclick=wlAdd;$('wlin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();wlAdd()}});
