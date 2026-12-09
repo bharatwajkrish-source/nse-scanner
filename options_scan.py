@@ -286,6 +286,7 @@ def mk_short(e):
                 t3=round(max(e - T3_PTS, 0.05), 2), t4=round(max(e - T4_PTS, 0.05), 2), t5=round(max(e - T5_PTS, 0.05), 2), status="Active", now=e, low=e)
 
 
+RENKO_TRAIL_BACK = 15    # plain Renko tracker: after target Tk is hit the stop sits 15 premium points under Tk (stop loss before T1 stays 36)
 RENKO_BRICK = {"NIFTY": 25, "SENSEX": 80}      # fixed Renko brick in index points
 
 LADDER = ("Active", "T1 hit", "T2 hit", "T3 hit", "T4 hit")
@@ -299,7 +300,8 @@ def is_open(g):
 
 def step_ladder(g, p, hm, sell):
     """Trailing stop. Buy: premium rising is profit. Sell: premium falling is profit.
-    T1 -> stop to entry, T2 -> stop to T1, T3 -> stop to T2, T4 -> stop to T3, T5 closes. Old legs (no T5) close at T3."""
+    T1 -> stop to entry, T2 -> stop to T1, T3 -> stop to T2, T4 -> stop to T3, T5 closes. Old legs (no T5) close at T3.
+    Legs with "tb" (Renko tracker) instead trail Tk - tb: after T1 the stop is T1-15, after T2 T2-15 and so on."""
     sg = -1 if sell else 1
     g["now"] = p
     if sell:
@@ -322,9 +324,15 @@ def step_ladder(g, p, hm, sell):
     elif rank == 0 and p * sg <= g["stop"] * sg:
         g["status"], g["stop_at"], g["exit_price"] = "Stop hit", hm, g["stop"]
     elif rank >= 1:
-        tr = g["entry"] if rank == 1 else ts[rank - 2]
+        tb = g.get("tb")
+        if tb:          # Renko tracker: after Tk the stop sits tb premium points under Tk (T1 136 -> 121, T2 154 -> 139 ...)
+            tr = ts[rank - 1] - tb * sg
+            nm = "Closed at T%d-%d" % (rank, tb)
+        else:
+            tr = g["entry"] if rank == 1 else ts[rank - 2]
+            nm = "Closed at entry" if rank == 1 else "Closed at T%d" % (rank - 1)
         if p * sg <= tr * sg:
-            g["status"], g["exit_at"], g["exit_price"] = ("Closed at entry" if rank == 1 else "Closed at T%d" % (rank - 1)), hm, tr
+            g["status"], g["exit_at"], g["exit_price"] = nm, hm, round(tr, 2)
 
 
 def step_short(sh, p, hm):
@@ -340,7 +348,7 @@ def side_open(sigs, side, today):
     return False
 
 
-def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False):
+def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
     sigs = [s for s in (prev or []) if s.get("date") == today]
@@ -359,7 +367,7 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=Fa
         for row in res["rows"][d]:
             pl = row.get("plan") or {}
             if pl.get("entry"):
-                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"), t4=pl.get("t4"), t5=pl.get("t5"),
+                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"), t4=pl.get("t4"), t5=pl.get("t5"), tb=trail_back or None,
                                  now=row.get("ltp"), high=row.get("ltp"), status="Active", sh=mk_short(pl["entry"])))
         opp = []
         for row in res["rows"]["PE" if d == "CE" else "CE"]:      # option writing on the other side, same strike numbers
@@ -397,12 +405,12 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=Fa
                 q = quote(s["side"], g["strike"])
                 for h in (g, g.get("sh")):
                     if h and q and is_open(h) and not h.get("exit_price"):
-                        h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(q["ltp"])
+                        h["status"], h["exit_at"], h["exit_price"] = exit_label, hm, float(q["ltp"])
             for g in s.get("opp") or []:
                 q = quote("PE" if s["side"] == "CE" else "CE", g["strike"])
                 h = g["sh"]
                 if q and is_open(h) and not h.get("exit_price"):
-                    h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(q["ltp"])
+                    h["status"], h["exit_at"], h["exit_price"] = exit_label, hm, float(q["ltp"])
     return sigs
 
 
@@ -584,7 +592,7 @@ def main():
                         tbs[key + "_rk"] = rk["dir"]
                 if ev and side_open(old3.get(key), ev, today0):
                     ev = None
-                out["track3"][key] = update_track(old3.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit"))
+                out["track3"][key] = update_track(old3.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit"), trail_back=RENKO_TRAIL_BACK)
             except Exception as e:
                 print(f"WARNING: Renko tracker for {key}: {e}")
                 out["track3"][key] = old3.get(key) or []

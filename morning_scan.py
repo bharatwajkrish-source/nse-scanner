@@ -9,10 +9,15 @@ QUOTES_URL = "https://api-t1.fyers.in/data/quotes"
 
 # (label, yahoo symbol, group, used on pages)
 YAHOO = [
-    ("S&P 500 (US)", "^GSPC", "Global markets", ["opt"]),
-    ("Nasdaq (US)", "^IXIC", "Global markets", ["opt"]),
-    ("Nikkei (Japan)", "^N225", "Global markets", ["opt"]),
-    ("Hang Seng (HK)", "^HSI", "Global markets", ["opt"]),
+    ("S&P 500", "^GSPC", "US markets", ["opt"]),
+    ("Nasdaq", "^IXIC", "US markets", ["opt"]),
+    ("Dow Jones", "^DJI", "US markets", ["opt"]),
+    ("FTSE 100 (UK)", "^FTSE", "European markets", ["opt"]),
+    ("DAX (Germany)", "^GDAXI", "European markets", ["opt"]),
+    ("CAC 40 (France)", "^FCHI", "European markets", ["opt"]),
+    ("Euro Stoxx 50", "^STOXX50E", "European markets", ["opt"]),
+    ("Nikkei (Japan)", "^N225", "Asian markets", ["opt"]),
+    ("Hang Seng (HK)", "^HSI", "Asian markets", ["opt"]),
     ("Brent crude", "BZ=F", "Commodities (international)", ["opt", "com"]),
     ("WTI crude", "CL=F", "Commodities (international)", ["com"]),
     ("Gold (COMEX)", "GC=F", "Commodities (international)", ["com"]),

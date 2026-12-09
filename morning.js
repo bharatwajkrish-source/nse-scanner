@@ -13,8 +13,8 @@
     if(!it.length){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow.</div>';return}
     var groups={},order=[];it.forEach(function(x){if(!groups[x.group]){groups[x.group]=[];order.push(x.group)}groups[x.group].push(x)});
     var mood='';
-    if(FOR==='opt'){var g=it.filter(function(x){return x.group==='Global markets'&&x.chg!=null}),gift=it.filter(function(x){return x.label==='GIFT Nifty'&&x.chg!=null})[0];
-      if(g.length){var a=g.reduce(function(s,x){return s+x.chg},0)/g.length;mood='Global markets: '+(a>0.3?'positive':a<-0.3?'negative':'mixed')+' ('+(a>=0?'+':'')+a.toFixed(2)+'% average)'}
+    if(FOR==='opt'){var g=it.filter(function(x){return /^(US|European|Asian) markets$|^Global markets$/.test(x.group)&&x.chg!=null}),gift=it.filter(function(x){return x.label==='GIFT Nifty'&&x.chg!=null})[0];
+      if(g.length){var a=g.reduce(function(s,x){return s+x.chg},0)/g.length;mood='Global markets: '+(a>0.3?'positive':a<-0.3?'negative':'mixed')+' ('+(a>=0?'+':'')+a.toFixed(2)+'% average)';var rg=function(n){var h=g.filter(function(x){return x.group===n});return h.length?h.reduce(function(s,x){return s+x.chg},0)/h.length:null},ps=[['US','US markets'],['Europe','European markets'],['Asia','Asian markets']].map(function(q){var v=rg(q[1]);return v==null?'':q[0]+' '+(v>=0?'+':'')+v.toFixed(2)+'%'}).filter(Boolean);if(ps.length)mood+=' ('+ps.join(', ')+')'}
       var gm=gget();
       if(!gift&&gm&&NC){gift={label:'GIFT Nifty',chg:(gm.v/NC-1)*100,price:gm.v,time:'typed '+gm.t,man:1};it=it.concat([Object.assign({group:'India'},gift)]);groups['India']=groups['India']||(order.push('India'),[]);groups['India'].push(gift)}
       if(gift)mood+=(mood?' · ':'')+'GIFT Nifty '+(gift.chg>=0?'suggests a gap up':'suggests a gap down')+' ('+(gift.chg>=0?'+':'')+gift.chg.toFixed(2)+'% vs previous close)'}

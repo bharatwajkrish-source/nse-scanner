@@ -209,7 +209,7 @@ function rkJS(c,b){if(!c||c.length<2||!(b>0))return null;let last=c[0],dir=0,n=0
 function t5Render(){const el=$('t5');if(!el)return;const rows=(typeof scanAll!=='undefined'&&scanAll)||[];if(!rows.length)return;
   if(!CH){loadC().then(()=>t5Render());return}
   const pct=parseFloat(T5S.pct)||0.2,f2=v=>v==null?'-':v.toFixed(2);const got=[];
-  rows.forEach(x=>{if(x.orh==null||x.orl==null||x.close==null)return;if(T5S.stk==='mtf'&&x.mtf==null)return;
+  rows.forEach(x=>{if(x.orh==null||x.orl==null||x.close==null||x.close<50)return;if(T5S.stk==='mtf'&&x.mtf==null)return;
     const p=ipPlan(x);if(!p.trig||/target 1/.test(p.st))return;const side=x.close>=p.eB?'BUY':'SELL';if(T5S.side!=='both'&&T5S.side!==side.toLowerCase())return;
     const bars=bkBars(x.symbol),cs=bars&&bars.c?bars.c.filter(v=>v!=null&&isFinite(v)):null,rk=cs&&cs.length>3?rkJS(cs,cs[cs.length-1]*pct/100):null,buy=side==='BUY';
     const ok=rk?(buy?rk.dir===1:rk.dir===-1)&&rk.n>=2:null;if(ok===false)return;
