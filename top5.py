@@ -15,6 +15,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 PICK_FROM, PICK_UNTIL, DAY_END = "09:30", "10:30", "15:15"
 RENKO_PCT = 0.2          # Renko brick = 0.2% of the price (3-minute candles)
 KEEP_DAYS = 40
+MIN_PRICE = 50           # penny stocks are skipped: one price tick is a big move there and some barely trade
 
 
 def _ok(v):
@@ -82,7 +83,7 @@ def pick_top5(df, bars, signal_label):
     for r in df.to_dict("records"):
         sym, p = r["symbol"], r.get("close")
         b = bars.get(sym)
-        if b is None or not len(b) or not _ok(p):
+        if b is None or not len(b) or not _ok(p) or p < MIN_PRICE:
             continue
         pl = plan(r)
         if not pl:
