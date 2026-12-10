@@ -75,6 +75,17 @@ def universe():
     return large, mid
 
 
+def close_of(data, t):
+    """The Close column of one ticker, whether Yahoo returned one table per ticker or a single one."""
+    if isinstance(data.columns, pd.MultiIndex):
+        lv0 = data.columns.get_level_values(0)
+        if t in lv0:
+            return data[t]["Close"]
+        cl = data["Close"]
+        return cl[t] if t in cl.columns else cl.iloc[:, 0]
+    return data["Close"]
+
+
 def fetch_closes(symbols, start, end, chunk=100):
     """{symbol: pandas Series of daily closes} from Yahoo (.NS). Symbols that fail are left out."""
     import yfinance as yf
@@ -89,7 +100,7 @@ def fetch_closes(symbols, start, end, chunk=100):
             continue
         for s, t in zip(part, tk):
             try:
-                c = (data[t] if len(tk) > 1 else data)["Close"].dropna()
+                c = close_of(data, t).dropna()
                 if len(c):
                     out[s] = c
             except Exception:
@@ -157,6 +168,7 @@ def build(closes, large, mid, asof, capital):
 
 def attach_prices(pf, closes, bench, asof):
     a = pd.Timestamp(asof)
+    print(f"Picks: {len(pf['picks'])} (large {sum(p['cap'] == 'Large' for p in pf['picks'])}, mid {sum(p['cap'] == 'Mid' for p in pf['picks'])}), invested Rs {sum(p['invested'] for p in pf['picks']):,.0f}; Nifty 50 prices: {'yes' if bench is not None else 'NO'}")
     for p in pf["picks"]:
         c = closes.get(p["symbol"])
         if c is None:
