@@ -291,6 +291,7 @@ RENKO_BRICK = {"NIFTY": 25, "SENSEX": 80}      # fixed Renko brick in index poin
 
 BE_FRAC = 0.5     # once a trade gains half the stop distance (18 of 36 points) the stop moves up to the entry price
 
+TIME_EXIT = "14:45"      # every open options trade is closed at the premium of the first scan at or after this time
 LADDER = ("Active", "T1 hit", "T2 hit", "T3 hit", "T4 hit")
 
 
@@ -311,6 +312,9 @@ def step_ladder(g, p, hm, sell):
     else:
         g["high"] = max(g.get("high") or p, p)
     if not is_open(g):
+        return
+    if hm >= TIME_EXIT:
+        g["status"], g["exit_at"], g["exit_price"] = "Exit at 2:45 pm", hm, p
         return
     if g["status"] == "Active" and not g.get("be_hit"):
         risk = abs(g["entry"] - g["stop"])

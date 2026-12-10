@@ -50,6 +50,7 @@ function cStep(g,sg,p,hm){const fav=v=>p*sg>=v*sg,adv=v=>p*sg<=v*sg;g.now=p;cons
   if(g.t4==null){if(st==='T3 hit')return;
     if(fav(g.t3)){g.status='T3 hit';g.t3_at=hm;g.exit_price=g.t3}else if(fav(g.t2)&&st!=='T2 hit'){g.status='T2 hit';g.t2_at=hm}else if(fav(g.t1)&&st==='Active'){g.status='T1 hit';g.t1_at=hm}
     else if(adv(g.stop)&&st==='Active'){g.status='Stop hit';g.stop_at=hm;g.exit_price=g.stop}else if(st==='T1 hit'&&adv(g.entry)){g.status='Closed at entry';g.exit_at=hm;g.exit_price=g.entry}else if(st==='T2 hit'&&adv(g.t1)){g.status='Closed at T1';g.exit_at=hm;g.exit_price=g.t1}return}
+  if(hm>='23:15'){g.status='Exit at 11:15 pm';g.exit_at=hm;g.exit_price=p;return}
   if(st==='Active'&&!g.be_hit&&g.be!=null&&fav(g.be))g.be_hit=true;
   if(fav(g.t4)){g.status='T4 hit';g.t4_at=hm;g.exit_price=g.t4}else if(fav(g.t3)&&st!=='T3 hit'){g.status='T3 hit';g.t3_at=hm}else if(fav(g.t2)&&(st==='Active'||st==='T1 hit')){g.status='T2 hit';g.t2_at=hm}else if(fav(g.t1)&&st==='Active'){g.status='T1 hit';g.t1_at=hm}
   else if(st==='Active'&&g.be_hit&&adv(g.entry)){g.status='Closed at entry';g.exit_at=hm;g.exit_price=g.entry}

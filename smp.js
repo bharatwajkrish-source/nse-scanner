@@ -75,7 +75,8 @@
     var o=btn.textContent;btn.textContent='Making…';
     setTimeout(function(){
       try{
-        var cv=draw(t);
+        var cv=null;try{if(t.dataset&&t.dataset.shareFn&&window[t.dataset.shareFn])cv=window[t.dataset.shareFn]()}catch(e){cv=null}
+        cv=cv||draw(t);
         cv.toBlob(function(bl){
           btn.textContent=o;if(!bl){alert('Could not make the image');return}
           var name='smp-table-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png',f;

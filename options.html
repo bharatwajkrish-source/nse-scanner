@@ -212,6 +212,7 @@ const sellAt=g=>g.exit_at||g.t5_at||g.stop_at||g.t3_at||'',isClosed=g=>g.exit_pr
 
 const TP=Object.assign({sl:36,t1:36,t2:54,t3:72,t4:108,t5:144,be:18},rd('tpts')),TPD={sl:36,t1:36,t2:54,t3:72,t4:108,t5:144,be:18},tpCustom=()=>Object.keys(TPD).some(k=>+TP[k]!==TPD[k]);
 function jsStep(g,sg,p,hm){g.now=p;g.high=sg>0?Math.max(g.high==null?p:g.high,p):Math.min(g.high==null?p:g.high,p);const R=['Active','T1 hit','T2 hit','T3 hit','T4 hit'],rank=R.indexOf(g.status);if(rank<0)return;
+  if(hm>='14:45'){g.status='Exit at 2:45 pm';g.exit_at=hm;g.exit_price=p;return}
   if(rank===0&&!g.be_hit&&(p-g.entry)*sg>=TP.be)g.be_hit=true;
   const ts=[g.t1,g.t2,g.t3,g.t4,g.t5];let lv=0;ts.forEach((t,i)=>{if(p*sg>=t*sg)lv=i+1});
   if(lv>=5){g.status='T5 hit';g.t5_at=hm;g.exit_price=g.t5}else if(lv>rank){g.status='T'+lv+' hit';g['t'+lv+'_at']=hm}

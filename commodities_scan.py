@@ -198,6 +198,7 @@ RENKO_PCT = 0.001          # Renko brick = 0.1% of the price, for any commodity 
 RENKO_BRICK = {"GOLD": 100, "GOLDM": 100, "GOLDPETAL": 10, "SILVER": 150, "SILVERM": 150}      # fixed brick in price points
 COOLDOWN_MIN = 15          # Trend-break and Renko: no new entry within 15 minutes of the last one
 LAST_ENTRY = "23:00"
+OPT_TIME_EXIT = "23:15"      # commodity options: every open trade is closed at the premium of the first scan at or after 11:15 pm
 OPT_LAST_ENTRY = "23:00"     # commodity options: no new trade after 11 pm (any tracker)
 
 
@@ -241,6 +242,9 @@ def step_leg(g, side, p, hm):
             g["status"], g["exit_at"], g["exit_price"] = "Closed at entry", hm, g["entry"]
         elif st == "T2 hit" and adv(g["t1"]):
             g["status"], g["exit_at"], g["exit_price"] = "Closed at T1", hm, g["t1"]
+        return
+    if hm >= OPT_TIME_EXIT:
+        g["status"], g["exit_at"], g["exit_price"] = "Exit at 11:15 pm", hm, p
         return
     if st == "Active" and not g.get("be_hit") and (p - g["entry"]) * sg >= abs(g["entry"] - g["stop"]) * OPT_BE_FRAC:
         g["be_hit"] = True      # gained half the stop distance: the stop moves up to the entry price
