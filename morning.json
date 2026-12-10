@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-10T08:12:35+05:30",
- "now_ist": "10/12/2026, 08:12:35",
+ "updated": "2026-12-10T08:30:00+05:30",
+ "now_ist": "10/12/2026, 08:30:00",
  "items": [
   {
    "label": "S&P 500",
@@ -85,10 +85,10 @@
    "use": [
     "opt"
    ],
-   "price": 59607.07,
+   "price": 59636.77,
    "prev": 59354.99,
-   "chg": 0.42,
-   "time": "10 Dec 07:55"
+   "chg": 0.47,
+   "time": "10 Dec 08:05"
   },
   {
    "label": "Hang Seng (HK)",
@@ -96,10 +96,10 @@
    "use": [
     "opt"
    ],
-   "price": 22467.81,
+   "price": 22452.1,
    "prev": 22443.29,
-   "chg": 0.11,
-   "time": "10 Dec 07:55"
+   "chg": 0.04,
+   "time": "10 Dec 08:10"
   },
   {
    "label": "Brent crude",
@@ -108,10 +108,10 @@
     "opt",
     "com"
    ],
-   "price": 87.61,
-   "prev": 87.61,
+   "price": 87.49,
+   "prev": 87.49,
    "chg": 0.0,
-   "time": "10 Dec 08:00"
+   "time": "10 Dec 08:10"
   },
   {
    "label": "WTI crude",
@@ -119,10 +119,10 @@
    "use": [
     "com"
    ],
-   "price": 81.76,
-   "prev": 81.76,
+   "price": 81.63,
+   "prev": 81.63,
    "chg": 0.0,
-   "time": "10 Dec 08:00"
+   "time": "10 Dec 08:15"
   },
   {
    "label": "Gold (COMEX)",
@@ -130,10 +130,10 @@
    "use": [
     "com"
    ],
-   "price": 3795.1,
-   "prev": 3794.1,
-   "chg": 0.03,
-   "time": "10 Dec 08:00"
+   "price": 3794.8,
+   "prev": 3794.8,
+   "chg": 0.0,
+   "time": "10 Dec 08:15"
   },
   {
    "label": "Silver (COMEX)",
@@ -141,10 +141,10 @@
    "use": [
     "com"
    ],
-   "price": 45.47,
-   "prev": 45.47,
+   "price": 45.45,
+   "prev": 45.45,
    "chg": 0.0,
-   "time": "10 Dec 08:00"
+   "time": "10 Dec 08:15"
   },
   {
    "label": "Natural gas",
@@ -155,7 +155,7 @@
    "price": 3.69,
    "prev": 3.69,
    "chg": 0.0,
-   "time": "10 Dec 08:00"
+   "time": "10 Dec 08:15"
   },
   {
    "label": "Copper",
@@ -166,7 +166,7 @@
    "price": 5.59,
    "prev": 5.59,
    "chg": 0.0,
-   "time": "10 Dec 08:00"
+   "time": "10 Dec 08:15"
   },
   {
    "label": "Dollar index",
@@ -175,10 +175,10 @@
     "opt",
     "com"
    ],
-   "price": 104.68,
-   "prev": 104.68,
-   "chg": 0.0,
-   "time": "10 Dec 08:00"
+   "price": 104.67,
+   "prev": 104.67,
+   "chg": -0.0,
+   "time": "10 Dec 08:15"
   },
   {
    "label": "USD / INR",
@@ -190,7 +190,7 @@
    "price": 92.43,
    "prev": 92.54,
    "chg": -0.12,
-   "time": "10 Dec 07:20"
+   "time": "10 Dec 08:25"
   },
   {
    "label": "India VIX",
@@ -205,6 +205,6 @@
   }
  ],
  "warnings": [
-  "Fyers said: {'message': 'Please provide valid token', 'code': -15, 's': 'error'} (token expired?)"
+  "Fyers: Invalid leading whitespace, reserved character(s), or return character(s) in hea"
  ]
 }
