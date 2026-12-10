@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-10T16:05:52+05:30",
- "now_ist": "10/12/2026, 16:05:52",
+ "updated": "2026-12-10T16:10:57+05:30",
+ "now_ist": "10/12/2026, 16:10:57",
  "items": [
   {
    "label": "S&P 500",
@@ -41,10 +41,10 @@
    "use": [
     "opt"
    ],
-   "price": 10931.71,
+   "price": 10930.11,
    "prev": 10978.2,
-   "chg": -0.42,
-   "time": "10 Dec 15:50"
+   "chg": -0.44,
+   "time": "10 Dec 15:55"
   },
   {
    "label": "DAX (Germany)",
@@ -52,10 +52,10 @@
    "use": [
     "opt"
    ],
-   "price": 25822.39,
+   "price": 25834.55,
    "prev": 25975.26,
-   "chg": -0.59,
-   "time": "10 Dec 15:50"
+   "chg": -0.54,
+   "time": "10 Dec 15:55"
   },
   {
    "label": "CAC 40 (France)",
@@ -63,10 +63,10 @@
    "use": [
     "opt"
    ],
-   "price": 8338.25,
+   "price": 8340.37,
    "prev": 8375.78,
-   "chg": -0.45,
-   "time": "10 Dec 15:50"
+   "chg": -0.42,
+   "time": "10 Dec 15:55"
   },
   {
    "label": "Euro Stoxx 50",
@@ -74,10 +74,10 @@
    "use": [
     "opt"
    ],
-   "price": 6171.67,
+   "price": 6174.61,
    "prev": 6210.3,
-   "chg": -0.62,
-   "time": "10 Dec 15:50"
+   "chg": -0.57,
+   "time": "10 Dec 15:55"
   },
   {
    "label": "Nikkei (Japan)",
@@ -108,10 +108,10 @@
     "opt",
     "com"
    ],
-   "price": 90.41,
+   "price": 90.24,
    "prev": 89.7,
-   "chg": 0.79,
-   "time": "10 Dec 15:55"
+   "chg": 0.6,
+   "time": "10 Dec 16:10"
   },
   {
    "label": "WTI crude",
@@ -119,10 +119,10 @@
    "use": [
     "com"
    ],
-   "price": 82.57,
+   "price": 82.58,
    "prev": 82.01,
-   "chg": 0.68,
-   "time": "10 Dec 15:55"
+   "chg": 0.7,
+   "time": "10 Dec 16:00"
   },
   {
    "label": "Gold (COMEX)",
@@ -130,10 +130,10 @@
    "use": [
     "com"
    ],
-   "price": 3796.2,
+   "price": 3792.4,
    "prev": 3801.8,
-   "chg": -0.15,
-   "time": "10 Dec 15:55"
+   "chg": -0.25,
+   "time": "10 Dec 16:00"
   },
   {
    "label": "Silver (COMEX)",
@@ -141,10 +141,10 @@
    "use": [
     "com"
    ],
-   "price": 45.57,
+   "price": 45.49,
    "prev": 45.47,
-   "chg": 0.23,
-   "time": "10 Dec 15:55"
+   "chg": 0.04,
+   "time": "10 Dec 16:00"
   },
   {
    "label": "Natural gas",
@@ -154,8 +154,8 @@
    ],
    "price": 3.64,
    "prev": 3.65,
-   "chg": -0.11,
-   "time": "10 Dec 15:55"
+   "chg": -0.27,
+   "time": "10 Dec 16:00"
   },
   {
    "label": "Copper",
@@ -165,8 +165,8 @@
    ],
    "price": 5.63,
    "prev": 5.58,
-   "chg": 0.89,
-   "time": "10 Dec 15:55"
+   "chg": 0.87,
+   "time": "10 Dec 16:00"
   },
   {
    "label": "Dollar index",
@@ -175,10 +175,10 @@
     "opt",
     "com"
    ],
-   "price": 104.76,
+   "price": 104.79,
    "prev": 104.65,
-   "chg": 0.11,
-   "time": "10 Dec 15:55"
+   "chg": 0.13,
+   "time": "10 Dec 16:00"
   },
   {
    "label": "USD / INR",
