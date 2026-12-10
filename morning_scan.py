@@ -33,10 +33,10 @@ EXTRA_GIFT = os.environ.get("GIFT_SYMBOL", "").strip()          # optional: put 
 FYERS = [("India VIX", "NSE:INDIAVIX-INDEX", "India", ["opt"])]
 
 
-def yahoo_items(warn):
+def yahoo_items(warn, rows=None):
     import yfinance as yf
     out = []
-    for label, sym, grp, use in YAHOO:
+    for label, sym, grp, use in (rows or YAHOO):
         try:
             dd = yf.download(sym, period="10d", interval="1d", progress=False, auto_adjust=False)
             if hasattr(dd.columns, "get_level_values") and dd.columns.nlevels > 1:
@@ -119,7 +119,10 @@ def main():
     except Exception as e:
         warn.append(f"Fyers items failed: {str(e)[:80]}")
         items = []
-    items += yahoo_items(warn)
+    rows = list(YAHOO)
+    if not any(i.get("label") == "India VIX" for i in items):      # Fyers token expired or symbol missing: Yahoo's India VIX instead
+        rows.append(("India VIX", "^INDIAVIX", "India", ["opt"]))
+    items += yahoo_items(warn, rows)
     now = datetime.now(IST)
     if not items:
         print("ERROR: nothing received - nothing saved")
