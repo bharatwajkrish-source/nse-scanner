@@ -163,6 +163,19 @@ def build(closes, large, mid, asof, capital):
         qty = int(math.floor(capital * wt / px))
         picks.append(dict(rank=k, symbol=s, name=nm, cap=cap, ret1m=round(r, 2), buy=round(px, 2), weight=round(wt * 100, 2),
                           alloc=round(capital * wt, 2), qty=qty, invested=round(qty * px, 2)))
+    # Whole shares leave some cash over (and a very dear share can get 0 qty). Use it: buy one more share of the
+    # pick that is furthest below its target, as long as it fits and the pick stays within the 20% cap.
+    cash = capital - sum(p["qty"] * p["buy"] for p in picks)
+    while True:
+        ok = [p for p in picks if p["buy"] <= cash + 1e-9 and (p["qty"] + 1) * p["buy"] <= capital * MAX_WEIGHT + 1e-9]
+        if not ok:
+            break
+        p = min(ok, key=lambda q: q["qty"] * q["buy"] / max(q["alloc"], 1))
+        p["qty"] += 1
+        cash -= p["buy"]
+    for p in picks:
+        p["invested"] = round(p["qty"] * p["buy"], 2)
+        p["weight"] = round(p["invested"] / capital * 100, 2)
     return picks
 
 
