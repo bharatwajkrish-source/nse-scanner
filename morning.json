@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-10T16:46:37+05:30",
- "now_ist": "10/12/2026, 16:46:37",
+ "updated": "2026-12-10T16:52:01+05:30",
+ "now_ist": "10/12/2026, 16:52:01",
  "items": [
   {
    "label": "S&P 500",
@@ -41,10 +41,10 @@
    "use": [
     "opt"
    ],
-   "price": 10946.5,
+   "price": 10949.28,
    "prev": 10978.2,
-   "chg": -0.29,
-   "time": "10 Dec 16:30"
+   "chg": -0.26,
+   "time": "10 Dec 16:35"
   },
   {
    "label": "DAX (Germany)",
@@ -52,21 +52,10 @@
    "use": [
     "opt"
    ],
-   "price": 25841.57,
+   "price": 25835.57,
    "prev": 25975.26,
-   "chg": -0.51,
-   "time": "10 Dec 16:30"
-  },
-  {
-   "label": "CAC 40 (France)",
-   "group": "European markets",
-   "use": [
-    "opt"
-   ],
-   "price": 8343.8,
-   "prev": 8375.78,
-   "chg": -0.38,
-   "time": "10 Dec 16:30"
+   "chg": -0.54,
+   "time": "10 Dec 16:35"
   },
   {
    "label": "Euro Stoxx 50",
@@ -74,10 +63,10 @@
    "use": [
     "opt"
    ],
-   "price": 6178.01,
+   "price": 6178.5,
    "prev": 6210.3,
-   "chg": -0.52,
-   "time": "10 Dec 16:30"
+   "chg": -0.51,
+   "time": "10 Dec 16:35"
   },
   {
    "label": "Nikkei (Japan)",
@@ -108,10 +97,10 @@
     "opt",
     "com"
    ],
-   "price": 89.97,
+   "price": 89.9,
    "prev": 89.7,
-   "chg": 0.3,
-   "time": "10 Dec 16:30"
+   "chg": 0.22,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "WTI crude",
@@ -119,10 +108,10 @@
    "use": [
     "com"
    ],
-   "price": 82.18,
+   "price": 82.09,
    "prev": 82.01,
-   "chg": 0.21,
-   "time": "10 Dec 16:35"
+   "chg": 0.1,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "Gold (COMEX)",
@@ -130,10 +119,10 @@
    "use": [
     "com"
    ],
-   "price": 3799.5,
+   "price": 3804.2,
    "prev": 3801.8,
-   "chg": -0.06,
-   "time": "10 Dec 16:35"
+   "chg": 0.06,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "Silver (COMEX)",
@@ -141,10 +130,10 @@
    "use": [
     "com"
    ],
-   "price": 45.6,
+   "price": 45.75,
    "prev": 45.47,
-   "chg": 0.28,
-   "time": "10 Dec 16:35"
+   "chg": 0.62,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "Natural gas",
@@ -152,10 +141,10 @@
    "use": [
     "com"
    ],
-   "price": 3.62,
+   "price": 3.61,
    "prev": 3.65,
-   "chg": -0.79,
-   "time": "10 Dec 16:35"
+   "chg": -1.01,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "Copper",
@@ -163,10 +152,10 @@
    "use": [
     "com"
    ],
-   "price": 5.63,
+   "price": 5.64,
    "prev": 5.58,
-   "chg": 0.92,
-   "time": "10 Dec 16:35"
+   "chg": 1.14,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "Dollar index",
@@ -177,8 +166,8 @@
    ],
    "price": 104.76,
    "prev": 104.65,
-   "chg": 0.11,
-   "time": "10 Dec 16:35"
+   "chg": 0.1,
+   "time": "10 Dec 05:30"
   },
   {
    "label": "USD / INR",
@@ -205,6 +194,7 @@
   }
  ],
  "warnings": [
-  "Fyers: Invalid leading whitespace, reserved character(s), or return character(s) in hea"
+  "Fyers: Invalid leading whitespace, reserved character(s), or return character(s) in hea",
+  "CAC 40 (France): no daily data"
  ]
 }
