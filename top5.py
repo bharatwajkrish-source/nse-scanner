@@ -1,6 +1,6 @@
 """Paper trades of the "Top 5 stocks triggered now" list.
 
-Three rounds a day: the first scan after 09:30, after 11:00 and after 13:00 IST (each within an hour) pick the five best
+Four lists a day (the fourth, "trig", takes the first five stocks to break their opening range, each one the moment it triggers, 09:30 to 14:00): the first scan after 09:30, after 11:00 and after 13:00 IST (each within an hour) pick the five best
 triggered stocks and freeze them as paper trades. The rounds are tracked separately so they can be compared.
 Each later scan walks the 3-minute candles since the entry and moves the trailing stop:
     BUY : T1 -> stop to entry, T2 -> stop to T1, T3 -> stop to T2, T4 closes the trade (SELL mirrored)
@@ -14,6 +14,7 @@ from datetime import datetime, timezone, timedelta
 IST = timezone(timedelta(hours=5, minutes=30))
 PICK_FROM, PICK_UNTIL, DAY_END = "09:30", "10:30", "15:15"
 RENKO_PCT = 0.2          # Renko brick = 0.2% of the price (3-minute candles)
+TRIG_FROM, TRIG_UNTIL = "09:30", "14:00"   # the "Triggered 5" list can take in a stock until 2 pm
 KEEP_DAYS = 40
 MAX_STOP_PCT = 3.0       # intraday picks whose stop is more than this % away from the entry are skipped
 MAX_PRICE = 1000         # shares dearer than this are skipped too (too few shares for a small fund)
@@ -127,6 +128,53 @@ def pick_top5(df, bars, signal_label, stats=None):
     return out[:5]
 
 
+def pick_triggered(df, bars, today, stats=None, n=5):
+    """The first five stocks to break their opening range today (the intraday plan trigger, same rule as the Day P&L table).
+    Trigger = the first 3-minute candle from 09:30 whose close is at or above the range high +0.1% (BUY) or at or below the
+    range low -0.1% (SELL). Entry = that candle's close, stop = the plan's stop, targets 1.5R / 2R / 2.5R / 3R from the entry.
+    Earliest trigger first; same minute: higher relative volume first."""
+    st = stats if stats is not None else {}
+    st.update(scanned=0, triggered=0)
+    out = []
+    for r in df.to_dict("records"):
+        sym, p = r["symbol"], r.get("close")
+        b = bars.get(sym)
+        if b is None or not len(b) or not _ok(p) or p < MIN_PRICE or p > MAX_PRICE:
+            continue
+        pl = plan(r)
+        if not pl:
+            continue
+        st["scanned"] += 1
+        day = b[b.index.strftime("%Y-%m-%d") == today]
+        hit = None
+        for idx, row in day.iterrows():
+            hm = idx.strftime("%H:%M")
+            if hm < "09:30":
+                continue
+            c = float(row["Close"])
+            if c >= pl["eB"]:
+                hit = ("BUY", hm, c, pl["sB"])
+                break
+            if c <= pl["eS"]:
+                hit = ("SELL", hm, c, pl["sS"])
+                break
+        if not hit:
+            continue
+        side, hm, ent, sl = hit
+        R = abs(ent - sl)
+        if not R or R / ent * 100 > MAX_STOP_PCT:
+            continue
+        st["triggered"] += 1
+        sg = 1 if side == "BUY" else -1
+        tg = [ent + sg * m * R for m in (1.5, 2, 2.5, 3)]
+        rv = r.get("rvol") if _ok(r.get("rvol")) else 0
+        out.append(dict(sym=sym, side=side, score=0, rvol=rv, price=ent, trig=round(ent, 2), stop=round(sl, 2),
+                        t=[round(x, 2) for x in tg], mtf=r.get("mtf") if _ok(r.get("mtf")) else None,
+                        renko=None, fresh=True, checks=0, last=hm))
+    out.sort(key=lambda o: (o["last"], -o["rvol"]))
+    return out[:n] if n else out
+
+
 def step(tr, bars):
     """Walk the candles after tr['last']; conservative: when a candle touches the stop and a target, the stop counts first."""
     if tr.get("exit") is not None:
@@ -175,7 +223,7 @@ def _trades(picks, hm):
 
 
 def update_top5(path, df, bars, signal_label, now=None):
-    """Three separate rounds per day (09:30, 11:00, 13:00): each freezes its own Top 5 and is tracked on its own."""
+    """Rounds per day: 09:30, 11:00 and 13:00 freeze five stocks at once; "trig" (Triggered 5) adds stocks as they trigger until it holds five. Each is tracked on its own."""
     now = now or datetime.now(IST)
     today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
     j = {"v": 2, "days": {}}
@@ -199,6 +247,19 @@ def update_top5(path, df, bars, signal_label, now=None):
                 rounds[rid] = {"time": hm, "trades": _trades(picks, hm), **stats}
                 print(f"Top 5 paper trades round {rid} picked at {hm}: "
                       f"{', '.join(p['sym'] + ' ' + p['side'] for p in picks) or 'none passed'}")
+        if TRIG_FROM <= hm <= TRIG_UNTIL:                  # "Triggered 5": stocks join the list the moment they trigger, until 5 are in
+            tr = rounds.setdefault("trig", {"time": hm, "trades": []})
+            if len(tr["trades"]) < 5:
+                stats = {}
+                allp = pick_triggered(df, bars, today, stats, n=None)
+                have = {x["symbol"] for x in tr["trades"]}
+                new = [p for p in allp if p["sym"] not in have][:5 - len(tr["trades"])]
+                for p in new:
+                    tr["trades"] += _trades([p], p["last"])
+                    tr["trades"][-1]["pos"] = len(tr["trades"]) - 1
+                tr.update(stats)
+                if new:
+                    print(f"Triggered 5: added {', '.join(p['sym'] + ' ' + p['side'] + ' ' + p['last'] for p in new)}")
     for rd in rounds.values():
         for tr in rd["trades"]:
             b = bars.get(tr["symbol"])
