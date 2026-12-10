@@ -25,7 +25,8 @@ N500_FILE = "ind_nifty500list.csv"
 HOLD_DAYS = 30            # the paper test runs for 30 calendar days from the start date
 PER_SIDE = 5              # top 5 large cap + top 5 mid cap
 MAX_WEIGHT = 0.20         # no stock gets more than 20% of the money
-MIN_PRICE = 20.0
+MIN_PRICE = 50.0          # only stocks priced Rs 50 to Rs 1500 on the start date
+MAX_PRICE = 1500.0
 
 
 def load_list(fname, local=None, min_n=20):
@@ -128,7 +129,7 @@ def pick_top(closes, names, asof, n=PER_SIDE):
         if c is None:
             continue
         r = one_month_return(c, asof)
-        if r and r[0] >= MIN_PRICE:
+        if r and MIN_PRICE <= r[0] <= MAX_PRICE:
             rows.append((r[2], s, nm, r[0]))
     rows.sort(reverse=True)
     return rows[:n]
