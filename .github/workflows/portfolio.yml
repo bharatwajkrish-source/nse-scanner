@@ -1,0 +1,48 @@
+name: Portfolio scan
+on:
+  schedule:
+    - cron: "45 10 * * 1-5"      # 4:15 PM IST, after the market closes
+  workflow_dispatch:
+    inputs:
+      asof:
+        description: "Start date of the 30-day test (the day the stocks are bought at the close)"
+        default: "2026-12-01"
+      rebuild:
+        description: "Rank again and start a NEW portfolio (tick only to restart the test)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: portfolio
+jobs:
+  portfolio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Build or update the portfolio
+        env:
+          ASOF: ${{ github.event.inputs.asof || '2026-12-01' }}
+          REBUILD: ${{ github.event.inputs.rebuild }}
+        run: |
+          ARGS="--out portfolio.json --asof $ASOF"
+          [ "$REBUILD" = "true" ] && ARGS="$ARGS --rebuild"
+          python portfolio_scan.py $ARGS
+          git config user.name "scanner-bot"
+          git config user.email "bot@users.noreply.github.com"
+          cp portfolio.json /tmp/portfolio.json
+          for i in 1 2 3 4; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/portfolio.json portfolio.json
+            git add portfolio.json
+            git diff --staged --quiet && break
+            git commit -m "Update portfolio [skip ci]"
+            git push && break
+            sleep 6
+          done
