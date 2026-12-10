@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMP SCANNERS - Portfolio</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1f4d"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#6b6b6b;--card:#f4f4f2;--bd:#ddd;--up:#0a7a3d;--dn:#c0392b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--card:#1f1f1f;--bd:#333;--up:#3ddc84;--dn:#ff6b5e}}
+body{margin:0 auto;max-width:860px;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 6px}#up{color:var(--mut);font-size:13px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px;scroll-margin-top:56px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.up{color:var(--up);font-weight:600}.dn{color:var(--dn);font-weight:600}.mut{color:var(--mut);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin:8px 0}.grid div{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}.grid b{display:block;font-size:16px}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;color:#fff;background:#777}.tag.L{background:#1d4ed8}.tag.M{background:#b45309}
+input,select{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:6px;font:inherit}input{width:100px}
+button{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:6px 0}.row label{display:block;font-size:12px;color:var(--mut)}
+#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--bd);margin-top:3px;min-width:60px}.bar i{display:block;height:100%;border-radius:3px;background:var(--up)}
+.del{color:var(--dn);border-color:var(--dn);padding:3px 9px}
+</style><link rel="stylesheet" href="smp.css"><script src="smp.js" defer></script></head><body>
+<div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Prices can be late or wrong. Check everything yourself.</div>
+<h1>Portfolio: last month's best stocks</h1><div id="up">Loading…</div>
+<div id="nav"><button data-go="sum">Summary</button><button data-go="top">Top 10 list</button><button data-go="hold">My portfolio</button><button data-go="chart">Chart</button><button data-go="how">How it works</button></div>
+<div class="card" id="sum"></div>
+<div class="card" id="top"></div>
+<div class="card" id="hold"></div>
+<div class="card" id="chart"></div>
+<div class="card" id="how"><h2>How it works</h2>
+<ul>
+<li><b>Top 10 list</b> (kept separate, never edited): on the start date the 1-month return of every <b>Nifty 100</b> (large cap) and <b>Nifty Midcap 150</b> (mid cap) stock is worked out. The <b>5 best large caps and the 5 best mid caps</b> are the list. The list shows how they did over the next 30 days, so you can see whether last month's winners keep winning.</li>
+<li><b>Portfolio</b>: Rs 1,00,000 is shared between the 10 by performance: a bigger 1-month return gets a bigger share, and no stock gets more than 20%. Each stock is bought at the close of the start date; the leftover is cash.</li>
+<li><b>Add / Delete</b>: add any NSE stock with your own quantity and buy price, or delete one. Your changes are saved in this browser only; the Top 10 list is not touched. <b>Reset</b> brings back the original portfolio.</li>
+<li><b>Prices</b> are the daily close, updated every evening after the market closes (and live from the stock scanner's data when it has the stock).</li>
+</ul></div>
+<script>
+const $=id=>document.getElementById(id),RAWB='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/';
+const f=(n,d=2)=>n==null||!isFinite(n)?'-':Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}),
+ sg=(n,d=2)=>n==null||!isFinite(n)?'-':(n>0?'+':'')+f(n,d),cl=n=>n>0?'up':n<0?'dn':'',rs=n=>n==null||!isFinite(n)?'-':(n<0?'-':n>0?'+':'')+'₹'+f(Math.abs(n),0);
+const rd=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'))}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let PF=null,LIVE={},ST=rd('pfx',{del:[],add:[]});if(!Array.isArray(ST.del))ST.del=[];if(!Array.isArray(ST.add))ST.add=[];
+const jget=n=>fetch(RAWB+n+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch(n+'?'+Date.now()).then(r=>r.json()));
+function load(){return Promise.all([jget('portfolio.json').catch(()=>null),jget('results.json').catch(()=>null)]).then(([p,r])=>{PF=p;LIVE={};if(r&&r.rows)r.rows.forEach(x=>{const v=x.f_ltp||x.close;if(v)LIVE[x.symbol]={px:+v,date:x.date||''}});draw()})}
+const todayS=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const daysBetween=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+function price(sym,pick){const l=LIVE[sym],c=pick&&pick.close!=null?{px:pick.close,date:pick.close_date||''}:null;
+  if(l&&(!c||l.date>=c.date))return l.px;return c?c.px:null}
+function lastOnOrBefore(cl,d){let v=null;(cl||[]).forEach(x=>{if(x[0]<=d)v=x[1]});return v}
+function holdings(){const base=PF.picks.filter(p=>!ST.del.includes(p.symbol)).map(p=>({symbol:p.symbol,name:p.name,cap:p.cap,qty:p.qty,buy:p.buy,pick:p,added:false}));
+  const add=ST.add.filter(a=>!ST.del.includes(a.symbol)||true).map(a=>({symbol:a.symbol,name:a.symbol,cap:a.cap,qty:a.qty,buy:a.buy,pick:null,added:true,date:a.date}));
+  const m={};base.forEach(h=>m[h.symbol]=h);add.forEach(h=>{m[h.symbol]=h});return Object.values(m).map(h=>{h.now=price(h.symbol,h.pick);return h})}
+function draw(){
+  if(!PF||!PF.picks){$('up').textContent='No portfolio.json yet: run the "Portfolio scan" action once (see the guide).';['sum','top','hold','chart'].forEach(i=>$(i).style.display='none');return}
+  $('up').textContent='Start '+PF.asof+' · 30-day test ends '+PF.end+' · prices updated '+(PF.updated||'').slice(0,16).replace('T',' ')+' UTC';
+  const td=todayS(),last=td<PF.end?td:PF.end,dayN=Math.max(0,daysBetween(PF.asof,td)),fin=td>=PF.end,cap=PF.capital||100000;
+  const H=holdings(),inv=H.reduce((a,h)=>a+h.qty*h.buy,0),val=H.reduce((a,h)=>a+h.qty*(h.now==null?h.buy:h.now),0),cash=cap-inv,tot=val+cash,pl=tot-cap;
+  const b=PF.bench&&PF.bench.closes||[],bpct=b.length>1?(lastOnOrBefore(b,last)/b[0][1]-1)*100:null;
+  $('sum').innerHTML=`<h2>Summary ${fin?'(30 days finished: final result)':'(day '+Math.min(dayN,30)+' of 30, '+Math.max(0,30-dayN)+' days left)'}</h2>
+  <div class="grid"><div>Capital<b>₹${f(cap,0)}</b></div><div>Invested<b>₹${f(inv,0)}</b></div><div>Cash left<b class="${cash<0?'dn':''}">₹${f(cash,0)}</b></div><div>Value now<b>₹${f(tot,0)}</b></div>
+  <div>Profit / loss<b class="${cl(pl)}">${rs(pl)}</b></div><div>Return<b class="${cl(pl)}">${sg(pl/cap*100)}%</b></div><div>Nifty 50 same period<b class="${cl(bpct)}">${bpct==null?'-':sg(bpct)+'%'}</b></div><div>Beat Nifty by<b class="${cl(bpct==null?null:pl/cap*100-bpct)}">${bpct==null?'-':sg(pl/cap*100-bpct)+'%'}</b></div></div>
+  <div class="mut">${cash<0?'Your additions use more than the Rs 1,00,000 capital (cash is negative). ':''}Return is on the Rs ${f(cap,0)} capital.</div>`;
+  // top 10 list (fixed)
+  const T=PF.picks.map(p=>{const now=price(p.symbol,p),end=PF.end<=td?lastOnOrBefore(p.closes,PF.end):now;return Object.assign({},p,{now,since:p.buy&&end!=null?(end/p.buy-1)*100:null})});
+  const avg=c=>{const a=T.filter(x=>x.cap===c&&x.since!=null);return a.length?a.reduce((s,x)=>s+x.since,0)/a.length:null};
+  const mx=Math.max(1,...T.map(x=>Math.abs(x.since||0)));
+  $('top').innerHTML=`<h2>Top 10 list: best 1-month stocks on ${PF.asof}</h2><div class="mut">5 best large caps (Nifty 100) + 5 best mid caps (Nifty Midcap 150). ${fin?'Final 30-day result.':'Result so far.'} Large cap average <b class="${cl(avg('Large'))}">${avg('Large')==null?'-':sg(avg('Large'))+'%'}</b> · Mid cap average <b class="${cl(avg('Mid'))}">${avg('Mid')==null?'-':sg(avg('Mid'))+'%'}</b></div>
+  <div class="tw"><table><thead><tr><th>#</th><th>Stock</th><th>Type</th><th>1-month return on ${PF.asof}</th><th>Price on ${PF.asof}</th><th>Now</th><th>${fin?'30-day result':'Since start'}</th></tr></thead><tbody>${T.map(x=>`<tr><td>${x.rank}</td><td><b>${x.symbol}</b><div class="mut">${x.name||''}</div></td><td><span class="tag ${x.cap[0]}">${x.cap}</span></td><td class="up">+${f(x.ret1m)}%</td><td>${f(x.buy)}</td><td><b>${f(x.now)}</b></td><td class="${cl(x.since)}">${sg(x.since)}%<div class="bar"><i style="width:${Math.min(100,Math.abs(x.since||0)/mx*100)}%;background:var(--${x.since<0?'dn':'up'})"></i></div></td></tr>`).join('')}</tbody></table></div>`;
+  // holdings
+  const rows=H.map(h=>{const v=h.qty*(h.now==null?h.buy:h.now),p=v-h.qty*h.buy,pp=h.buy?(((h.now==null?h.buy:h.now)/h.buy)-1)*100:null;return {h,v,p,pp,w:tot?v/tot*100:0}});
+  $('hold').innerHTML=`<h2>My portfolio (₹${f(cap,0)})</h2><div class="mut">Shares were bought at the close of ${PF.asof}. Add or delete stocks below; the Top 10 list above does not change.</div>
+  <div class="tw"><table><thead><tr><th>Stock</th><th>Type</th><th>Share %</th><th>Qty</th><th>Buy price</th><th>Invested ₹</th><th>Now</th><th>Value ₹</th><th>Profit ₹</th><th>Profit %</th><th></th></tr></thead><tbody>${rows.map(({h,v,p,pp,w})=>`<tr><td><b>${h.symbol}</b>${h.added?' <span class="mut">(added)</span>':''}</td><td><span class="tag ${h.cap[0]}">${h.cap}</span></td><td>${f(w,1)}</td><td>${h.qty}</td><td>${f(h.buy)}</td><td>${f(h.qty*h.buy,0)}</td><td><b>${f(h.now)}</b></td><td>${f(v,0)}</td><td class="${cl(p)}">${rs(p)}</td><td class="${cl(pp)}">${pp==null?'-':sg(pp)+'%'}</td><td><button class="del" data-del="${h.symbol}">Delete</button></td></tr>`).join('')||'<tr><td colspan="11" class="mut">No stocks. Add one below or press Reset.</td></tr>'}</tbody>
+  <tfoot><tr><td colspan="5"><b>Total</b> (cash ₹${f(cash,0)})</td><td><b>${f(inv,0)}</b></td><td></td><td><b>${f(val,0)}</b></td><td class="${cl(val-inv)}"><b>${rs(val-inv)}</b></td><td class="${cl(val-inv)}"><b>${inv?sg((val/inv-1)*100)+'%':'-'}</b></td><td></td></tr></tfoot></table></div>
+  <div class="row"><div><label>NSE symbol</label><input id="as" placeholder="e.g. TCS" autocapitalize="characters"></div><div><label>Type</label><select id="ac"><option>Large</option><option>Mid</option></select></div><div><label>Quantity</label><input id="aq" type="number" min="1" placeholder="10"></div><div><label>Buy price (blank = price now)</label><input id="ap" type="number" min="0" step="0.05" placeholder="auto"></div><button id="aadd"><b>Add</b></button><button id="ares">Reset to original</button></div><div class="mut" id="amsg"></div>`;
+  chart(H,last);
+}
+function chart(H,last){const el=$('chart'),B=H.filter(h=>h.pick&&h.pick.closes&&h.pick.closes.length);
+  const bc=PF.bench&&PF.bench.closes||[];if(!B.length||bc.length<2){el.innerHTML='<h2>Chart</h2><div class="mut">The chart appears after the first daily prices are saved.</div>';return}
+  const ds=[...new Set([...bc.map(x=>x[0]),...B.flatMap(h=>h.pick.closes.map(x=>x[0]))])].sort().filter(d=>d<=last),inv=B.reduce((a,h)=>a+h.qty*h.buy,0);
+  const P=ds.map(d=>{let v=0;B.forEach(h=>{const c=lastOnOrBefore(h.pick.closes,d);v+=h.qty*(c==null?h.buy:c)});return(v/inv-1)*100}),N=ds.map(d=>{const c=lastOnOrBefore(bc,d);return c==null?0:(c/bc[0][1]-1)*100});
+  const W=640,Hh=200,ML=44,MR=10,MT=10,MB=22,all=[...P,...N,0],mx=Math.max(...all),mn=Math.min(...all),pad=(mx-mn)*.1||1,hi=mx+pad,lo=mn-pad,n=ds.length,X=i=>ML+(n<2?0:i/(n-1))*(W-ML-MR),Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);
+  const pl=a=>a.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+  el.innerHTML=`<h2>Chart: change since ${PF.asof}</h2><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto"><line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--bd)"/><text x="4" y="${Y(0)+4}" font-size="11" fill="var(--mut)">0%</text><text x="4" y="${Y(mx)+4}" font-size="11" fill="var(--mut)">${sg(mx,1)}%</text><text x="4" y="${Y(mn)+4}" font-size="11" fill="var(--mut)">${sg(mn,1)}%</text>
+  <polyline fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 4" points="${pl(N)}"/><polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pl(P)}"/><text x="${ML}" y="${Hh-6}" font-size="11" fill="var(--mut)">${ds[0]}</text><text x="${W-MR}" y="${Hh-6}" font-size="11" text-anchor="end" fill="var(--mut)">${ds[n-1]}</text></svg>
+  <div class="mut"><span style="color:#2563eb"><b>━</b></span> your holdings (stocks with saved prices) <b class="${cl(P[n-1])}">${sg(P[n-1])}%</b> &nbsp; <b>╍</b> Nifty 50 <b class="${cl(N[n-1])}">${sg(N[n-1])}%</b>. Stocks you added yourself are not in the chart.</div>`}
+document.addEventListener('click',e=>{const t=e.target.closest('button')||e.target;
+  if(t.dataset&&t.dataset.go){const el=$(t.dataset.go);if(el)el.scrollIntoView({behavior:'smooth'});return}
+  if(t.dataset&&t.dataset.del){const s=t.dataset.del;ST.add=ST.add.filter(a=>a.symbol!==s);if(PF.picks.some(p=>p.symbol===s)&&!ST.del.includes(s))ST.del.push(s);sv('pfx',ST);draw();return}
+  if(t.id==='ares'){if(confirm('Bring back the original portfolio and remove your additions?')){ST={del:[],add:[]};sv('pfx',ST);draw()}return}
+  if(t.id==='aadd'){const sym=($('as').value||'').trim().toUpperCase().replace(/^NSE:/,'').replace(/-EQ$/,''),q=Math.floor(+$('aq').value),pr=+$('ap').value||price(sym,null),msg=$('amsg');
+    if(!sym){msg.textContent='Type the NSE symbol, for example TCS.';return}
+    if(!(q>0)){msg.textContent='Type a quantity.';return}
+    if(!(pr>0)){msg.textContent='No price is known for '+sym+' yet: type the buy price.';return}
+    ST.del=ST.del.filter(x=>x!==sym);ST.add=ST.add.filter(a=>a.symbol!==sym);ST.add.push({symbol:sym,cap:$('ac').value,qty:q,buy:+pr.toFixed(2),date:todayS()});sv('pfx',ST);draw();$('amsg').textContent='Added '+sym+'.'}});
+load();setInterval(load,300000);
+</script></body></html>

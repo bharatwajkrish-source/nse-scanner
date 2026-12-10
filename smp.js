@@ -4,10 +4,11 @@
       P=[['index.html','Stocks','<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>'],
          ['options.html','Options','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>'],
          ['commodities.html','Commodities','<svg viewBox="0 0 24 24"><path d="M12 3l7 4v6c0 4-3 6-7 8-4-2-7-4-7-8V7z"/></svg>'],
+         ['portfolio.html','Portfolio','<svg viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3"/><path d="M4 13h16"/></svg>'],
          ['guide.html','Guide','<svg viewBox="0 0 24 24"><path d="M5 4h10a4 4 0 014 4v12H9a4 4 0 01-4-4z"/><path d="M9 8h6M9 12h6"/></svg>']];
   if(f===''||f==='/')f='index.html';
   var fp=f==='mcxoptions.html'?'commodities.html':f;
-  var sub={'index.html':'Stock scanner','options.html':'Option helper','commodities.html':'Commodity helper','mcxoptions.html':'Commodity options','guide.html':'Guide'}[f]||'';
+  var sub={'index.html':'Stock scanner','options.html':'Option helper','commodities.html':'Commodity helper','mcxoptions.html':'Commodity options','portfolio.html':'Portfolio','guide.html':'Guide'}[f]||'';
   function go(){
     if(document.querySelector('.smp-bar'))return;
     var bar=document.createElement('header');bar.className='smp-bar';
