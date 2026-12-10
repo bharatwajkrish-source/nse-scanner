@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-10T16:52:01+05:30",
- "now_ist": "10/12/2026, 16:52:01",
+ "updated": "2026-12-10T16:52:32+05:30",
+ "now_ist": "10/12/2026, 16:52:32",
  "items": [
   {
    "label": "S&P 500",
@@ -41,7 +41,7 @@
    "use": [
     "opt"
    ],
-   "price": 10949.28,
+   "price": 10949.99,
    "prev": 10978.2,
    "chg": -0.26,
    "time": "10 Dec 16:35"
@@ -52,9 +52,20 @@
    "use": [
     "opt"
    ],
-   "price": 25835.57,
+   "price": 25836.14,
    "prev": 25975.26,
    "chg": -0.54,
+   "time": "10 Dec 16:35"
+  },
+  {
+   "label": "CAC 40 (France)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 8342.99,
+   "prev": 8375.78,
+   "chg": -0.39,
    "time": "10 Dec 16:35"
   },
   {
@@ -63,7 +74,7 @@
    "use": [
     "opt"
    ],
-   "price": 6178.5,
+   "price": 6178.64,
    "prev": 6210.3,
    "chg": -0.51,
    "time": "10 Dec 16:35"
@@ -97,9 +108,9 @@
     "opt",
     "com"
    ],
-   "price": 89.9,
+   "price": 89.94,
    "prev": 89.7,
-   "chg": 0.22,
+   "chg": 0.27,
    "time": "10 Dec 16:40"
   },
   {
@@ -108,9 +119,9 @@
    "use": [
     "com"
    ],
-   "price": 82.09,
+   "price": 82.15,
    "prev": 82.01,
-   "chg": 0.1,
+   "chg": 0.17,
    "time": "10 Dec 16:40"
   },
   {
@@ -119,9 +130,9 @@
    "use": [
     "com"
    ],
-   "price": 3804.2,
+   "price": 3805.7,
    "prev": 3801.8,
-   "chg": 0.06,
+   "chg": 0.1,
    "time": "10 Dec 16:40"
   },
   {
@@ -130,9 +141,9 @@
    "use": [
     "com"
    ],
-   "price": 45.75,
+   "price": 45.78,
    "prev": 45.47,
-   "chg": 0.62,
+   "chg": 0.7,
    "time": "10 Dec 16:40"
   },
   {
@@ -154,7 +165,7 @@
    ],
    "price": 5.64,
    "prev": 5.58,
-   "chg": 1.14,
+   "chg": 1.11,
    "time": "10 Dec 16:40"
   },
   {
@@ -164,10 +175,10 @@
     "opt",
     "com"
    ],
-   "price": 104.76,
+   "price": 104.77,
    "prev": 104.65,
-   "chg": 0.1,
-   "time": "10 Dec 05:30"
+   "chg": 0.11,
+   "time": "10 Dec 16:40"
   },
   {
    "label": "USD / INR",
@@ -194,7 +205,6 @@
   }
  ],
  "warnings": [
-  "Fyers: Invalid leading whitespace, reserved character(s), or return character(s) in hea",
-  "CAC 40 (France): no daily data"
+  "Fyers: Invalid leading whitespace, reserved character(s), or return character(s) in hea"
  ]
 }
