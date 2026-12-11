@@ -602,7 +602,7 @@ def run_options(oc, name, r, evs, hdr, now):
         side = "CE" if ev == "BUY" else "PE" if ev == "SELL" else None
         if side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not oside_open(sigs, side, today) and not (t in ("2", "3", "5", "6") and cooled(sigs, now)):
             other = "PE" if side == "CE" else "CE"
-            tbp = OPT_TRAIL_BACK if t == "3" else None
+            tbp = OPT_TRAIL_BACK if t in ("3", "4") else None
             legs = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp), **mk_leg("BUY", x["ltp"], OPT_PCT, True, tbp)) for x in rows[side] if x.get("ltp")]
             opp = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp)) for x in rows[other] if x.get("ltp")]
             if legs:

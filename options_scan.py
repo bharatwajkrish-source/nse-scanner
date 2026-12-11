@@ -286,7 +286,7 @@ def mk_short(e):
                 t3=round(max(e - T3_PTS, 0.05), 2), t4=round(max(e - T4_PTS, 0.05), 2), t5=round(max(e - T5_PTS, 0.05), 2), status="Active", now=e, low=e)
 
 
-RENKO_TRAIL_BACK = 15    # plain Renko tracker: after target Tk is hit the stop sits 15 premium points under Tk (stop loss before T1 stays 36)
+RENKO_TRAIL_BACK = 15    # plain Renko tracker and Renko exit 3 bricks back: after target Tk is hit the stop sits 15 premium points under Tk (stop loss before T1 stays 36)
 RENKO_BRICK = {"NIFTY": 25, "SENSEX": 80}      # fixed Renko brick in index points
 
 BE_FRAC = 0.5     # once a trade gains half the stop distance (18 of 36 points) the stop moves up to the entry price
@@ -590,9 +590,11 @@ def main():
         old4 = oj.get("track4") or {}
         old5 = oj.get("track5") or {}
         old6 = oj.get("track6") or {}
+        oldat = oj.get("autotrade") or {}
         prem = oj.get("prem") or {}
     except Exception:
         old, dopen, old2, old3, old4, old5, old6, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}
+        oldat = {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
@@ -672,7 +674,7 @@ def main():
                     tbs[key + "_rk4"] = {"d": rk["dir"], "n": rk["n"]}
                 if ev and side_open(old4.get(key), ev, today0):
                     ev = None
-                out["track4"][key] = update_track(old4.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit3"), close_exit=True)
+                out["track4"][key] = update_track(old4.get(key), r, now, tb=True, ev=ev, exit_lvl=(rk or {}).get("exit3"), close_exit=True, trail_back=RENKO_TRAIL_BACK)
             except Exception as e:
                 print(f"WARNING: Renko 3-bricks-back tracker for {key}: {e}")
                 out["track4"][key] = old4.get(key) or []
@@ -753,6 +755,14 @@ def main():
     for h in ("history", "history2"):
         for d in sorted(out[h])[:-30]:                                            # keep the last 30 days
             del out[h][d]
+    try:      # auto-trade DRY RUN (sends no orders): what an automated account would have done with the Renko exit-3-bricks trades
+        import autotrade_dry
+        out["autotrade"] = autotrade_dry.update(out, oldat, now)
+    except ImportError:
+        out["autotrade"] = oldat
+    except Exception as e:
+        print(f"WARNING: auto-trade dry run: {e}")
+        out["autotrade"] = oldat
     with open(a.json, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"Wrote {a.json}")
