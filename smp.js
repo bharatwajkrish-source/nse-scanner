@@ -107,3 +107,46 @@
   function init(){scan();new MutationObserver(later).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden']})}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+
+/* Market-change alarm: a sound (and a short message) when the state of an index / commodity changes, e.g. Wait -> Call strong.
+   Pages call SMPAlert.check([{k,n,s,live}]) after every refresh. Works only while the page is open (a phone may pause a hidden tab). */
+(function(){
+  var KEY='smpalert',on=false,ac=null,prev={},pend={},recent=[],btn=null,box=null,tm=null;
+  try{on=localStorage.getItem(KEY)==='1'}catch(e){}
+  function ctx(){try{if(!ac){var C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C()}if(ac&&ac.state==='suspended')ac.resume()}catch(e){}return ac}
+  function beep(f,t0,d,type,vol){var c=ctx();if(!c)return;var o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;o.connect(g);g.connect(c.destination);
+    var t=c.currentTime+t0;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.4,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.start(t);o.stop(t+d+0.05)}
+  function play(kind){
+    if(kind==='up'){beep(660,0,.18);beep(880,.2,.18);beep(1100,.4,.3)}
+    else if(kind==='down'){beep(880,0,.18,'square',.25);beep(660,.2,.18,'square',.25);beep(440,.4,.3,'square',.25)}
+    else if(kind==='side'){beep(420,0,.35,'triangle',.5);beep(420,.5,.35,'triangle',.5)}
+    else beep(600,0,.2)}
+  function kindOf(s){return s==='Call strong'?'up':s==='Put strong'?'down':s==='Sideways'?'side':'soft'}
+  function ui(){
+    if(btn)return;var st=document.createElement('style');
+    st.textContent='#smpal{position:fixed;right:10px;bottom:10px;z-index:9999;font:600 12px system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-end;gap:4px}#smpal button{padding:7px 12px;border-radius:16px;border:1px solid var(--bd,#cbd5e1);background:var(--card,#fff);color:var(--pri,#1d4ed8);font:600 12px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}#smpal .m{max-width:260px;background:var(--card,#fff);color:var(--fg,#111);border:1px solid var(--bd,#cbd5e1);border-radius:10px;padding:6px 9px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:500}#smpal .m b{display:block}';
+    document.head.appendChild(st);box=document.createElement('div');box.id='smpal';box.innerHTML='<div class="m" style="display:none"></div><button type="button"></button>';
+    document.body.appendChild(box);btn=box.querySelector('button');btn.onclick=toggle;paint()}
+  function paint(){if(btn)btn.textContent=on?'🔔 Alarm on (tap to turn off)':'🔕 Alarm off (tap to turn on)'}
+  function toggle(){on=!on;try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}if(on){ctx();play('soft');try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}show('Alarm is on','You will hear a sound when the market changes. Keep this page open and the sound up.')}else show('Alarm is off','')
+    paint()}
+  function show(t,m){ui();var d=box.querySelector('.m');if(!t){d.style.display='none';return}d.innerHTML='<b>'+t+'</b>'+(m||'');d.style.display='block';clearTimeout(tm);tm=setTimeout(function(){d.style.display='none'},12000)}
+  function fire(n,p,s){
+    var now=new Date(),hm=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2),msg=hm+'  '+n+': '+p+' → '+s;
+    recent.unshift(msg);recent=recent.slice(0,4);
+    if(!on)return;
+    play(kindOf(s));try{if(navigator.vibrate)navigator.vibrate([200,100,200])}catch(e){}
+    show('Market changed',recent.join('<br>'));
+    try{if(document.hidden&&window.Notification&&Notification.permission==='granted')new Notification('Market changed',{body:msg})}catch(e){}}
+  window.SMPAlert={
+    check:function(list){ui();
+      (list||[]).forEach(function(x){if(!x||!x.live||!x.s)return;
+        var p=prev[x.k];if(p===undefined){prev[x.k]=x.s;return}
+        if(x.s===p){delete pend[x.k];return}
+        var q=pend[x.k];if(q&&q.s===x.s)q.c++;else pend[x.k]=q={s:x.s,c:1};
+        if(q.c>=2){fire(x.n,p,x.s);prev[x.k]=x.s;delete pend[x.k]}})},
+    test:function(k){play(k||'up')}};
+  // a saved "on" needs one tap on the page before the browser lets sound play
+  ['click','touchstart','keydown'].forEach(function(e){document.addEventListener(e,function(){if(on)ctx()},{once:true,passive:true})});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
+})();
