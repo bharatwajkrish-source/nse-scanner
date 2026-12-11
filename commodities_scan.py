@@ -187,7 +187,7 @@ def analyse(df, quote, now, pct=PLAN_PCT):
         pdh = round(float(py["High"].max()), 2) if py is not None and len(py) else None
         pdl = round(float(py["Low"].min()), 2) if py is not None and len(py) else None
         pa = pa_info([float(x) for x in dd["Open"]], [float(x) for x in dd["High"]], [float(x) for x in dd["Low"]], [float(x) for x in dd["Close"]],
-                     lp, orh, orl, pdh, pdl, vwap, ema9, ema20, 0.30)
+                     lp, orh, orl, pdh, pdl, vwap, ema9, ema20, 0.30, 1.0)
     except Exception as e:
         pa = None
         print(f"WARNING: price action: {e}")
@@ -204,12 +204,13 @@ def analyse(df, quote, now, pct=PLAN_PCT):
 
 
 # ---------------------------------------------------------------- price action (the same block is in options_scan.py and commodities_scan.py)
+# or_max_pct: the 'inside the opening range' test is skipped when that range is wider than this % of the price (MCX uses 1.0)
 PA_SW_BARS = 12            # sideways test: the last 12 completed candles ...
 PA_SW_PCT = 0.25           # ... moved less than this % of the price (indices; commodities use 0.30)
 PA_SWING_BARS = 20         # swing high / low = highest high and lowest low of the last 20 completed candles
 
 
-def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_SW_PCT):
+def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_SW_PCT, or_max_pct=None):
     """Price-action numbers from today's COMPLETED candles (lists of open / high / low / close, oldest first).
     Returns swing high / low, a sideways flag with its reason, and the entry candidates of the last completed candle
     [(name, 'UP' or 'DOWN', exit level)]. Only the last completed candle is used, so nothing repaints."""
@@ -217,7 +218,7 @@ def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_S
     if len(cl) < 3 or not spot:
         return out
     out["swh"], out["swl"] = round(max(hi[-PA_SWING_BARS:]), 2), round(min(lo[-PA_SWING_BARS:]), 2)
-    if orh is not None and orl is not None and orl <= spot <= orh:
+    if orh is not None and orl is not None and orl <= spot <= orh and (or_max_pct is None or (orh - orl) / spot * 100 <= or_max_pct):
         out["sideways"], out["sw_why"] = True, "price is still inside the opening range"
     elif len(cl) >= PA_SW_BARS:
         rng = (max(hi[-PA_SW_BARS:]) - min(lo[-PA_SW_BARS:])) / spot * 100
@@ -702,6 +703,13 @@ def main():
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
            "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "oprem": oc["prem"]}
+    oldat = old_all.get("autotrade") or {}
+    try:
+        import autotrade_dry
+        out["autotrade"] = autotrade_dry.update_mcx(out, oldat, now)       # dry run only: no order is ever sent
+    except Exception as e:
+        print("WARNING: auto-trade dry run:", e)
+        out["autotrade"] = oldat
     with open(a.json, "w") as f:
         json.dump(out, f)
 

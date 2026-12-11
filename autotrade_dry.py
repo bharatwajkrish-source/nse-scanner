@@ -26,6 +26,21 @@ CONFIG = dict(
     weekly_limit=10000,            # rupees, same idea over the week (Monday to Friday)
     max_stopouts_in_row=2,         # no new trade after this many stop-outs in a row
 )
+# MCX commodity options (Gold mini to start). qty = rupees per 1 premium point per lot (Gold mini 10, Gold 100, Silver mini 5, Silver 30).
+# CHECK these with your broker. Limits are bigger than Nifty because one Gold option trade can lose about Rs 5,000+ at its 15% stop.
+MCX_CONFIG = dict(
+    enabled=True,
+    index="GOLDM",
+    tracker="otrack4",             # Renko, exit 3 bricks back (MCX options)
+    strike_no=1,                   # row 1 = nearest to the futures price; change to 4 if you want the 4th row
+    lots=1,
+    lot_qty={"GOLD": 100, "GOLDM": 10, "SILVER": 30, "SILVERM": 5},
+    daily_limit=15000,
+    weekly_limit=30000,
+    max_stopouts_in_row=2,
+    unit="Rs per point",
+    market="MCX",
+)
 DRY_RUN = True                     # must stay True: this file never places an order
 
 
@@ -138,16 +153,17 @@ def build_day(sigs, cfg, week_before, today, label):
                 tr["open"] = True
             # ---- the orders an automated account would have sent
             orders.append(dict(time=t0, id=oid(), action="BUY", kind="Entry (limit at the ask)", symbol=sym, qty=qty, price=g["entry"], note="Renko brick signal; spot %s" % s.get("spot")))
-            orders.append(dict(time=t0, id=oid(), action="SELL", kind="Stop order placed", symbol=sym, qty=qty, price=g["stop"], note="36 points below the entry"))
+            orders.append(dict(time=t0, id=oid(), action="SELL", kind="Stop order placed", symbol=sym, qty=qty, price=g["stop"], note="%.2f below the entry" % (g["entry"] - g["stop"])))
             if g.get("be_hit"):
                 orders.append(dict(time=t0, id=oid(), action="MODIFY", kind="Stop moved to entry", symbol=sym, qty=qty, price=g["entry"],
-                                   note="premium gained 18 points (half the stop distance); the exact time is not saved, it was between the entry and T1"))
+                                   note="premium gained %.2f (half the stop distance); the exact time is not saved, it was between the entry and T1" % ((g["entry"] - g["stop"]) / 2)))
             tb = g.get("tb")
-            for k in range(1, 6):
+            last = 5 if g.get("t5") is not None else 4            # Nifty closes at T5, MCX options at T4
+            for k in range(1, last + 1):
                 at = g.get("t%d_at" % k)
                 if not at or g.get("t%d" % k) is None:
                     continue
-                if k == 5:
+                if k == last:
                     break
                 lvl = round(g["t%d" % k] - tb, 2) if tb else (g["entry"] if k == 1 else g["t%d" % (k - 1)])
                 orders.append(dict(time=at, id=oid(), action="MODIFY", kind="Stop moved up after T%d" % k, symbol=sym, qty=qty, price=lvl,
@@ -160,16 +176,16 @@ def build_day(sigs, cfg, week_before, today, label):
     return trades, orders
 
 
-def update(out, old, now):
+def update(out, old, now, cfg=None):
     """Build today's dry run from out[tracker] and keep the history of earlier days."""
-    cfg = CONFIG
+    cfg = cfg or CONFIG
     today = now.strftime("%Y-%m-%d")
     old = old or {}
     days = dict(old.get("days") or {})
     iso = now.isocalendar()
     week = lambda d: datetime.strptime(d, "%Y-%m-%d").isocalendar()[:2]
     week_before = sum(v.get("pnl", 0) for d, v in days.items() if d < today and week(d) == tuple(iso)[:2])
-    name = next((i.get("name") for i in out.get("indices", []) if i.get("key") == cfg["index"]), cfg["index"])
+    name = next((i.get("name") or i.get("label") for i in (out.get("indices") or []) + (out.get("items") or []) if i.get("key") == cfg["index"]), cfg["index"])
     sigs = [s for s in (out.get(cfg["tracker"], {}).get(cfg["index"]) or []) if s.get("date") == today]
     trades, orders = build_day(sigs, cfg, week_before, today, cfg["index"])
     for tr in trades:
@@ -186,6 +202,11 @@ def update(out, old, now):
     return dict(dry_run=DRY_RUN, updated=now.strftime("%H:%M"), date=today, config=dict(
         index=cfg["index"], index_name=name, tracker=cfg["tracker"], strike_no=cfg["strike_no"], lots=cfg["lots"],
         qty=cfg["lot_qty"].get(cfg["index"], 1) * cfg["lots"], daily_limit=cfg["daily_limit"], weekly_limit=cfg["weekly_limit"],
-        max_stopouts_in_row=cfg["max_stopouts_in_row"], enabled=cfg["enabled"]),
+        max_stopouts_in_row=cfg["max_stopouts_in_row"], enabled=cfg["enabled"], unit=cfg.get("unit", "qty"), market=cfg.get("market", "NSE")),
         trades=trades, orders=orders, realised=realised, unrealised=unreal, day_pnl=day_pnl, week_pnl=round(week_before + day_pnl, 2),
         halted_at=halted["time"] if halted else None, halted_reason=halted["reason"] if halted else "", days=days)
+
+
+def update_mcx(out, old, now):
+    """Same dry run for the MCX options (reads otrack4 of commodities.json)."""
+    return update(out, old, now, MCX_CONFIG)
