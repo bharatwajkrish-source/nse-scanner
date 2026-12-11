@@ -29,12 +29,62 @@
     if(FOR==='opt'&&!it.some(function(x){return x.label==='GIFT Nifty'&&!x.man})){var gm2=gget();
       h+='<div style="margin-top:8px;font-size:13px">GIFT Nifty (type once, from TradingView): <input id="gin" type="number" step="0.05" inputmode="decimal" placeholder="e.g. 25900" value="'+(gm2?gm2.v:'')+'" style="width:110px;padding:4px"> <button id="gok" type="button">Save</button>'+(gm2?' <button id="gcl" type="button">Clear</button>':'')+(NC?'<span class="mut"> &nbsp;Nifty last close '+f(NC)+'</span>':'')+'</div>'}
     if(w.length)h+='<div class="mut" style="margin-top:8px;font-size:12px">'+w.join(' · ')+'</div>';
+    LAST={j:j,it:it,groups:groups,order:order,mood:mood};
+    h+='<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="mvimg" type="button">📷 Share image</button><button id="mvan" type="button">📝 Analysis</button></div>'+(SHOWAN?anHtml(it):'');
     el.innerHTML=h;
+    var bi=document.getElementById('mvimg'),ba=document.getElementById('mvan');
+    if(bi)bi.onclick=function(){shareImg(j,it,groups,order,mood)};
+    if(ba)ba.onclick=function(){SHOWAN=!SHOWAN;draw(el,j)};
     var ok=document.getElementById('gok'),cl=document.getElementById('gcl');
     if(ok)ok.onclick=function(){var v=parseFloat(document.getElementById('gin').value);if(v>0){gset(v);draw(el,j)}};
     if(cl)cl.onclick=function(){gclr();draw(el,j)}}
+
+  var PAGE=window.MV_PAGE||(FOR==='opt'?'opt':'com'),SHOWAN=false,LAST=null;
+  function pct(x){return (x>=0?'+':'')+x.toFixed(2)+'%'}
+  function avg(a){return a.length?a.reduce(function(s,x){return s+x.chg},0)/a.length:null}
+  function tone(a){return a==null?'':a>1?'strongly positive':a>0.3?'positive':a<-1?'strongly negative':a<-0.3?'negative':'mixed/flat'}
+  function analyse(it){var L=[],by=function(l){return it.filter(function(x){return x.label===l&&x.chg!=null})[0]},
+    grp=function(g){return it.filter(function(x){return x.group===g&&x.chg!=null})};
+    var us=avg(grp('US markets')),eu=avg(grp('European markets')),as=avg(grp('Asian markets')),all=avg(it.filter(function(x){return /^(US|European|Asian) markets$/.test(x.group)&&x.chg!=null}));
+    var gift=by('GIFT Nifty'),vix=by('India VIX'),brent=by('Brent crude'),usd=by('USD / INR'),dxy=by('Dollar index'),gold=by('Gold (COMEX)'),sil=by('Silver (COMEX)'),wti=by('WTI crude'),ng=by('Natural gas'),cu=by('Copper');
+    if(PAGE!=='mcx'&&PAGE!=='com'){
+      if(all!=null)L.push('Global cues are '+tone(all)+' ('+pct(all)+' average).'+(us!=null?' US '+pct(us)+'.':'')+(eu!=null?' Europe '+pct(eu)+'.':'')+(as!=null?' Asia '+pct(as)+'.':''));
+      if(gift){L.push('GIFT Nifty '+pct(gift.chg)+' vs previous close, so a '+(Math.abs(gift.chg)<0.2?'flat':gift.chg>0?'gap-up':'gap-down')+' opening is likely'+(gift.price?' (around '+f(gift.price)+')':'')+'.')}
+      else L.push('GIFT Nifty is not available. Type it in the box if you want the gap estimate.');
+      if(vix){var v=vix.price;L.push('India VIX '+f(v)+' ('+pct(vix.chg)+'): '+(v<13?'low, option premiums are cheap and moves can be small.':v<16?'moderate, normal conditions.':v<20?'elevated, expect wider swings and costlier options.':'high, expect big swings. Keep size small.'))}
+      if(brent)L.push('Brent crude '+f(brent.price)+' ('+pct(brent.chg)+'): '+(brent.chg>1.5?'rising oil is negative for India (OMCs, paints, aviation).':brent.chg<-1.5?'falling oil helps India (OMCs, paints, aviation) .':'no big oil pressure.'));
+      if(usd)L.push('USD/INR '+f(usd.price)+' ('+pct(usd.chg)+'): '+(usd.chg>0.3?'rupee weaker, IT/pharma exporters gain, FII selling risk.':usd.chg<-0.3?'rupee stronger, supportive for FIIs.':'rupee steady.'));
+      if(dxy&&Math.abs(dxy.chg)>0.4)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0?'strong dollar usually pulls FII money out of emerging markets.':'weak dollar is supportive for emerging markets.'));
+      var bias=0;if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;
+      var big=(all!=null&&Math.abs(all)>1.5)||(gift&&Math.abs(gift.chg)>0.7);
+      if(PAGE==='stk')L.push('Stocks plan: '+(bias>=1?'bias is up. Buy-side triggers have better odds; avoid chasing the first 15 minutes.':bias<=-1?'bias is down. Expect a weak open; gap-down stocks may bounce or slide, so wait for the 9:30 triggers and keep stops tight.':'no clear bias. Wait for stocks to trigger and trade only the strongest.')+(big?' Big overnight move, so expect high volatility at the open.':''));
+      else L.push('Options plan: '+(bias>=1?'bias is up. Calls (buy) and put writing favoured on dips.':bias<=-1?'bias is down. Puts (buy) and call writing favoured on bounces.':'no clear bias. Let the Renko/Signal tracker decide and avoid early entries.')+(big?' Big overnight move, so the first 15 minutes will be wild. Wait for the trend.':''));
+    }else{
+      if(all!=null)L.push('Global equity cues are '+tone(all)+' ('+pct(all)+' average), a general risk-'+(all>0.3?'on':all<-0.3?'off':'neutral')+' backdrop.');
+      if(gold)L.push('Gold '+f(gold.price)+' ('+pct(gold.chg)+'): '+(gold.chg>0.5?'rising, safe-haven or weak-dollar buying. Gold/Gold mini likely open higher.':gold.chg<-0.5?'falling, likely opens lower.':'quiet.'));
+      if(sil)L.push('Silver '+f(sil.price)+' ('+pct(sil.chg)+'): '+(Math.abs(sil.chg)>1?'big move, silver is more volatile than gold, so expect wide swings.':'moderate.'));
+      if(brent||wti){var o=brent||wti;L.push('Crude ('+o.label+') '+f(o.price)+' ('+pct(o.chg)+'): '+(o.chg>1.5?'rising, MCX crude likely opens higher.':o.chg<-1.5?'falling, MCX crude likely opens lower.':'no big move.'))}
+      if(ng&&Math.abs(ng.chg)>2)L.push('Natural gas '+pct(ng.chg)+': very volatile, trade small.');
+      if(cu)L.push('Copper '+f(cu.price)+' ('+pct(cu.chg)+'): '+(cu.chg>1?'strong, growth optimism.':cu.chg<-1?'weak, growth worries.':'steady.'));
+      if(usd)L.push('USD/INR '+f(usd.price)+' ('+pct(usd.chg)+'): '+(usd.chg>0.2?'weaker rupee adds to MCX prices (all commodities priced in rupees).':usd.chg<-0.2?'stronger rupee trims MCX prices.':'little effect.'));
+      if(dxy)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0.4?'stronger dollar is a headwind for gold/silver/crude.':dxy.chg<-0.4?'weaker dollar supports gold/silver/crude.':'neutral.'));
+      L.push(PAGE==='mcx'?'MCX options plan: option premiums follow the futures, so buy only when the trend is clear after the open; time exit is 11:15 pm.':'Commodities plan: let the trend trackers confirm direction before entering; overnight moves can reverse after the US open.');
+    }
+    return L}
+  function anHtml(it){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><b>Analysis</b>'+analyse(it).map(function(x){return '<div style="margin-top:4px">• '+x+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
+  function wrap(ctx,t,w){var o=[],ln='';t.split(' ').forEach(function(wd){var x=ln?ln+' '+wd:wd;if(ctx.measureText(x).width>w&&ln){o.push(ln);ln=wd}else ln=x});if(ln)o.push(ln);return o}
+  function shareImg(j,it,groups,order,mood){var W=900,P=24,cols=3,cw=(W-2*P-(cols-1)*10)/cols,ch=64,cv=document.createElement('canvas'),c=cv.getContext('2d');
+    var an=analyse(it);c.font='20px sans-serif';var lines=[];an.forEach(function(x){wrap(c,'• '+x,W-2*P).forEach(function(l){lines.push(l)})});
+    var H=P+60+(mood?34:0);order.forEach(function(g){H+=30+Math.ceil(groups[g].length/cols)*(ch+8)});H+=40+lines.length*28+50;
+    cv.width=W;cv.height=H;c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#111';c.font='bold 30px sans-serif';c.fillText('SMP Morning view',P,P+30);
+    c.font='18px sans-serif';c.fillStyle='#666';c.fillText('Updated '+(j.now_ist||''),P,P+56);var y=P+60;
+    if(mood){c.fillStyle='#111';c.font='bold 20px sans-serif';wrap(c,mood,W-2*P).forEach(function(l){y+=26;c.fillText(l,P,y)});y+=8}
+    order.forEach(function(g){y+=26;c.fillStyle='#666';c.font='bold 18px sans-serif';c.fillText(g,P,y);y+=8;groups[g].forEach(function(x,i){var cx=P+(i%cols)*(cw+10),cy=y+Math.floor(i/cols)*(ch+8);c.strokeStyle='#ccc';c.lineWidth=1;c.strokeRect(cx,cy,cw,ch);c.fillStyle='#666';c.font='16px sans-serif';c.fillText(x.label,cx+8,cy+22);c.fillStyle='#111';c.font='bold 20px sans-serif';c.fillText(f(x.price),cx+8,cy+50);if(x.chg!=null){c.fillStyle=x.chg>=0?'#0a7d32':'#c62828';c.font='bold 18px sans-serif';c.textAlign='right';c.fillText(pct(x.chg),cx+cw-8,cy+50);c.textAlign='left'}});y+=Math.ceil(groups[g].length/cols)*(ch+8)});
+    y+=30;c.fillStyle='#111';c.font='bold 22px sans-serif';c.fillText('Analysis',P,y);c.font='20px sans-serif';lines.forEach(function(l){y+=28;c.fillText(l,P,y)});
+    y+=34;c.fillStyle='#888';c.font='15px sans-serif';c.fillText('Rule-based summary of the figures. Not advice. nse-scanner.netlify.app',P,y);
+    cv.toBlob(function(b){if(!b)return;var fl=new File([b],'morning-view.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Morning view'}).catch(function(){})}else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='morning-view.png';document.body.appendChild(a);a.click();a.remove()}})}
   function load(){var el=document.getElementById('mv');if(!el)return;
     var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NC=n.stale?n.spot:n.prev}).catch(function(){}):Promise.resolve();
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}
-  document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,300000)});
+  document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,300000)});
 })();
