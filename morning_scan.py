@@ -57,6 +57,11 @@ def yahoo_items(warn, rows=None):
                 last_day = lt.tz_convert("UTC").date()
                 price, when = float(ii["Close"].iloc[-1]), lt
                 prev = float(dd["Close"].iloc[-2] if dd.index[-1].date() >= last_day else dd["Close"].iloc[-1])
+            if abs(price - prev) < 1e-9 and len(dd) >= 2:
+                # daily bar is still live (futures/dollar index trade almost 24h): compare with the day before
+                prev = float(dd["Close"].iloc[-2])
+                if abs(price - prev) < 1e-9 and len(dd) >= 3:
+                    prev = float(dd["Close"].iloc[-3])
             when = when.tz_convert(IST) if getattr(when, "tzinfo", None) else when.tz_localize("UTC").tz_convert(IST)
             out.append(dict(label=label, group=grp, use=use, price=round(price, 2), prev=round(prev, 2),
                             chg=round((price / prev - 1) * 100, 2), time=when.strftime("%d %b %H:%M")))
