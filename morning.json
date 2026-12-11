@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-11T10:13:50+05:30",
- "now_ist": "11/12/2026, 10:13:50",
+ "updated": "2026-12-11T10:18:55+05:30",
+ "now_ist": "11/12/2026, 10:18:55",
  "items": [
   {
    "label": "India VIX",
@@ -8,10 +8,10 @@
    "use": [
     "opt"
    ],
-   "price": 15.07,
+   "price": 15.12,
    "prev": 14.52,
-   "chg": 3.79,
-   "time": "11 Dec 10:13",
+   "chg": 4.13,
+   "time": "11 Dec 10:18",
    "symbol": "NSE:INDIAVIX-INDEX"
   },
   {
@@ -97,10 +97,10 @@
    "use": [
     "opt"
    ],
-   "price": 57982.42,
+   "price": 57965.86,
    "prev": 59814.04,
-   "chg": -3.06,
-   "time": "11 Dec 09:55"
+   "chg": -3.09,
+   "time": "11 Dec 10:00"
   },
   {
    "label": "Hang Seng (HK)",
@@ -120,10 +120,10 @@
     "opt",
     "com"
    ],
-   "price": 88.18,
+   "price": 88.1,
    "prev": 89.7,
-   "chg": -1.69,
-   "time": "11 Dec 10:00"
+   "chg": -1.78,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "WTI crude",
@@ -131,10 +131,10 @@
    "use": [
     "com"
    ],
-   "price": 79.86,
+   "price": 79.83,
    "prev": 82.01,
-   "chg": -2.62,
-   "time": "11 Dec 10:00"
+   "chg": -2.66,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "Gold (COMEX)",
@@ -142,10 +142,10 @@
    "use": [
     "com"
    ],
-   "price": 3670.9,
+   "price": 3672.6,
    "prev": 3801.8,
-   "chg": -3.44,
-   "time": "11 Dec 10:00"
+   "chg": -3.4,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "Silver (COMEX)",
@@ -153,10 +153,10 @@
    "use": [
     "com"
    ],
-   "price": 42.74,
+   "price": 42.79,
    "prev": 45.47,
-   "chg": -5.99,
-   "time": "11 Dec 10:00"
+   "chg": -5.88,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "Natural gas",
@@ -164,10 +164,10 @@
    "use": [
     "com"
    ],
-   "price": 4.05,
+   "price": 4.04,
    "prev": 3.65,
-   "chg": 10.91,
-   "time": "11 Dec 10:00"
+   "chg": 10.86,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "Copper",
@@ -177,8 +177,8 @@
    ],
    "price": 5.49,
    "prev": 5.58,
-   "chg": -1.68,
-   "time": "11 Dec 10:00"
+   "chg": -1.62,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "Dollar index",
@@ -187,10 +187,10 @@
     "opt",
     "com"
    ],
-   "price": 105.68,
+   "price": 105.69,
    "prev": 104.65,
-   "chg": 0.98,
-   "time": "11 Dec 10:00"
+   "chg": 0.99,
+   "time": "11 Dec 10:05"
   },
   {
    "label": "USD / INR",
@@ -199,10 +199,10 @@
     "opt",
     "com"
    ],
-   "price": 92.64,
+   "price": 92.65,
    "prev": 92.5,
    "chg": 0.16,
-   "time": "11 Dec 10:10"
+   "time": "11 Dec 10:15"
   }
  ],
  "warnings": [
