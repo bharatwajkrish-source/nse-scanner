@@ -360,7 +360,7 @@ def side_open(sigs, side, today):
     return False
 
 
-def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None, label=None, checks=None):
+def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None, label=None, checks=None, extra=None):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
     sigs = [s for s in (prev or []) if s.get("date") == today]
@@ -388,7 +388,7 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=Fa
         if legs:
             sigs.append(dict(date=today, time=hm, side=d, strength=label or ("trend" if tb else res.get("strength")), chk=checks, spot=res["spot"],
                              exit=exit_lvl if tb else (res["rows"][d][0].get("plan") or {}).get("spot_exit"),
-                             legs=legs, opp=opp, exit_hit=False))
+                             legs=legs, opp=opp, exit_hit=False, sw=bool(res.get("sideways")), **(extra or {})))
     for s in sigs:
         if s["side"] == d and res.get("strength") == "strong" and s.get("strength") == "weak":
             s["strength"], s["strong_at"] = "strong", hm            # weak signal later confirmed by a 4th check
@@ -424,6 +424,45 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=Fa
                 if q and is_open(h) and not h.get("exit_price"):
                     h["status"], h["exit_at"], h["exit_price"] = exit_label, hm, float(q["ltp"])
     return sigs
+
+
+# ---------------------------------------------------------------- price action (the same block is in options_scan.py and commodities_scan.py)
+PA_SW_BARS = 12            # sideways test: the last 12 completed candles ...
+PA_SW_PCT = 0.25           # ... moved less than this % of the price (indices; commodities use 0.30)
+PA_SWING_BARS = 20         # swing high / low = highest high and lowest low of the last 20 completed candles
+
+
+def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_SW_PCT):
+    """Price-action numbers from today's COMPLETED candles (lists of open / high / low / close, oldest first).
+    Returns swing high / low, a sideways flag with its reason, and the entry candidates of the last completed candle
+    [(name, 'UP' or 'DOWN', exit level)]. Only the last completed candle is used, so nothing repaints."""
+    out = dict(pdh=pdh, pdl=pdl, swh=None, swl=None, sideways=False, sw_why="", cands=[])
+    if len(cl) < 3 or not spot:
+        return out
+    out["swh"], out["swl"] = round(max(hi[-PA_SWING_BARS:]), 2), round(min(lo[-PA_SWING_BARS:]), 2)
+    if orh is not None and orl is not None and orl <= spot <= orh:
+        out["sideways"], out["sw_why"] = True, "price is still inside the opening range"
+    elif len(cl) >= PA_SW_BARS:
+        rng = (max(hi[-PA_SW_BARS:]) - min(lo[-PA_SW_BARS:])) / spot * 100
+        if rng < sw_pct:
+            out["sideways"], out["sw_why"] = True, "the last %d candles moved only %.2f%%" % (PA_SW_BARS, rng)
+    c, pc, o1, h1, l1 = cl[-1], cl[-2], op[-1], hi[-1], lo[-1]
+    cands = []
+    if orh is not None and c > orh and pc <= orh:
+        cands.append(("Opening range break up", "UP", orh))
+    if orl is not None and c < orl and pc >= orl:
+        cands.append(("Opening range break down", "DOWN", orl))
+    if pdh is not None and c > pdh and pc <= pdh:
+        cands.append(("Yesterday high break", "UP", pdh))
+    if pdl is not None and c < pdl and pc >= pdl:
+        cands.append(("Yesterday low break", "DOWN", pdl))
+    if vwap and e9 is not None and e20 is not None:
+        if e9 > e20 and c > vwap and c > o1 and l1 <= vwap * 1.0005:
+            cands.append(("VWAP pullback (up trend)", "UP", min(l1, vwap)))
+        if e9 < e20 and c < vwap and c < o1 and h1 >= vwap * 0.9995:
+            cands.append(("VWAP pullback (down trend)", "DOWN", max(h1, vwap)))
+    out["cands"] = [[n, d, round(x, 2)] for n, d, x in cands]
+    return out
 
 
 # ---------------------------------------------------------------- one index
@@ -476,6 +515,17 @@ def run_index(key, cfg, app_id, token, now):
                          exit3=(rl - 3 * brick if rd == "up" else rl + 3 * brick) if rd else None)
     except Exception:
         res["rk"] = None
+    try:      # price action: yesterday's high / low, swing levels, sideways flag and the entry candidates of the last completed candle
+        dd = day.iloc[:-1] if len(day) > 4 else day
+        py = prev_days[prev_days.index.date == prev_days.index[-1].date()] if len(prev_days) else None
+        pdh = round(float(py["High"].max()), 2) if py is not None and len(py) else None
+        pdl = round(float(py["Low"].min()), 2) if py is not None and len(py) else None
+        pa = pa_info([float(x) for x in dd["Open"]], [float(x) for x in dd["High"]], [float(x) for x in dd["Low"]], [float(x) for x in dd["Close"]],
+                     spot, orh, orl, pdh, pdl, vwap, e9, e20)
+        res["pa"], res["sideways"], res["sw_why"] = pa, pa["sideways"], pa["sw_why"]
+    except Exception as e:
+        res["pa"], res["sideways"], res["sw_why"] = None, False, ""
+        print(f"WARNING: price action for {key}: {e}")
     exp_day = next_expiry(cfg["expiry_weekday"], now)
     res["expiry_today"] = exp_day == now.date()
 
@@ -539,13 +589,14 @@ def main():
         old3 = oj.get("track3") or {}
         old4 = oj.get("track4") or {}
         old5 = oj.get("track5") or {}
+        old6 = oj.get("track6") or {}
         prem = oj.get("prem") or {}
     except Exception:
-        old, dopen, old2, old3, old4, old5, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}
+        old, dopen, old2, old3, old4, old5, old6, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
-    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"] = tbs, {}, {}, {}, {}
+    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"], out["track6"] = tbs, {}, {}, {}, {}, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -643,6 +694,30 @@ def main():
             except Exception as e:
                 print(f"WARNING: weak-signal tracker for {key}: {e}")
                 out["track5"][key] = old5.get(key) or []
+            try:      # price-action tracker: opening range break, yesterday high / low break, VWAP pullback in a trend (last completed candle only, each event once a day, 15-minute wait)
+                hm, ev, ex, nm = now.strftime("%H:%M"), None, None, None
+                pa = r.get("pa") or {}
+                fired = list(tbs.get(key + "_pa") or [])
+                if pa.get("cands") and not r.get("stale") and "09:30" <= hm <= "14:45":
+                    prev_t = ((old6.get(key) or [{}])[-1] or {}).get("time") if old6.get(key) and old6[key][-1].get("date") == today0 else None
+                    cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
+                    for n_, d_, x_ in pa["cands"]:
+                        if n_ in fired:
+                            continue
+                        if cool:
+                            break
+                        side_ = "CE" if d_ == "UP" else "PE"
+                        fired.append(n_)
+                        if side_open(old6.get(key), side_, today0):
+                            continue
+                        ev, ex, nm = side_, x_, n_
+                        break
+                tbs[key + "_pa"] = fired
+                out["track6"][key] = update_track(old6.get(key), r, now, tb=True, ev=ev, exit_lvl=ex, close_exit=True, exit_label="Exit (level lost)",
+                                                  label="price action", extra=dict(pa=nm) if nm else None)
+            except Exception as e:
+                print(f"WARNING: price-action tracker for {key}: {e}")
+                out["track6"][key] = old6.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
@@ -654,7 +729,7 @@ def main():
                 continue
             ltp = {(t, int(k)): v for t, k, v, *_ in r["chain"] if v}
             want = {(side, int(x["strike"])) for side in ("CE", "PE") for x in (r.get("rows") or {}).get(side, []) if x.get("strike") is not None}
-            for tr in ("track", "track2", "track3", "track4", "track5"):
+            for tr in ("track", "track2", "track3", "track4", "track5", "track6"):
                 for sg in out[tr].get(r["key"]) or []:
                     for g in sg.get("legs", []):
                         want.add((sg["side"], int(g["strike"])))

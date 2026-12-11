@@ -181,6 +181,16 @@ def analyse(df, quote, now, pct=PLAN_PCT):
         plan = {"side": "BUY" if s == 1 else "SELL", "entry": round(lp, 2), "unit": u, "pct": pct,
                 "stop": round(lp - s * u, 2), "t1": round(lp + s * PLAN_MULT[0] * u, 2),
                 "t2": round(lp + s * PLAN_MULT[1] * u, 2), "t3": round(lp + s * PLAN_MULT[2] * u, 2)}
+    try:      # price action (completed candles of today only)
+        dd = today.iloc[:-1] if len(today) > 4 else today
+        py = before[[x == before.index[-1].date() for x in before.index.date]] if len(before) else None
+        pdh = round(float(py["High"].max()), 2) if py is not None and len(py) else None
+        pdl = round(float(py["Low"].min()), 2) if py is not None and len(py) else None
+        pa = pa_info([float(x) for x in dd["Open"]], [float(x) for x in dd["High"]], [float(x) for x in dd["Low"]], [float(x) for x in dd["Close"]],
+                     lp, orh, orl, pdh, pdl, vwap, ema9, ema20, 0.30)
+    except Exception as e:
+        pa = None
+        print(f"WARNING: price action: {e}")
     last_bar = df.index[-1]
     stale = last_day != now.date() or (now - last_bar).total_seconds() > 20 * 60
     return {"lp": round(lp, 2), "prev": prev, "chg": round(lp - prev, 2) if prev else None,
@@ -190,7 +200,46 @@ def analyse(df, quote, now, pct=PLAN_PCT):
             "rsi": round(rsi, 1) if rsi is not None else None, "atr": round(atr, 2) if atr else None,
             "checks": checks, "bull": bull, "bear": bear, "signal": signal, "strength": strength, "plan": plan,
             "last_bar": last_bar.strftime("%Y-%m-%d %H:%M"), "stale": bool(stale),
-            "day_closed": last_day != now.date()}
+            "day_closed": last_day != now.date(), "pa": pa, "sideways": bool(pa and pa["sideways"]), "sw_why": (pa or {}).get("sw_why", "")}
+
+
+# ---------------------------------------------------------------- price action (the same block is in options_scan.py and commodities_scan.py)
+PA_SW_BARS = 12            # sideways test: the last 12 completed candles ...
+PA_SW_PCT = 0.25           # ... moved less than this % of the price (indices; commodities use 0.30)
+PA_SWING_BARS = 20         # swing high / low = highest high and lowest low of the last 20 completed candles
+
+
+def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_SW_PCT):
+    """Price-action numbers from today's COMPLETED candles (lists of open / high / low / close, oldest first).
+    Returns swing high / low, a sideways flag with its reason, and the entry candidates of the last completed candle
+    [(name, 'UP' or 'DOWN', exit level)]. Only the last completed candle is used, so nothing repaints."""
+    out = dict(pdh=pdh, pdl=pdl, swh=None, swl=None, sideways=False, sw_why="", cands=[])
+    if len(cl) < 3 or not spot:
+        return out
+    out["swh"], out["swl"] = round(max(hi[-PA_SWING_BARS:]), 2), round(min(lo[-PA_SWING_BARS:]), 2)
+    if orh is not None and orl is not None and orl <= spot <= orh:
+        out["sideways"], out["sw_why"] = True, "price is still inside the opening range"
+    elif len(cl) >= PA_SW_BARS:
+        rng = (max(hi[-PA_SW_BARS:]) - min(lo[-PA_SW_BARS:])) / spot * 100
+        if rng < sw_pct:
+            out["sideways"], out["sw_why"] = True, "the last %d candles moved only %.2f%%" % (PA_SW_BARS, rng)
+    c, pc, o1, h1, l1 = cl[-1], cl[-2], op[-1], hi[-1], lo[-1]
+    cands = []
+    if orh is not None and c > orh and pc <= orh:
+        cands.append(("Opening range break up", "UP", orh))
+    if orl is not None and c < orl and pc >= orl:
+        cands.append(("Opening range break down", "DOWN", orl))
+    if pdh is not None and c > pdh and pc <= pdh:
+        cands.append(("Yesterday high break", "UP", pdh))
+    if pdl is not None and c < pdl and pc >= pdl:
+        cands.append(("Yesterday low break", "DOWN", pdl))
+    if vwap and e9 is not None and e20 is not None:
+        if e9 > e20 and c > vwap and c > o1 and l1 <= vwap * 1.0005:
+            cands.append(("VWAP pullback (up trend)", "UP", min(l1, vwap)))
+        if e9 < e20 and c < vwap and c < o1 and h1 >= vwap * 0.9995:
+            cands.append(("VWAP pullback (down trend)", "DOWN", max(h1, vwap)))
+    out["cands"] = [[n, d, round(x, 2)] for n, d, x in cands]
+    return out
 
 
 # ---------------------------------------------------------------- trackers (same rules as the Options page)
@@ -301,7 +350,7 @@ def mins(hm):
     return int(hm[:2]) * 60 + int(hm[3:])
 
 
-def update_tracker(prev, r, now, ev, exit_lvl, strength, close_on_exit=False):
+def update_tracker(prev, r, now, ev, exit_lvl, strength, close_on_exit=False, extra=None):
     """Follow today's trades of one commodity; add a new one when ev is BUY/SELL and no trade of that side is still running."""
     today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
     sigs = [x for x in (prev or []) if x.get("date") == today]
@@ -316,7 +365,7 @@ def update_tracker(prev, r, now, ev, exit_lvl, strength, close_on_exit=False):
                 lg["status"], lg["exit_at"], lg["exit_price"] = "Exit (bricks back)", hm, p      # the price fell back through the Renko exit line
     if ev in ("BUY", "SELL") and not r.get("stale") and not side_open(sigs, ev, today):
         sigs.append(dict(date=today, time=hm, side=ev, strength=strength, price=p, exit=round(exit_lvl, 2) if exit_lvl else None,
-                         exit_hit=False, leg=mk_leg(ev, p, (r.get("plan") or {}).get("pct") or PLAN_PCT)))
+                         exit_hit=False, sw=bool(r.get("sideways")), leg=mk_leg(ev, p, (r.get("plan") or {}).get("pct") or PLAN_PCT), **(extra or {})))
     return sigs
 
 
@@ -402,6 +451,24 @@ def run_trackers(out, tbs, key, r, df, now):
         if ev5:
             tbs[key + "_wkt"] = hm
     evs["5"] = (ev5, r["ema20"])
+    # 6) price-action tracker (options only): opening range break, yesterday high / low break, VWAP pullback in a trend; last completed candle only,
+    #    each event once a day, 15-minute wait between entries
+    ev6, ex6, nm6, pa = None, None, None, r.get("pa") or {}
+    fired = list(tbs.get(key + "_pa") or [])
+    if pa.get("cands") and live:
+        lt6 = tbs.get(key + "_pat")
+        cool6 = lt6 is not None and mins(hm) - mins(lt6) < COOLDOWN_MIN
+        for n_, d_, x_ in pa["cands"]:
+            if n_ in fired:
+                continue
+            if cool6:
+                break
+            fired.append(n_)
+            ev6, ex6, nm6 = ("BUY" if d_ == "UP" else "SELL"), x_, n_
+            tbs[key + "_pat"] = hm
+            break
+    tbs[key + "_pa"] = fired
+    evs["6"] = (ev6, ex6, nm6)
     return evs
 
 
@@ -469,7 +536,7 @@ def run_options(oc, name, r, evs, hdr, now):
     ref = ref or r["lp"]
     picks = {side: opt_strikes(ref, grid, side) for side in ("CE", "PE")}
     tracked = {}
-    for t in ("1", "2", "3", "4", "5"):
+    for t in ("1", "2", "3", "4", "5", "6"):
         for sg in oc["tr"][t].get(name) or []:
             if sg.get("date") != today:
                 continue
@@ -501,7 +568,9 @@ def run_options(oc, name, r, evs, hdr, now):
                 ser.append([hm, round(float(v), 2)])
             del ser[:-700]
     # trackers
-    for t in ("1", "2", "3", "4", "5"):
+    LBL = None
+    for t in ("1", "2", "3", "4", "5", "6"):
+        LBL = "Exit (level lost)" if t == "6" else "Exit (bricks back)"
         sigs = [x for x in (oc["tr"][t].get(name) or []) if x.get("date") == today]
         for sg in sigs:
             for g in sg["legs"]:
@@ -517,27 +586,27 @@ def run_options(oc, name, r, evs, hdr, now):
             e = sg.get("exit")
             if e and not sg.get("exit_hit") and ((sg["side"] == "CE" and ref < e) or (sg["side"] == "PE" and ref > e)):
                 sg["exit_hit"], sg["exit_time"] = True, hm
-                if t == "4":
+                if t in ("4", "6"):
                     sg["exit_close"] = True
             if sg.get("exit_close"):      # 3-bricks-back tracker: the futures price fell back through the exit line, so close everything still open at the latest premium
                 for g in sg["legs"]:
                     p = (q.get(g["symbol"]) or {}).get("lp")
                     for h in (g, g.get("sh")):
                         if h and p and h.get("status") in ("Active", "T1 hit", "T2 hit", "T3 hit") and h.get("exit_price") is None:
-                            h["status"], h["exit_at"], h["exit_price"] = "Exit (bricks back)", hm, float(p)
+                            h["status"], h["exit_at"], h["exit_price"] = LBL, hm, float(p)
                 for g in sg.get("opp") or []:
                     p = (q.get(g["symbol"]) or {}).get("lp")
                     if p and g["sh"].get("status") in ("Active", "T1 hit", "T2 hit", "T3 hit") and g["sh"].get("exit_price") is None:
-                        g["sh"]["status"], g["sh"]["exit_at"], g["sh"]["exit_price"] = "Exit (bricks back)", hm, float(p)
-        ev, ex = evs.get(t, (None, None))
+                        g["sh"]["status"], g["sh"]["exit_at"], g["sh"]["exit_price"] = LBL, hm, float(p)
+        ev, ex, *pn = (tuple(evs.get(t, (None, None))) + (None,))[:3]
         side = "CE" if ev == "BUY" else "PE" if ev == "SELL" else None
-        if side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not oside_open(sigs, side, today) and not (t in ("2", "3", "5") and cooled(sigs, now)):
+        if side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not oside_open(sigs, side, today) and not (t in ("2", "3", "5", "6") and cooled(sigs, now)):
             other = "PE" if side == "CE" else "CE"
             tbp = OPT_TRAIL_BACK if t == "3" else None
             legs = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp), **mk_leg("BUY", x["ltp"], OPT_PCT, True, tbp)) for x in rows[side] if x.get("ltp")]
             opp = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp)) for x in rows[other] if x.get("ltp")]
             if legs:
-                sigs.append(dict(date=today, time=hm, side=side, ref=round(ref, 2), exit=round(ex, 2) if ex else None, exit_hit=False, legs=legs, opp=opp))
+                sigs.append(dict(date=today, time=hm, side=side, ref=round(ref, 2), exit=round(ex, 2) if ex else None, exit_hit=False, sw=bool(r.get("sideways")), legs=legs, opp=opp, **({"pa": pn[0]} if t == "6" and pn and pn[0] else {})))
         oc["tr"][t][name] = sigs
 
 
@@ -569,7 +638,7 @@ def main():
     if pxs.get("date") != now.strftime("%Y-%m-%d"):
         pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
     pxs.setdefault("s", {})
-    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5")},
+    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5", "6")},
           "prem": old_all.get("oprem") or {}}
     if oc["prem"].get("date") != now.strftime("%Y-%m-%d"):
         oc["prem"] = {"date": now.strftime("%Y-%m-%d"), "s": {}}
@@ -632,7 +701,7 @@ def main():
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
-           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "oprem": oc["prem"]}
+           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "oprem": oc["prem"]}
     with open(a.json, "w") as f:
         json.dump(out, f)
 
