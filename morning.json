@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-11T06:24:19+05:30",
- "now_ist": "11/12/2026, 06:24:19",
+ "updated": "2026-12-11T06:27:43+05:30",
+ "now_ist": "11/12/2026, 06:27:43",
  "items": [
   {
    "label": "India VIX",
@@ -97,10 +97,10 @@
    "use": [
     "opt"
    ],
-   "price": 57987.01,
+   "price": 58106.79,
    "prev": 59354.99,
-   "chg": -2.3,
-   "time": "11 Dec 06:05"
+   "chg": -2.1,
+   "time": "11 Dec 06:10"
   },
   {
    "label": "Hang Seng (HK)",
@@ -120,10 +120,10 @@
     "opt",
     "com"
    ],
-   "price": 89.29,
-   "prev": 89.29,
+   "price": 89.25,
+   "prev": 89.25,
    "chg": 0.0,
-   "time": "11 Dec 06:10"
+   "time": "11 Dec 06:15"
   },
   {
    "label": "WTI crude",
@@ -132,9 +132,9 @@
     "com"
    ],
    "price": 80.95,
-   "prev": 80.96,
-   "chg": -0.01,
-   "time": "11 Dec 06:10"
+   "prev": 80.95,
+   "chg": 0.0,
+   "time": "11 Dec 06:15"
   },
   {
    "label": "Gold (COMEX)",
@@ -142,10 +142,10 @@
    "use": [
     "com"
    ],
-   "price": 3684.0,
-   "prev": 3684.0,
+   "price": 3685.2,
+   "prev": 3685.2,
    "chg": 0.0,
-   "time": "11 Dec 06:10"
+   "time": "11 Dec 06:15"
   },
   {
    "label": "Silver (COMEX)",
@@ -153,10 +153,10 @@
    "use": [
     "com"
    ],
-   "price": 42.96,
-   "prev": 42.96,
+   "price": 42.97,
+   "prev": 42.97,
    "chg": 0.0,
-   "time": "11 Dec 06:10"
+   "time": "11 Dec 06:15"
   },
   {
    "label": "Natural gas",
@@ -167,7 +167,7 @@
    "price": 4.02,
    "prev": 4.02,
    "chg": 0.0,
-   "time": "11 Dec 06:10"
+   "time": "11 Dec 06:15"
   },
   {
    "label": "Copper",
@@ -175,10 +175,10 @@
    "use": [
     "com"
    ],
-   "price": 5.5,
-   "prev": 5.5,
+   "price": 5.51,
+   "prev": 5.51,
    "chg": 0.0,
-   "time": "11 Dec 06:10"
+   "time": "11 Dec 06:15"
   },
   {
    "label": "Dollar index",
@@ -187,10 +187,10 @@
     "opt",
     "com"
    ],
-   "price": 105.7,
-   "prev": 104.65,
-   "chg": 1.0,
-   "time": "11 Dec 04:30"
+   "price": 105.65,
+   "prev": 105.65,
+   "chg": 0.0,
+   "time": "11 Dec 06:15"
   },
   {
    "label": "USD / INR",
