@@ -66,7 +66,10 @@ def yahoo_items(warn, rows=None):
 
 
 def fyers_items(warn):
-    app, tok = "".join(os.environ.get("FYERS_APP_ID", "").split()), "".join(os.environ.get("FYERS_TOKEN", "").split())
+    app, tok = __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_APP_ID", "")), __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_TOKEN", ""))
+    _raw = os.environ.get("FYERS_TOKEN", "")
+    if len(_raw) != len(tok):
+        print(f"NOTE: the FYERS_TOKEN secret had {len(_raw) - len(tok)} stray character(s) (spaces, line breaks or quotes); they were ignored.")
     if not (app and tok):
         warn.append("Fyers token not set: GIFT Nifty and India VIX skipped")
         return []

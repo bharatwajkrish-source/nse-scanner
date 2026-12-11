@@ -545,7 +545,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="commodities.json")
     a = ap.parse_args()
-    app_id, token = "".join(os.environ.get("FYERS_APP_ID", "").split()), "".join(os.environ.get("FYERS_TOKEN", "").split())
+    app_id, token = __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_APP_ID", "")), __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_TOKEN", ""))
     if not (app_id and token):
         print("ERROR: FYERS_APP_ID / FYERS_TOKEN are not set.")
         sys.exit(1)

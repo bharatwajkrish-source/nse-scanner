@@ -349,7 +349,7 @@ def fyers_minute(symbols, priority=None, max_n=None):
     Only the first max_n symbols are asked for (watchlist first, then the list order = biggest gainers first) so the
     free request quota is never burned; the rest keep using Yahoo. Any rate-limit/auth error stops it at once."""
     import time
-    app_id, token = "".join(os.environ.get("FYERS_APP_ID", "").split()), "".join(os.environ.get("FYERS_TOKEN", "").split())
+    app_id, token = __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_APP_ID", "")), __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_TOKEN", ""))
     if not (app_id and token) or os.environ.get("FYERS_HISTORY", "1") == "0":
         return {}
     max_n = max_n if max_n is not None else int(os.environ.get("FYERS_HIST_MAX", "60"))
@@ -1133,7 +1133,7 @@ def main():
     if df.empty:
         sys.exit("No data returned. Check your internet connection.")
 
-    fy_id, fy_tok = "".join(os.environ.get("FYERS_APP_ID", "").split()), "".join(os.environ.get("FYERS_TOKEN", "").split())
+    fy_id, fy_tok = __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_APP_ID", "")), __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_TOKEN", ""))
     if fy_id and fy_tok:
         print("Fyers token found - fetching live quotes...")
         try:
