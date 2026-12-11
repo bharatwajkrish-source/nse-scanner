@@ -3,7 +3,7 @@
   var RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/morning.json';
   var FOR=window.MV_FOR||'opt';
   function f(x,d){return x==null?'-':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d==null?2:d})}
-  var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/options.json',NC=null;
+  var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/options.json',NC=null,NI=null;
   function today(){var d=new Date(Date.now()+19800000);return d.toISOString().slice(0,10)}
   function gget(){try{var o=JSON.parse(localStorage.getItem('giftman')||'{}');return o.d===today()?o:null}catch(e){return null}}
   function gset(v){try{localStorage.setItem('giftman',JSON.stringify({d:today(),v:v,t:new Date(Date.now()+19800000).toISOString().slice(11,16)}))}catch(e){}}
@@ -43,10 +43,17 @@
   function pct(x){return (x>=0?'+':'')+x.toFixed(2)+'%'}
   function avg(a){return a.length?a.reduce(function(s,x){return s+x.chg},0)/a.length:null}
   function tone(a){return a==null?'':a>1?'strongly positive':a>0.3?'positive':a<-1?'strongly negative':a<-0.3?'negative':'mixed/flat'}
-  function analyse(it){var L=[],by=function(l){return it.filter(function(x){return x.label===l&&x.chg!=null})[0]},
+  function analyse(it){var LV=null,L=[],by=function(l){return it.filter(function(x){return x.label===l&&x.chg!=null})[0]},
     grp=function(g){return it.filter(function(x){return x.group===g&&x.chg!=null})};
     var us=avg(grp('US markets')),eu=avg(grp('European markets')),as=avg(grp('Asian markets')),all=avg(it.filter(function(x){return /^(US|European|Asian) markets$/.test(x.group)&&x.chg!=null}));
     var gift=by('GIFT Nifty'),vix=by('India VIX'),brent=by('Brent crude'),usd=by('USD / INR'),dxy=by('Dollar index'),gold=by('Gold (COMEX)'),sil=by('Silver (COMEX)'),wti=by('WTI crude'),ng=by('Natural gas'),cu=by('Copper');
+
+    if(PAGE!=='mcx'&&PAGE!=='com'&&NI&&!NI.stale&&NI.spot!=null&&NI.prev){var lc=(NI.spot/NI.prev-1)*100,lt=[];LV={lc:lc,vw:NI.vwap?NI.spot>=NI.vwap:null};
+      lt.push('RIGHT NOW (Nifty '+f(NI.spot)+', '+pct(lc)+' vs yesterday, data till '+(NI.lastbar||'')+'): '+(lc>0.3?'trading higher':lc<-0.3?'trading lower':'flat-ish')+'.');
+      if(NI.vwap)lt.push('Nifty is '+(NI.spot>=NI.vwap?'above':'below')+' its day average (VWAP '+f(NI.vwap)+'), '+(NI.spot>=NI.vwap?'buyers in control.':'sellers in control.'));
+      if(NI.orh!=null&&NI.orl!=null)lt.push(NI.spot>NI.orh?'It is above the opening range high ('+f(NI.orh)+'): breakout up.':NI.spot<NI.orl?'It is below the opening range low ('+f(NI.orl)+'): breakdown.':'It is inside the opening range ('+f(NI.orl)+' to '+f(NI.orh)+'): no breakout yet.');
+      if(gift)lt.push('Overnight signal was '+pct(gift.chg)+' (GIFT Nifty); the market is now '+((gift.chg<0)===(lc<0)?'moving the same way as expected.':'moving against that signal.'));
+      L=lt.concat(L)}
     if(PAGE!=='mcx'&&PAGE!=='com'){
       if(all!=null)L.push('Global cues are '+tone(all)+' ('+pct(all)+' average).'+(us!=null?' US '+pct(us)+'.':'')+(eu!=null?' Europe '+pct(eu)+'.':'')+(as!=null?' Asia '+pct(as)+'.':''));
       if(gift){L.push('GIFT Nifty '+pct(gift.chg)+' vs previous close, so a '+(Math.abs(gift.chg)<0.2?'flat':gift.chg>0?'gap-up':'gap-down')+' opening is likely'+(gift.price?' (around '+f(gift.price)+')':'')+'.')}
@@ -55,10 +62,10 @@
       if(brent)L.push('Brent crude '+f(brent.price)+' ('+pct(brent.chg)+'): '+(brent.chg>1.5?'rising oil is negative for India (OMCs, paints, aviation).':brent.chg<-1.5?'falling oil helps India (OMCs, paints, aviation) .':'no big oil pressure.'));
       if(usd)L.push('USD/INR '+f(usd.price)+' ('+pct(usd.chg)+'): '+(usd.chg>0.3?'rupee weaker, IT/pharma exporters gain, FII selling risk.':usd.chg<-0.3?'rupee stronger, supportive for FIIs.':'rupee steady.'));
       if(dxy&&Math.abs(dxy.chg)>0.4)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0?'strong dollar usually pulls FII money out of emerging markets.':'weak dollar is supportive for emerging markets.'));
-      var bias=0;if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;
-      var big=(all!=null&&Math.abs(all)>1.5)||(gift&&Math.abs(gift.chg)>0.7);
-      if(PAGE==='stk')L.push('Stocks plan: '+(bias>=1?'bias is up. Buy-side triggers have better odds; avoid chasing the first 15 minutes.':bias<=-1?'bias is down. Expect a weak open; gap-down stocks may bounce or slide, so wait for the 9:30 triggers and keep stops tight.':'no clear bias. Wait for stocks to trigger and trade only the strongest.')+(big?' Big overnight move, so expect high volatility at the open.':''));
-      else L.push('Options plan: '+(bias>=1?'bias is up. Calls (buy) and put writing favoured on dips.':bias<=-1?'bias is down. Puts (buy) and call writing favoured on bounces.':'no clear bias. Let the Renko/Signal tracker decide and avoid early entries.')+(big?' Big overnight move, so the first 15 minutes will be wild. Wait for the trend.':''));
+      var bias=0;if(LV){bias=(LV.lc>0.3?1:LV.lc<-0.3?-1:0)+(LV.vw==null?0:LV.vw?1:-1)}else{if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;}
+      var big=!LV&&((all!=null&&Math.abs(all)>1.5)||(gift&&Math.abs(gift.chg)>0.7));var tn=LV?('Live read (Nifty '+pct(LV.lc)+(LV.vw==null?'':(LV.vw?', above':', below')+' VWAP')+'): '):'';
+      if(PAGE==='stk')L.push('Stocks plan: '+tn+(bias>=1?'bias is up. Buy-side triggers have better odds; avoid chasing the first 15 minutes.':bias<=-1?'bias is down. Expect a weak open; gap-down stocks may bounce or slide, so wait for the 9:30 triggers and keep stops tight.':'no clear bias. Wait for stocks to trigger and trade only the strongest.')+(big?' Big overnight move, so expect high volatility at the open.':''));
+      else L.push('Options plan: '+tn+(bias>=1?'bias is up. Calls (buy) and put writing favoured on dips.':bias<=-1?'bias is down. Puts (buy) and call writing favoured on bounces.':'no clear bias. Let the Renko/Signal tracker decide and avoid early entries.')+(big?' Big overnight move, so the first 15 minutes will be wild. Wait for the trend.':''));
     }else{
       if(all!=null)L.push('Global equity cues are '+tone(all)+' ('+pct(all)+' average), a general risk-'+(all>0.3?'on':all<-0.3?'off':'neutral')+' backdrop.');
       if(gold)L.push('Gold '+f(gold.price)+' ('+pct(gold.chg)+'): '+(gold.chg>0.5?'rising, safe-haven or weak-dollar buying. Gold/Gold mini likely open higher.':gold.chg<-0.5?'falling, likely opens lower.':'quiet.'));
@@ -84,7 +91,7 @@
     y+=34;c.fillStyle='#888';c.font='15px sans-serif';c.fillText('Rule-based summary of the figures. Not advice. nse-scanner.netlify.app',P,y);
     cv.toBlob(function(b){if(!b)return;var fl=new File([b],'morning-view.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Morning view'}).catch(function(){})}else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='morning-view.png';document.body.appendChild(a);a.click();a.remove()}})}
   function load(){var el=document.getElementById('mv');if(!el)return;
-    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NC=n.stale?n.spot:n.prev}).catch(function(){}):Promise.resolve();
+    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NC=n.stale?n.spot:n.prev}).catch(function(){}):Promise.resolve();
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}
   document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,300000)});
 })();
