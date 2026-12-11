@@ -4,7 +4,8 @@ Four lists a day (the fourth, "trig", takes the first five stocks to break their
 triggered stocks and freeze them as paper trades. The rounds are tracked separately so they can be compared.
 Each later scan walks the 3-minute candles since the entry and moves the trailing stop:
     BUY : T1 -> stop to entry, T2 -> stop to T1, T3 -> stop to T2, T4 closes the trade (SELL mirrored)
-Targets use the intraday plan: risk R = trigger - stop; T1 = 1.5R, T2 = 2R, T3 = 2.5R, T4 = 3R from the trigger level.
+Targets use the intraday plan: risk R = trigger - stop; T1 = 1.5R, T2 = 2R, T3 = 2.5R, T4 = 3R from the trigger level
+(the Fib pullback list has 5 targets).
 Open trades are closed at 15:15. Paper trading only. The result is stored in top5.json (last 40 days).
 """
 import json
@@ -14,6 +15,11 @@ from datetime import datetime, timezone, timedelta
 IST = timezone(timedelta(hours=5, minutes=30))
 PICK_FROM, PICK_UNTIL, DAY_END = "09:30", "10:30", "15:15"
 RENKO_PCT = 0.2          # Renko brick = 0.2% of the price (3-minute candles)
+FIB_SW_FROM, FIB_SW_TO = "09:15", "10:15"   # the swing (high and low) is taken from the opening hour
+FIB_FROM, FIB_UNTIL = "10:15", "14:00"     # a Fib pullback stock can join the list between these times
+FIB_ZONE, FIB_STOP = (0.5, 0.618), 0.864   # levels counted down from the swing high
+FIB_EXT = (0, 0.618, 1, 1.272, 1.618)      # targets: the swing high, then 0.618 / 1 / 1.272 / 1.618 of the swing above it
+FIB_MIN_PCT, FIB_MAX_PCT = 0.6, 4.0        # the swing must be 0.6% to 4% of the price
 TRIG_FROM, TRIG_UNTIL = "09:30", "14:00"   # the "Triggered 5" list can take in a stock until 2 pm
 KEEP_DAYS = 40
 MAX_STOP_PCT = 3.0       # intraday picks whose stop is more than this % away from the entry are skipped
@@ -175,6 +181,64 @@ def pick_triggered(df, bars, today, stats=None, n=5):
     return out[:n] if n else out
 
 
+def pick_fib(df, bars, today, stats=None, n=None):
+    """Fibonacci pullback (long only). Swing = the high H and low L of the opening hour (09:15-10:15), R = H - L.
+    Levels are counted down from H: entry zone 0.5 to 0.618, stop 0.864, targets H, H+0.618R, H+R, H+1.272R, H+1.618R.
+    Entry = the first 3-minute candle after 10:15 that CLOSES inside the zone. The setup is dropped if a candle closes
+    below the stop or back at/above H before that."""
+    st = stats if stats is not None else {}
+    st.update(scanned=0, swing=0, entered=0)
+    out = []
+    for r in df.to_dict("records"):
+        sym, p = r["symbol"], r.get("close")
+        b = bars.get(sym)
+        if b is None or not len(b) or not _ok(p) or p < MIN_PRICE or p > MAX_PRICE:
+            continue
+        day = b[b.index.strftime("%Y-%m-%d") == today]
+        if len(day) < 10:
+            continue
+        hms = day.index.strftime("%H:%M")
+        sw = day[(hms >= FIB_SW_FROM) & (hms <= FIB_SW_TO)]
+        if len(sw) < 5:
+            continue
+        st["scanned"] += 1
+        H, L = float(sw["High"].max()), float(sw["Low"].min())
+        R = H - L
+        if R <= 0 or not (FIB_MIN_PCT <= R / H * 100 <= FIB_MAX_PCT):
+            continue
+        st["swing"] += 1
+        zhi, zlo, stop = H - FIB_ZONE[0] * R, H - FIB_ZONE[1] * R, H - FIB_STOP * R
+        hit = None
+        for idx, row in day[hms > FIB_SW_TO].iterrows():
+            c = float(row["Close"])
+            if c < stop or c >= H:
+                break
+            if zlo <= c <= zhi:
+                hit = (idx.strftime("%H:%M"), c)
+                break
+        if not hit:
+            continue
+        ent = hit[1]
+        if (ent - stop) / ent * 100 > MAX_STOP_PCT:
+            continue
+        st["entered"] += 1
+        rv = r.get("rvol") if _ok(r.get("rvol")) else 0
+        out.append(dict(sym=sym, side="BUY", score=0, rvol=rv, price=ent, trig=round(ent, 2), stop=round(stop, 2),
+                        t=[round(H + m * R, 2) for m in FIB_EXT], mtf=r.get("mtf") if _ok(r.get("mtf")) else None,
+                        renko=None, fresh=True, checks=0, last=hit[0],
+                        fib=dict(H=round(H, 2), L=round(L, 2), zhi=round(zhi, 2), zlo=round(zlo, 2),
+                                 hi_t=sw["High"].idxmax().strftime("%H:%M"), lo_t=sw["Low"].idxmin().strftime("%H:%M"), sw_end=FIB_SW_TO)))
+    out.sort(key=lambda o: (o["last"], -o["rvol"]))
+    return out[:n] if n else out
+
+
+def _compact(b, today):
+    """Today's candles as [hh:mm, open, high, low, close] for the chart."""
+    d = b[b.index.strftime("%Y-%m-%d") == today]
+    return [[i.strftime("%H:%M"), round(float(r["Open"]), 2), round(float(r["High"]), 2), round(float(r["Low"]), 2), round(float(r["Close"]), 2)]
+            for i, r in d.iterrows()]
+
+
 def step(tr, bars):
     """Walk the candles after tr['last']; conservative: when a candle touches the stop and a target, the stop counts first."""
     if tr.get("exit") is not None:
@@ -204,8 +268,8 @@ def step(tr, bars):
             tr["rank"] = lv
             tr["status"] = "T%d hit" % lv
             tr["t%d_time" % lv] = hm
-            if lv >= 4:
-                tr["exit"], tr["exit_time"] = tr["t"][3], hm
+            if lv >= len(tr["t"]):
+                tr["exit"], tr["exit_time"] = tr["t"][-1], hm
                 return
         if hm >= DAY_END:
             tr["exit"], tr["exit_time"], tr["status"] = round(c, 2), hm, "Closed at day end"
@@ -217,7 +281,7 @@ ROUNDS = (("0930", "09:30", "10:30"), ("1100", "11:00", "12:00"), ("1300", "13:0
 
 def _trades(picks, hm):
     return [dict(pos=i, symbol=p["sym"], side=p["side"], time=hm, entry=round(p["price"], 2), trig=p["trig"], stop=p["stop"],
-                 t1=p["t"][0], t2=p["t"][1], t3=p["t"][2], t4=p["t"][3], t=p["t"], status="Active", rank=0,
+                 t1=p["t"][0], t2=p["t"][1], t3=p["t"][2], t4=p["t"][3], t5=p["t"][4] if len(p["t"]) > 4 else None, fib=p.get("fib"), t=p["t"], status="Active", rank=0,
                  now=round(p["price"], 2), last=p["last"], exit=None, exit_time=None, mtf=p["mtf"],
                  renko=p["renko"], score=p["score"], checks=p["checks"], fresh=p["fresh"]) for i, p in enumerate(picks)]
 
@@ -260,17 +324,36 @@ def update_top5(path, df, bars, signal_label, now=None):
                 tr.update(stats)
                 if new:
                     print(f"Triggered 5: added {', '.join(p['sym'] + ' ' + p['side'] + ' ' + p['last'] for p in new)}")
+        if FIB_FROM <= hm <= FIB_UNTIL:                    # "Fib pullback 5": stocks join when they close inside the entry zone, until 5 are in
+            fr = rounds.setdefault("fib", {"time": hm, "trades": []})
+            if len(fr["trades"]) < 5:
+                stats = {}
+                allp = pick_fib(df, bars, today, stats)
+                have = {x["symbol"] for x in fr["trades"]}
+                new = [p for p in allp if p["sym"] not in have][:5 - len(fr["trades"])]
+                for p in new:
+                    fr["trades"] += _trades([p], p["last"])
+                    fr["trades"][-1]["pos"] = len(fr["trades"]) - 1
+                fr.update(stats)
+                if new:
+                    print(f"Fib pullback 5: added {', '.join(p['sym'] + ' ' + p['last'] for p in new)}")
     for rd in rounds.values():
         for tr in rd["trades"]:
             b = bars.get(tr["symbol"])
             if b is not None and len(b):
                 step(tr, b[b.index.strftime("%Y-%m-%d") == today])
+                if tr.get("fib") is not None:
+                    tr["bars"] = _compact(b, today)
         if hm >= "15:25":
             for tr in rd["trades"]:
                 if tr.get("exit") is None:
                     tr["exit"], tr["exit_time"], tr["status"] = tr.get("now", tr["entry"]), hm, "Closed at day end"
     for k in sorted(days)[:-KEEP_DAYS]:
         del days[k]
+    for k in sorted(days)[:-5]:                        # candles for the Fib charts are kept for the last 5 days only
+        for rd in days[k].get("rounds", {}).values():
+            for tr in rd.get("trades", []):
+                tr.pop("bars", None)
     if not rounds and not day.get("trades"):
         days.pop(today, None)
     j["updated"] = now.isoformat()
