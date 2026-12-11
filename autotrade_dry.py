@@ -128,7 +128,7 @@ def build_day(sigs, cfg, week_before, today, label):
             reason = "%d stop-outs in a row" % row_stops
         tr = dict(time=t0, side=s["side"], symbol=sym, strike=g["strike"], qty=qty, entry=g["entry"], stop=g["stop"], worst=round(worst),
                   status="BLOCKED" if reason else "ALLOWED", reason=reason, spot=s.get("spot"), _g=g, exit_time="", exit_price=None,
-                  exit_reason="", pnl=0.0, open=False, sw=bool(s.get("sw")))
+                  exit_reason="", pnl=0.0, open=False, sw=s.get("sw"))
         if not reason:
             pts = leg_points(g)
             tr["pnl"] = round(pts * qty, 2)

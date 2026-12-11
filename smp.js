@@ -29,6 +29,7 @@
   function css(){if(document.getElementById('smp-img-css'))return;var s=document.createElement('style');s.id='smp-img-css';s.textContent=CSS;document.head.appendChild(s)}
   function bgOf(el){while(el&&el.nodeType===1){var b=getComputedStyle(el).backgroundColor;if(b&&b!=='transparent'&&!/rgba\(.*,\s*0\)$/.test(b))return b;el=el.parentElement}return getComputedStyle(document.body).backgroundColor||'#fff'}
   function titleOf(t){
+    if(t.dataset&&t.dataset.shareTitle)return t.dataset.shareTitle;
     var c=t.closest('.card')||t.parentElement,h=c&&c.querySelector('h1,h2,h3,h4');
     if(!h){var e=t.closest('.tw')||t;while(e&&!h){var p=e.previousElementSibling;while(p&&!h){h=/^H[1-4]$/.test(p.tagName)?p:p.querySelector&&p.querySelector('h1,h2,h3,h4');p=p.previousElementSibling}e=e.parentElement;if(e===document.body)break}}
     return (h?h.textContent:document.title||'Table').replace(/\s+/g,' ').trim();
