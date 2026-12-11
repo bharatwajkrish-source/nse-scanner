@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-11T06:44:43+05:30",
- "now_ist": "11/12/2026, 06:44:43",
+ "updated": "2026-12-11T06:49:48+05:30",
+ "now_ist": "11/12/2026, 06:49:48",
  "items": [
   {
    "label": "India VIX",
@@ -97,10 +97,10 @@
    "use": [
     "opt"
    ],
-   "price": 58156.24,
+   "price": 58118.68,
    "prev": 59354.99,
-   "chg": -2.02,
-   "time": "11 Dec 06:25"
+   "chg": -2.08,
+   "time": "11 Dec 06:30"
   },
   {
    "label": "Hang Seng (HK)",
@@ -120,10 +120,10 @@
     "opt",
     "com"
    ],
-   "price": 89.23,
-   "prev": 89.23,
+   "price": 89.15,
+   "prev": 89.15,
    "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "time": "11 Dec 06:35"
   },
   {
    "label": "WTI crude",
@@ -131,10 +131,10 @@
    "use": [
     "com"
    ],
-   "price": 80.89,
-   "prev": 80.89,
-   "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "price": 80.8,
+   "prev": 80.79,
+   "chg": 0.01,
+   "time": "11 Dec 06:35"
   },
   {
    "label": "Gold (COMEX)",
@@ -142,10 +142,10 @@
    "use": [
     "com"
    ],
-   "price": 3696.0,
-   "prev": 3696.0,
+   "price": 3687.0,
+   "prev": 3687.0,
    "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "time": "11 Dec 06:35"
   },
   {
    "label": "Silver (COMEX)",
@@ -153,10 +153,10 @@
    "use": [
     "com"
    ],
-   "price": 43.22,
-   "prev": 43.22,
+   "price": 43.1,
+   "prev": 43.1,
    "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "time": "11 Dec 06:35"
   },
   {
    "label": "Natural gas",
@@ -164,10 +164,10 @@
    "use": [
     "com"
    ],
-   "price": 4.02,
-   "prev": 4.02,
+   "price": 4.03,
+   "prev": 4.03,
    "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "time": "11 Dec 06:35"
   },
   {
    "label": "Copper",
@@ -178,7 +178,7 @@
    "price": 5.51,
    "prev": 5.51,
    "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "time": "11 Dec 06:35"
   },
   {
    "label": "Dollar index",
@@ -187,10 +187,10 @@
     "opt",
     "com"
    ],
-   "price": 105.6,
-   "prev": 105.6,
+   "price": 105.62,
+   "prev": 105.62,
    "chg": 0.0,
-   "time": "11 Dec 06:30"
+   "time": "11 Dec 06:35"
   },
   {
    "label": "USD / INR",
