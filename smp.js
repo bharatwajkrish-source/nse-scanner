@@ -125,8 +125,8 @@
   function ui(){
     if(btn)return;var st=document.createElement('style');
     st.textContent='#smpal{position:fixed;right:10px;bottom:10px;z-index:9999;font:600 12px system-ui,sans-serif;display:flex;flex-direction:column;align-items:flex-end;gap:4px}#smpal button{padding:7px 12px;border-radius:16px;border:1px solid var(--bd,#cbd5e1);background:var(--card,#fff);color:var(--pri,#1d4ed8);font:600 12px system-ui,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}#smpal .m{max-width:260px;background:var(--card,#fff);color:var(--fg,#111);border:1px solid var(--bd,#cbd5e1);border-radius:10px;padding:6px 9px;box-shadow:0 2px 8px rgba(0,0,0,.18);font-weight:500}#smpal .m b{display:block}';
-    document.head.appendChild(st);box=document.createElement('div');box.id='smpal';box.innerHTML='<div class="m" style="display:none"></div><button type="button"></button>';
-    document.body.appendChild(box);btn=box.querySelector('button');btn.onclick=toggle;paint()}
+    document.head.appendChild(st);box=document.createElement('div');box.id='smpal';box.innerHTML='<div class="m" style="display:none"></div><button type="button"></button><button type="button" class="tst">🔊 Test sound</button>';
+    document.body.appendChild(box);btn=box.querySelector('button');btn.onclick=toggle;var tb=box.querySelector('.tst'),ti=0,tk=['up','down','side'],tn=['Call strong (rising tune)','Put strong (falling buzz)','Sideways (two low beeps)'];tb.onclick=function(){ctx();play(tk[ti]);show('Test sound '+(ti+1)+'/3',tn[ti]+'. Tap again for the next one. No sound? Raise the volume and switch off silent mode.');ti=(ti+1)%3};paint()}
   function paint(){if(btn)btn.textContent=on?'🔔 Alarm on (tap to turn off)':'🔕 Alarm off (tap to turn on)'}
   function toggle(){on=!on;try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}if(on){ctx();play('soft');try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}show('Alarm is on','You will hear a sound when the market changes. Keep this page open and the sound up.')}else show('Alarm is off','')
     paint()}
