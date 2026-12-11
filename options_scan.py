@@ -524,7 +524,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="options.json")
     a = ap.parse_args()
-    app_id, token = os.environ.get("FYERS_APP_ID", "").strip(), os.environ.get("FYERS_TOKEN", "").strip()
+    app_id, token = "".join(os.environ.get("FYERS_APP_ID", "").split()), "".join(os.environ.get("FYERS_TOKEN", "").split())
     if not (app_id and token):
         sys.exit("FYERS_APP_ID / FYERS_TOKEN not set - the options page needs the Fyers token.")
     now = datetime.now(IST)

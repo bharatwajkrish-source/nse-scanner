@@ -66,7 +66,7 @@ def yahoo_items(warn, rows=None):
 
 
 def fyers_items(warn):
-    app, tok = os.environ.get("FYERS_APP_ID", ""), os.environ.get("FYERS_TOKEN", "")
+    app, tok = "".join(os.environ.get("FYERS_APP_ID", "").split()), "".join(os.environ.get("FYERS_TOKEN", "").split())
     if not (app and tok):
         warn.append("Fyers token not set: GIFT Nifty and India VIX skipped")
         return []
