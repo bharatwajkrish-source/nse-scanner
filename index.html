@@ -764,11 +764,11 @@ function simSplit(){const P=simEff().filter(o=>o.pick),n=P.length,lev=Math.max(1
   if(!n){$('smmsg').textContent='Pick some stocks first (Pick first 5 / 10 or tick them).';return}
   const per=cap*lev/n;P.forEach(o=>{SS[o.s]=SS[o.s]||{};SS[o.s].q=Math.max(0,Math.floor(per/o.en))});ssv();simDraw()}
 let SMORD='first';
-function simPick(k){const lev=1;SS={};SIM.slice().sort(SMORD==='best'?((a,b)=>b.sc-a.sc||b.rv-a.rv||(a.tr<b.tr?-1:1)):((a,b)=>a.tr<b.tr?-1:1)).slice(0,k).forEach(o=>SS[o.s]={q:null});ssv();simDraw();simSplit()}
+function simPick(k){const lev=1;SS={};SIM.filter(o=>o.en>=50&&o.en<=1500).sort(SMORD==='best'?((a,b)=>b.sc-a.sc||b.rv-a.rv||(a.tr<b.tr?-1:1)):((a,b)=>a.tr<b.tr?-1:1)).slice(0,k).forEach(o=>SS[o.s]={q:null});ssv();simDraw();simSplit()}
 function simShare(){
   const E=simEff().filter(o=>o.pick);if(!E.length)return null;
   const lev=Math.max(1,+$('sml').value||1),val=E.reduce((a,o)=>a+o.val,0),pn=E.reduce((a,o)=>a+o.pnl,0),mg=val/lev,cap=+($('smcap')||{}).value||0;
-  const ch=stkChg(E),W=760,RH=46,PAD=18,H=PAD*2+150+RH*(E.length+2)+50,sc=2,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;
+  const ch=stkChg(E),W=760,RH=46,PAD=18,H=PAD*2+150+RH*(E.length+2)+RH*2+40,sc=2,cv=document.createElement('canvas');cv.width=W*sc;cv.height=H*sc;
   const x=cv.getContext('2d');x.scale(sc,sc);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='middle';
   const G='#15803d',R='#b91c1c',K='#0f172a',M='#64748b',fmt=v=>Math.abs(v).toLocaleString('en-IN',{maximumFractionDigits:0}),sg=v=>(v>=0?'+':'−')+'₹'+fmt(v);
   x.fillStyle=K;x.font='700 24px system-ui,sans-serif';x.textAlign='left';x.fillText('My intraday picks: day P&L',PAD,PAD+14);
