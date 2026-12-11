@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-11T06:29:27+05:30",
- "now_ist": "11/12/2026, 06:29:27",
+ "updated": "2026-12-11T06:34:32+05:30",
+ "now_ist": "11/12/2026, 06:34:32",
  "items": [
   {
    "label": "India VIX",
@@ -97,10 +97,10 @@
    "use": [
     "opt"
    ],
-   "price": 58115.4,
+   "price": 58136.93,
    "prev": 59354.99,
-   "chg": -2.09,
-   "time": "11 Dec 06:10"
+   "chg": -2.05,
+   "time": "11 Dec 06:15"
   },
   {
    "label": "Hang Seng (HK)",
@@ -120,10 +120,10 @@
     "opt",
     "com"
    ],
-   "price": 89.22,
-   "prev": 89.22,
+   "price": 89.4,
+   "prev": 89.4,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "WTI crude",
@@ -131,10 +131,10 @@
    "use": [
     "com"
    ],
-   "price": 80.94,
-   "prev": 80.94,
+   "price": 81.13,
+   "prev": 81.13,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "Gold (COMEX)",
@@ -142,10 +142,10 @@
    "use": [
     "com"
    ],
-   "price": 3684.8,
-   "prev": 3684.8,
+   "price": 3699.5,
+   "prev": 3699.5,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "Silver (COMEX)",
@@ -153,10 +153,10 @@
    "use": [
     "com"
    ],
-   "price": 42.97,
-   "prev": 42.97,
+   "price": 43.22,
+   "prev": 43.22,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "Natural gas",
@@ -164,10 +164,10 @@
    "use": [
     "com"
    ],
-   "price": 4.02,
-   "prev": 4.02,
+   "price": 4.03,
+   "prev": 4.03,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "Copper",
@@ -175,10 +175,10 @@
    "use": [
     "com"
    ],
-   "price": 5.5,
-   "prev": 5.5,
+   "price": 5.51,
+   "prev": 5.51,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "Dollar index",
@@ -187,10 +187,10 @@
     "opt",
     "com"
    ],
-   "price": 105.63,
-   "prev": 105.63,
+   "price": 105.61,
+   "prev": 105.61,
    "chg": 0.0,
-   "time": "11 Dec 06:15"
+   "time": "11 Dec 06:20"
   },
   {
    "label": "USD / INR",
