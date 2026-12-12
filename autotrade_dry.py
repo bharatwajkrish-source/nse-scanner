@@ -35,8 +35,8 @@ MCX_CONFIG = dict(
     strike_no=1,                   # row 1 = nearest to the futures price; change to 4 if you want the 4th row
     lots=1,
     lot_qty={"GOLD": 100, "GOLDM": 10, "SILVER": 30, "SILVERM": 5},
-    daily_limit=15000,
-    weekly_limit=30000,
+    daily_limit=10000,
+    weekly_limit=20000,
     max_stopouts_in_row=2,
     unit="Rs per point",
     market="MCX",

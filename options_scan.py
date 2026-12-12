@@ -592,10 +592,11 @@ def main():
         old5 = oj.get("track5") or {}
         old6 = oj.get("track6") or {}
         oldat = oj.get("autotrade") or {}
+        oldal = oj.get("alertstate") or {}
         prem = oj.get("prem") or {}
     except Exception:
         old, dopen, old2, old3, old4, old5, old6, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}
-        oldat = {}
+        oldat, oldal = {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
@@ -756,6 +757,12 @@ def main():
     for h in ("history", "history2"):
         for d in sorted(out[h])[:-30]:                                            # keep the last 30 days
             del out[h][d]
+    try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
+        import notify
+        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways"))) for r in out["indices"]], "Options", now.strftime("%H:%M"))
+    except Exception as e:
+        print("WARNING: alert:", type(e).__name__)
+        out["alertstate"] = {}
     try:      # auto-trade DRY RUN (sends no orders): what an automated account would have done with the Renko exit-3-bricks trades
         import autotrade_dry
         out["autotrade"] = autotrade_dry.update(out, oldat, now)

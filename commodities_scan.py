@@ -703,6 +703,12 @@ def main():
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
            "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "oprem": oc["prem"]}
+    try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
+        import notify
+        out["alertstate"] = notify.check(old_all.get("alertstate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed"), notify.state_of(i.get("strength"), i.get("signal"), i.get("sideways"))) for i in items if i["key"] in OPT_ITEMS], "MCX", now.strftime("%H:%M"))
+    except Exception as e:
+        print("WARNING: alert:", type(e).__name__)
+        out["alertstate"] = old_all.get("alertstate") or {}
     oldat = old_all.get("autotrade") or {}
     try:
         import autotrade_dry
