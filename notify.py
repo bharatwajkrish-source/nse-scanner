@@ -25,21 +25,30 @@ def state_of(strength, side, sideways):
 
 
 def send(text):
-    tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not (tok and chat):
+    """TELEGRAM_CHAT_ID can hold one number or several separated by commas (you, family members...)."""
+    tok, chats = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    ids = [c.strip() for c in chats.replace(";", ",").split(",") if c.strip()]
+    if not (tok and ids):
         return False
-    try:
-        data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
-        urllib.request.urlopen(urllib.request.Request("https://api.telegram.org/bot%s/sendMessage" % tok, data=data), timeout=15).read()
-        return True
-    except Exception as e:
-        print("WARNING: alert not sent:", type(e).__name__)      # never print the token
-        return False
+    ok = False
+    for chat in ids:
+        try:
+            data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
+            urllib.request.urlopen(urllib.request.Request("https://api.telegram.org/bot%s/sendMessage" % tok, data=data), timeout=15).read()
+            ok = True
+        except Exception as e:
+            print("WARNING: alert not sent to one chat:", type(e).__name__)      # never print the token
+    return ok
 
 
 def check(old, items, tag, hm):
     """items: [(key, name, live, state)]. Returns the new alert memory to save in the json."""
     st = dict(old or {})
+    n_ids = len([c for c in os.environ.get("TELEGRAM_CHAT_ID", "").replace(";", ",").split(",") if c.strip()])
+    hello = st.get("hello_n", 0)
+    if n_ids and os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() and hello != n_ids:      # sent once, and again when someone is added
+        if send("✅ SMP alerts are connected.\nYou will get a message here when the market changes (Call strong / Put strong / Sideways)."):
+            hello = n_ids
     prev, pend = dict(st.get("prev") or {}), dict(st.get("pend") or {})
     for k, n, live, s in items:
         if not live or not s:
@@ -58,4 +67,4 @@ def check(old, items, tag, hm):
             send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + "\n(" + tag + ", paper trading info only)")
             prev[k] = s
             pend.pop(k, None)
-    return {"prev": prev, "pend": pend}
+    return {"prev": prev, "pend": pend, "hello_n": hello}
