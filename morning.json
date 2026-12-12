@@ -1,29 +1,17 @@
 {
- "updated": "2026-12-12T00:22:33+05:30",
- "now_ist": "12/12/2026, 00:22:33",
+ "updated": "2026-12-12T06:29:23+05:30",
+ "now_ist": "12/12/2026, 06:29:23",
  "items": [
-  {
-   "label": "India VIX",
-   "group": "India",
-   "use": [
-    "opt"
-   ],
-   "price": 14.85,
-   "prev": 14.52,
-   "chg": 2.27,
-   "time": "11 Dec close",
-   "symbol": "NSE:INDIAVIX-INDEX"
-  },
   {
    "label": "S&P 500",
    "group": "US markets",
    "use": [
     "opt"
    ],
-   "price": 7108.59,
+   "price": 7065.27,
    "prev": 7046.57,
-   "chg": 0.88,
-   "time": "12 Dec 00:20"
+   "chg": 0.27,
+   "time": "12 Dec 02:25"
   },
   {
    "label": "Nasdaq",
@@ -31,10 +19,10 @@
    "use": [
     "opt"
    ],
-   "price": 23677.85,
+   "price": 23584.28,
    "prev": 23334.34,
-   "chg": 1.47,
-   "time": "12 Dec 00:20"
+   "chg": 1.07,
+   "time": "12 Dec 02:25"
   },
   {
    "label": "Dow Jones",
@@ -42,10 +30,10 @@
    "use": [
     "opt"
    ],
-   "price": 49301.66,
+   "price": 48994.68,
    "prev": 49148.59,
-   "chg": 0.31,
-   "time": "12 Dec 00:20"
+   "chg": -0.31,
+   "time": "12 Dec 02:25"
   },
   {
    "label": "FTSE 100 (UK)",
@@ -120,10 +108,10 @@
     "opt",
     "com"
    ],
-   "price": 83.27,
+   "price": 82.74,
    "prev": 90.18,
-   "chg": -7.66,
-   "time": "12 Dec 00:10"
+   "chg": -8.25,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "WTI crude",
@@ -131,10 +119,10 @@
    "use": [
     "com"
    ],
-   "price": 77.13,
+   "price": 76.95,
    "prev": 81.91,
-   "chg": -5.84,
-   "time": "12 Dec 00:10"
+   "chg": -6.06,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "Gold (COMEX)",
@@ -142,10 +130,10 @@
    "use": [
     "com"
    ],
-   "price": 3746.5,
-   "prev": 3801.8,
-   "chg": -1.45,
-   "time": "12 Dec 00:10"
+   "price": 3753.4,
+   "prev": 3745.8,
+   "chg": 0.2,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "Silver (COMEX)",
@@ -153,10 +141,10 @@
    "use": [
     "com"
    ],
-   "price": 43.76,
+   "price": 43.88,
    "prev": 43.9,
-   "chg": -0.33,
-   "time": "12 Dec 00:10"
+   "chg": -0.04,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "Natural gas",
@@ -166,8 +154,8 @@
    ],
    "price": 4.0,
    "prev": 3.97,
-   "chg": 0.65,
-   "time": "12 Dec 00:10"
+   "chg": 0.68,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "Copper",
@@ -175,10 +163,10 @@
    "use": [
     "com"
    ],
-   "price": 5.48,
+   "price": 5.49,
    "prev": 5.47,
-   "chg": 0.12,
-   "time": "12 Dec 00:10"
+   "chg": 0.25,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "Dollar index",
@@ -187,10 +175,10 @@
     "opt",
     "com"
    ],
-   "price": 105.53,
+   "price": 105.49,
    "prev": 105.67,
-   "chg": -0.14,
-   "time": "12 Dec 00:10"
+   "chg": -0.17,
+   "time": "12 Dec 03:25"
   },
   {
    "label": "USD / INR",
@@ -202,10 +190,21 @@
    "price": 92.32,
    "prev": 92.5,
    "chg": -0.19,
-   "time": "11 Dec 21:15"
+   "time": "12 Dec 03:50"
+  },
+  {
+   "label": "India VIX",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 14.85,
+   "prev": 14.52,
+   "chg": 2.26,
+   "time": "11 Dec 15:25"
   }
  ],
  "warnings": [
-  "GIFT Nifty: none of the guessed Fyers symbols answered. Send the exact symbol shown in the Fyers app."
+  "Fyers said: {'message': 'Please provide valid token', 'code': -15, 's': 'error'} (token expired?)"
  ]
 }
