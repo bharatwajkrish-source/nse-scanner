@@ -292,13 +292,14 @@ RENKO_BRICK = {"NIFTY": 25, "SENSEX": 80}      # fixed Renko brick in index poin
 BE_FRAC = 0.5     # once a trade gains half the stop distance (18 of 36 points) the stop moves up to the entry price
 
 TIME_EXIT = "14:45"      # every open options trade is closed at the premium of the first scan at or after this time
-LADDER = ("Active", "T1 hit", "T2 hit", "T3 hit", "T4 hit")
+LADDER = ("Active", "T1 hit", "T2 hit", "T3 hit", "T4 hit", "T5 hit", "T6 hit")
+T6_PTS, RUNNER_TRAIL = 198, 54      # Fibonacci tracker only: T6 is T5 + 54 points; after T5 the trade runs on with a stop 54 points under the highest premium
 
 
 def is_open(g):
     """A leg is still running while it is Active/T1/T2, or (new 5-target legs) T3/T4. Old legs without T5 end at T3."""
     st = g.get("status")
-    return st in ("Active", "T1 hit", "T2 hit") or (st in ("T3 hit", "T4 hit") and g.get("t5") is not None)
+    return st in ("Active", "T1 hit", "T2 hit") or (st in ("T3 hit", "T4 hit") and g.get("t5") is not None) or (st in ("T5 hit", "T6 hit") and bool(g.get("rn")))
 
 
 def step_ladder(g, p, hm, sell):
@@ -320,13 +321,22 @@ def step_ladder(g, p, hm, sell):
         risk = abs(g["entry"] - g["stop"])
         if risk and (p - g["entry"]) * sg >= risk * BE_FRAC:
             g["be_hit"] = True
-    last = 5 if g.get("t5") is not None else 3
+    last = 6 if g.get("rn") and g.get("t6") is not None else 5 if g.get("t5") is not None else 3
     ts = [g.get("t%d" % k) for k in range(1, last + 1)]
     rank = LADDER.index(g["status"])
     lv = 0
     for k, t in enumerate(ts, 1):
         if p * sg >= t * sg:
             lv = k
+    if g.get("rn"):      # runner (Fibonacci tracker): T5 and T6 do not close the trade, the trailing stop or the time exit does
+        if lv > rank:
+            g["status"], g["t%d_at" % lv] = "T%d hit" % lv, hm
+            rank = lv
+        if rank >= 5:
+            tr = max(ts[4] - (g.get("tb") or 0), g["high"] - g["rn"])
+            if p <= tr:
+                g["status"], g["exit_at"], g["exit_price"] = "Closed at T5-%d" % g["tb"] if tr == ts[4] - (g.get("tb") or 0) else "Closed (%d-pt trail)" % g["rn"], hm, round(tr, 2)
+            return
     if lv >= last:
         g["status"], g["t%d_at" % last], g["exit_price"] = "T%d hit" % last, hm, ts[-1]
     elif lv > rank:
@@ -360,7 +370,7 @@ def side_open(sigs, side, today):
     return False
 
 
-def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None, label=None, checks=None, extra=None):
+def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=False, exit_label="Exit (bricks back)", trail_back=None, label=None, checks=None, extra=None, runner=False):
     """Freeze entry/stop/T1/T2 when a Call/Put signal appears, then follow the premium every cycle."""
     key, today = res["key"], now.strftime("%Y-%m-%d")
     sigs = [s for s in (prev or []) if s.get("date") == today]
@@ -379,7 +389,7 @@ def update_track(prev, res, now, tb=False, ev=None, exit_lvl=None, close_exit=Fa
         for row in res["rows"][d]:
             pl = row.get("plan") or {}
             if pl.get("entry"):
-                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"), t4=pl.get("t4"), t5=pl.get("t5"), tb=trail_back or None,
+                legs.append(dict(strike=row["strike"], entry=pl["entry"], stop=pl["stop"], t1=pl["t1"], t2=pl["t2"], t3=pl.get("t3"), t4=pl.get("t4"), t5=pl.get("t5"), tb=trail_back or None, **(dict(t6=round(pl["entry"] + T6_PTS, 2), rn=RUNNER_TRAIL) if runner and pl.get("t5") else {}),
                                  now=row.get("ltp"), high=row.get("ltp"), status="Active", sh=mk_short(pl["entry"])))
         opp = []
         for row in res["rows"]["PE" if d == "CE" else "CE"]:      # option writing on the other side, same strike numbers
@@ -433,7 +443,103 @@ PA_SW_PCT = 0.25           # ... moved less than this % of the price (indices; c
 PA_SWING_BARS = 20         # swing high / low = highest high and lowest low of the last 20 completed candles
 
 
-def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_SW_PCT, or_max_pct=None):
+MP_BUCKETS = 60            # Market profile: the day's range is cut into about 60 price levels
+MP_VA_PCT = 0.70           # value area = the levels holding 70% of the time spent
+
+
+def mp_info(hi, lo, ib_bars):
+    """Market profile (time at price: every completed candle counts once at each price level it touched).
+    Returns POC, value area high / low, initial balance high / low and a day type. None until there are 6 candles."""
+    n = len(hi)
+    if n < 6:
+        return None
+    top, bot = max(hi), min(lo)
+    if top <= bot:
+        return None
+    step = (top - bot) / MP_BUCKETS
+    cnt = [0] * (MP_BUCKETS + 1)
+    for h, l in zip(hi, lo):
+        for i in range(int((l - bot) / step), int((h - bot) / step) + 1):
+            cnt[min(i, MP_BUCKETS)] += 1
+    mid = (top + bot) / 2
+    poc_i = max(range(len(cnt)), key=lambda i: (cnt[i], -abs(bot + (i + 0.5) * step - mid)))
+    lo_i = hi_i = poc_i
+    got, need = cnt[poc_i], sum(cnt) * MP_VA_PCT
+    while got < need and (lo_i > 0 or hi_i < len(cnt) - 1):
+        up = cnt[hi_i + 1] if hi_i < len(cnt) - 1 else -1
+        dn = cnt[lo_i - 1] if lo_i > 0 else -1
+        if up >= dn:
+            hi_i += 1
+            got += cnt[hi_i]
+        else:
+            lo_i -= 1
+            got += cnt[lo_i]
+    px = lambda i: round(bot + i * step, 2)
+    out = dict(poc=round(bot + (poc_i + 0.5) * step, 2), vah=px(hi_i + 1), val=px(lo_i), ibh=None, ibl=None, day_type="building")
+    if n >= ib_bars:
+        out["ibh"], out["ibl"] = round(max(hi[:ib_bars]), 2), round(min(lo[:ib_bars]), 2)
+    return out
+
+
+def mp_day_type(mp, spot, hi, lo):
+    """trend day / balanced day / developing, from the first-hour range (initial balance) and the value area."""
+    if not mp or mp.get("ibh") is None:
+        return "building"
+    ibr = max(mp["ibh"] - mp["ibl"], 1e-9)
+    up_ext, dn_ext = max(hi) - mp["ibh"], mp["ibl"] - min(lo)
+    if up_ext > 0.5 * ibr and spot > mp["vah"]:
+        return "trend (up)"
+    if dn_ext > 0.5 * ibr and spot < mp["val"]:
+        return "trend (down)"
+    if mp["val"] <= spot <= mp["vah"] and up_ext <= 0.5 * ibr and dn_ext <= 0.5 * ibr:
+        return "balanced"
+    return "developing"
+
+
+FIB_BARS = 60              # Fibonacci: the swing is looked for in the last 60 completed candles of today (about 3 hours)
+FIB_LEVELS = (("38.2", 0.382), ("50", 0.5), ("61.8", 0.618), ("78.6", 0.786))
+
+
+def fib_info(op, hi, lo, cl, min_pct, up_ok=True, down_ok=True):
+    """Fibonacci pullback levels of the latest clear swing (lowest low to highest high of the last candles, or the reverse).
+    Entry candidates: the last completed candle dipped into the 38.2 / 50 / 61.8 level and closed back beyond it in the swing direction,
+    while the 78.6 level was never broken. The exit level is the 78.6 level."""
+    out = dict(dir=None)
+    n = min(len(cl), FIB_BARS)
+    if n < 10:
+        return out
+    H, L = list(hi[-n:]), list(lo[-n:])
+    h, l = max(H), min(L)
+    ih, il = H.index(h), L.index(l)
+    size = h - l
+    if size <= 0 or size / cl[-1] * 100 < min_pct:
+        return out
+    up = il < ih
+    if up:
+        lv = {k: round(h - size * r, 2) for k, r in FIB_LEVELS}
+        ext = {"127.2": round(h + size * 0.272, 2), "161.8": round(h + size * 0.618, 2)}
+        broken = min(L[ih:]) <= lv["78.6"]
+    else:
+        lv = {k: round(l + size * r, 2) for k, r in FIB_LEVELS}
+        ext = {"127.2": round(l - size * 0.272, 2), "161.8": round(l - size * 0.618, 2)}
+        broken = max(H[il:]) >= lv["78.6"]
+    out.update(dir="UP" if up else "DOWN", hi=round(h, 2), lo=round(l, 2), size_pct=round(size / cl[-1] * 100, 2), lv=lv, ext=ext, broken=bool(broken), cands=[])
+    last_i = ih if up else il
+    if broken or last_i >= n - 1:
+        return out
+    c, o1, h1, l1 = cl[-1], op[-1], hi[-1], lo[-1]
+    for k in ("38.2", "50", "61.8"):
+        v = lv[k]
+        if up and up_ok and l1 <= v < h and c > v and c > o1:
+            out["cands"].append(["Fib %s%% pullback (up move)" % k, "UP", lv["78.6"], "%s_%s" % (round(h), round(l))])      # one entry per swing
+            break
+        if not up and down_ok and h1 >= v > l and c < v and c < o1:
+            out["cands"].append(["Fib %s%% pullback (down move)" % k, "DOWN", lv["78.6"], "%s_%s" % (round(h), round(l))])
+            break
+    return out
+
+
+def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_SW_PCT, or_max_pct=None, fib_min_pct=0.6, mp=None):
     """Price-action numbers from today's COMPLETED candles (lists of open / high / low / close, oldest first).
     Returns swing high / low, a sideways flag with its reason, and the entry candidates of the last completed candle
     [(name, 'UP' or 'DOWN', exit level)]. Only the last completed candle is used, so nothing repaints."""
@@ -463,6 +569,26 @@ def pa_info(op, hi, lo, cl, spot, orh, orl, pdh, pdl, vwap, e9, e20, sw_pct=PA_S
         if e9 < e20 and c < vwap and c < o1 and h1 >= vwap * 0.9995:
             cands.append(("VWAP pullback (down trend)", "DOWN", max(h1, vwap)))
     out["cands"] = [[n, d, round(x, 2)] for n, d, x in cands]
+    try:
+        mom_up = bool(not out["sideways"] and vwap and e9 is not None and e20 is not None and e9 > e20 and spot > vwap)       # momentum: with the trend, not sideways
+        mom_dn = bool(not out["sideways"] and vwap and e9 is not None and e20 is not None and e9 < e20 and spot < vwap)
+        out["fib"] = fib_info(op, hi, lo, cl, fib_min_pct, mom_up, mom_dn)
+        if mp:      # market profile decides which Fibonacci entries are allowed: not on a balanced day, and only on the trend side of the POC
+            out["mp"] = dict(mp, day_type=mp_day_type(mp, spot, hi, lo))
+            fb = out["fib"]
+            kept, why = [], ""
+            for c in fb.get("cands") or []:
+                lvl = fb["lv"].get(c[0].split()[1].rstrip("%"))
+                if out["mp"]["day_type"] == "balanced":
+                    why = "balanced day (price rotating inside the value area)"
+                elif (c[1] == "UP" and spot <= mp["poc"]) or (c[1] == "DOWN" and spot >= mp["poc"]):
+                    why = "price is on the wrong side of the point of control"
+                else:
+                    near = [n for n, v in (("POC", mp["poc"]), ("VAH", mp["vah"]), ("VAL", mp["val"]), ("IB high", mp["ibh"]), ("IB low", mp["ibl"])) if v and lvl and abs(lvl - v) / v <= 0.001]
+                    kept.append([c[0] + (" + " + near[0] + " confluence" if near else "")] + list(c[1:]))
+            fb["cands"], fb["mp_block"] = kept, ("" if kept else why)
+    except Exception:
+        out["fib"] = None
     return out
 
 
@@ -521,8 +647,12 @@ def run_index(key, cfg, app_id, token, now):
         py = prev_days[prev_days.index.date == prev_days.index[-1].date()] if len(prev_days) else None
         pdh = round(float(py["High"].max()), 2) if py is not None and len(py) else None
         pdl = round(float(py["Low"].min()), 2) if py is not None and len(py) else None
+        mp = mp_info([float(x) for x in dd["High"]], [float(x) for x in dd["Low"]], max(1, 60 // CANDLE_MIN))
+        ymp = mp_info([float(x) for x in py["High"]], [float(x) for x in py["Low"]], max(1, 60 // CANDLE_MIN)) if py is not None and len(py) else None
         pa = pa_info([float(x) for x in dd["Open"]], [float(x) for x in dd["High"]], [float(x) for x in dd["Low"]], [float(x) for x in dd["Close"]],
-                     spot, orh, orl, pdh, pdl, vwap, e9, e20)
+                     spot, orh, orl, pdh, pdl, vwap, e9, e20, mp=mp)
+        if pa.get("mp") and ymp:
+            pa["mp"]["y_poc"], pa["mp"]["y_vah"], pa["mp"]["y_val"] = ymp["poc"], ymp["vah"], ymp["val"]
         res["pa"], res["sideways"], res["sw_why"] = pa, pa["sideways"], pa["sw_why"]
     except Exception as e:
         res["pa"], res["sideways"], res["sw_why"] = None, False, ""
@@ -591,16 +721,17 @@ def main():
         old4 = oj.get("track4") or {}
         old5 = oj.get("track5") or {}
         old6 = oj.get("track6") or {}
+        old7 = oj.get("track7") or {}
         oldat = oj.get("autotrade") or {}
         oldal = oj.get("alertstate") or {}
         prem = oj.get("prem") or {}
     except Exception:
-        old, dopen, old2, old3, old4, old5, old6, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}
+        old, dopen, old2, old3, old4, old5, old6, old7, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
         oldat, oldal = {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
-    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"], out["track6"] = tbs, {}, {}, {}, {}, {}
+    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"], out["track6"], out["track7"] = tbs, {}, {}, {}, {}, {}, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -722,6 +853,30 @@ def main():
             except Exception as e:
                 print(f"WARNING: price-action tracker for {key}: {e}")
                 out["track6"][key] = old6.get(key) or []
+            try:      # Fibonacci tracker: pullback to the 38.2 / 50 / 61.8 level of the latest swing, last completed candle only, each level once per swing, 15-minute wait
+                hm, ev, ex, nm = now.strftime("%H:%M"), None, None, None
+                fb = (r.get("pa") or {}).get("fib") or {}
+                fired = list(tbs.get(key + "_fib") or [])
+                if fb.get("cands") and not r.get("stale") and "09:30" <= hm <= "14:45" and len([x for x in (old7.get(key) or []) if x.get("date") == today0]) < 2:      # at most 2 Fibonacci trades a day
+                    prev_t = ((old7.get(key) or [{}])[-1] or {}).get("time") if old7.get(key) and old7[key][-1].get("date") == today0 else None
+                    cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
+                    for n_, d_, x_, k_ in fb["cands"]:
+                        if k_ in fired:
+                            continue
+                        if cool:
+                            break
+                        side_ = "CE" if d_ == "UP" else "PE"
+                        fired.append(k_)
+                        if side_open(old7.get(key), side_, today0):
+                            continue
+                        ev, ex, nm = side_, x_, n_
+                        break
+                tbs[key + "_fib"] = fired
+                out["track7"][key] = update_track(old7.get(key), r, now, tb=True, ev=ev, exit_lvl=ex, close_exit=True, exit_label="Exit (level lost)",
+                                                  label="fibonacci", extra=dict(pa=nm) if nm else None, trail_back=RENKO_TRAIL_BACK, runner=True)
+            except Exception as e:
+                print(f"WARNING: Fibonacci tracker for {key}: {e}")
+                out["track7"][key] = old7.get(key) or []
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
@@ -733,7 +888,7 @@ def main():
                 continue
             ltp = {(t, int(k)): v for t, k, v, *_ in r["chain"] if v}
             want = {(side, int(x["strike"])) for side in ("CE", "PE") for x in (r.get("rows") or {}).get(side, []) if x.get("strike") is not None}
-            for tr in ("track", "track2", "track3", "track4", "track5", "track6"):
+            for tr in ("track", "track2", "track3", "track4", "track5", "track6", "track7"):
                 for sg in out[tr].get(r["key"]) or []:
                     for g in sg.get("legs", []):
                         want.add((sg["side"], int(g["strike"])))
