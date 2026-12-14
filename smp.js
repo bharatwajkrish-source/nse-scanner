@@ -187,7 +187,9 @@ window.SMPdeliver=function(png,name,title){
   function paint(){if(btn)btn.textContent=on?'🔔 Alarm on (tap to turn off)':'🔕 Alarm off (tap to turn on)'}
   function toggle(){on=!on;try{localStorage.setItem(KEY,on?'1':'0')}catch(e){}if(on){ctx();play('soft');try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}show('Alarm is on','You will hear a sound when the market changes. Keep this page open and the sound up.')}else show('Alarm is off','')
     paint()}
-  function show(t,m){ui();var d=box.querySelector('.m');if(!t){d.style.display='none';return}d.innerHTML='<b>'+t+'</b>'+(m||'');d.style.display='block';clearTimeout(tm);tm=setTimeout(function(){d.style.display='none'},12000)}
+  function show(t,m,keep){ui();var d=box.querySelector('.m');if(!t){d.style.display='none';return}d.innerHTML='<b>'+t+'</b>'+(m||'');d.style.display='block';clearTimeout(tm);if(!keep)tm=setTimeout(function(){d.style.display='none'},12000)}
+  // the browser keeps sound blocked until the page gets one click/tap after it opens: say so while the alarm is on
+  var blocked=false;function chk(){if(!on)return;var c=ctx();if(c&&c.state!=='running'){blocked=true;show('🔇 Click anywhere on the page once','The alarm is on, but the browser blocks sound until you click this page once after opening or refreshing it.',true)}}
   function fire(n,p,s){
     var now=new Date(),hm=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2),msg=hm+'  '+n+': '+p+' → '+s;
     recent.unshift(msg);recent=recent.slice(0,4);
@@ -204,8 +206,9 @@ window.SMPdeliver=function(png,name,title){
         if(q.c>=2){fire(x.n,p,x.s);prev[x.k]=x.s;delete pend[x.k]}})},
     test:function(k){play(k||'up')}};
   // a saved "on" needs one tap on the page before the browser lets sound play
-  ['click','touchstart','keydown'].forEach(function(e){document.addEventListener(e,function(){if(on)ctx()},{once:true,passive:true})});
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
+  ['click','touchstart','keydown'].forEach(function(e){document.addEventListener(e,function(){if(on){var c=ctx();if(blocked){blocked=false;show('🔔 Sound allowed','You will hear the alarm when the market changes. Keep this page open (another tab is fine).')}}},{once:true,passive:true})});
+  function start(){ui();setTimeout(chk,1500)}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
 
 
