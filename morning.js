@@ -39,7 +39,7 @@
     el.innerHTML=h;
     var bi=document.getElementById('mvimg'),ba=document.getElementById('mvan');
     if(bi)bi.onclick=function(){shareImg(j,it,groups,order,mood)};
-    if(ba)ba.onclick=function(){SHOWAN=!SHOWAN;draw(el,j)};
+    if(ba)ba.onclick=function(){SHOWAN=!SHOWAN;draw(el,j)};var bs=document.getElementById('mvanimg');if(bs)bs.onclick=shareAn;
     var ok=document.getElementById('gok'),cl=document.getElementById('gcl');
     if(ok)ok.onclick=function(){var v=parseFloat(document.getElementById('gin').value);if(v>0){gset(v);draw(el,j)}};
     if(cl)cl.onclick=function(){gclr();draw(el,j)}}
@@ -83,7 +83,7 @@
       L.push(PAGE==='mcx'?'MCX options plan: option premiums follow the futures, so buy only when the trend is clear after the open; time exit is 11:15 pm.':'Commodities plan: let the trend trackers confirm direction before entering; overnight moves can reverse after the US open.');
     }
     return L}
-  function anHtml(it){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><b>Analysis</b>'+analyse(it).map(function(x){return '<div style="margin-top:4px">• '+x+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
+  function anHtml(it){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Analysis</b><button type="button" id="mvanimg" class="mvan-share">📷 Share image</button></div>'+analyse(it).map(function(x){return '<div style="margin-top:4px">• '+x+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
   function wrap(ctx,t,w){var o=[],ln='';t.split(' ').forEach(function(wd){var x=ln?ln+' '+wd:wd;if(ctx.measureText(x).width>w&&ln){o.push(ln);ln=wd}else ln=x});if(ln)o.push(ln);return o}
   function shareImg(j,it,groups,order,mood){var W=900,P=24,cols=3,cw=(W-2*P-(cols-1)*10)/cols,ch=64,cv=document.createElement('canvas'),c=cv.getContext('2d');
     var an=analyse(it);c.font='20px sans-serif';var lines=[];an.forEach(function(x){wrap(c,'• '+x,W-2*P).forEach(function(l){lines.push(l)})});
@@ -95,6 +95,18 @@
     y+=30;c.fillStyle='#111';c.font='bold 22px sans-serif';c.fillText('Analysis',P,y);c.font='20px sans-serif';lines.forEach(function(l){y+=28;c.fillText(l,P,y)});
     y+=34;c.fillStyle='#888';c.font='15px sans-serif';c.fillText('Rule-based summary of the figures. Not advice. bharatwajkrish-source.github.io/nse-scanner',P,y);
     cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver){SMPdeliver(b,'morning-view.png','Morning view');return}var fl=new File([b],'morning-view.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Morning view'}).catch(function(){})}else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='morning-view.png';document.body.appendChild(a);a.click();a.remove()}})}
+  function shareAn(){if(!LAST)return;var j=LAST.j,an=analyse(LAST.it),W=900,P=28,cv=document.createElement('canvas'),c=cv.getContext('2d');
+    var title=PAGE==='mcx'?'SMP MCX options · Analysis':PAGE==='com'?'SMP Commodities · Analysis':PAGE==='stk'?'SMP Stocks · Analysis':'SMP Options · Analysis';
+    c.font='21px sans-serif';var lines=[];an.forEach(function(x){var w=wrap(c,'• '+x,W-2*P);w.forEach(function(l,i){lines.push(i?'   '+l:l)});lines.push('')});
+    var ml=LAST.mood?(c.font='bold 20px sans-serif',wrap(c,LAST.mood,W-2*P)):[];
+    var H=P+70+ml.length*27+16+lines.reduce(function(t,l){return t+(l?28:10)},0)+56;cv.width=W;cv.height=H;
+    c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1e4fd6';c.fillRect(0,0,W,6);
+    c.fillStyle='#13203b';c.font='bold 28px sans-serif';c.fillText(title,P,P+30);
+    c.fillStyle='#5e6b82';c.font='17px sans-serif';c.fillText('Updated '+(j.now_ist||''),P,P+56);var y=P+64;
+    if(ml.length){c.fillStyle='#13203b';c.font='bold 20px sans-serif';ml.forEach(function(l){y+=27;c.fillText(l,P,y)})}
+    y+=16;c.font='21px sans-serif';lines.forEach(function(l){y+=l?28:10;if(!l)return;c.fillStyle=/^• RIGHT NOW/.test(l)?'#1e4fd6':'#13203b';c.fillText(l,P,y)});
+    y+=40;c.fillStyle='#8a94a6';c.font='15px sans-serif';c.fillText('Rule-based summary of market figures. Not advice. SMP SCANNERS',P,y);
+    cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver)SMPdeliver(b,'smp-analysis.png','Analysis');else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='smp-analysis.png';document.body.appendChild(a);a.click();a.remove()}},'image/png')}
   function load(){var el=document.getElementById('mv');if(!el)return;
     var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NC=n.stale?n.spot:n.prev}).catch(function(){}):Promise.resolve();
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}

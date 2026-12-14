@@ -28,9 +28,9 @@ window.SMPdeliver=function(png,name,title){
     if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError'){save(bl,nm);toast('Sharing failed, so the picture was saved. Attach it in WhatsApp from your photos/downloads.')}});
     else{save(bl,nm);toast('Picture saved. Attach it in WhatsApp from your photos/downloads.')}});return}
   var copied=null;
-  if(navigator.clipboard&&window.ClipboardItem){try{copied=navigator.clipboard.write([new ClipboardItem({'image/png':png})])}catch(e){copied=null}}
+  if(navigator.clipboard&&window.ClipboardItem){try{copied=navigator.clipboard.write([new ClipboardItem({'image/png':png})]).then(function(){return true},function(){return false})}catch(e){copied=null}}
   jpeg(function(bl,nm){save(bl,nm);
-    if(copied)copied.then(function(){toast('Picture copied. Open WhatsApp and press Ctrl+V. (Also saved to Downloads as JPEG.)')},function(){toast('Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')});
+    if(copied)copied.then(function(ok){toast(ok?'Picture copied. Open WhatsApp and press Ctrl+V. (Also saved to Downloads as JPEG.)':'Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')});
     else toast('Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')})
 };
 (function(){
