@@ -22,6 +22,15 @@ Renew the Dhan token on the page whenever it expires - no redeploy needed.
 2. Actions -> NSE scan -> Run workflow -> tick **loop** only (scans every ~10 min until 4:20 PM IST). Start a second loop run at ~2:30 PM.
 3. Tick **full** only when history/chart data must be rebuilt (it also runs automatically after the close).
 
+## Where the scan data lives (the `data` branch)
+The workflows save their results (results, charts, journal, history, base, top5, swing, ohlc/, options, commodities,
+morning, portfolio) to the **`data` branch**, not to main. That branch is always a single commit that is replaced at
+every save, so the frequent updates no longer fill the history of main or trigger Netlify / GitHub Pages builds.
+The pages read the files from `raw.githubusercontent.com/.../data/`. The live charts stay on the `live` branch.
+- The last save of the previous day is kept on the **`data-prev`** branch. To roll back a broken file, copy it from there.
+- The logic is in `.github/scripts/data.sh`. Each scan first restores its own files from `data`, then saves them back.
+- To see the files: switch the branch selector on GitHub to `data`.
+
 ## Pages in the app
 Filters and table (RSI, 20/50-day average, 52-week high/low, Open=Low/High), Intraday plan (opening-range breakout levels), Chart (3/5/15/60 min for top gainers, Day/Week/Month/1 Year for all stocks, from `ohlc/`), Day-wise performance, Track record.
 Not trading advice. Levels are indicative.

@@ -234,7 +234,7 @@ const FUNDPCT=[0.30,0.25,0.20,0.15,0.10],FUNDRISK=0.03;
 function szRound(T,fund){T.forEach((t,i)=>{const k=t.pos!=null?t.pos:i,al=fund*(FUNDPCT[k]!=null?FUNDPCT[k]:0.10),sd=Math.abs(t.entry-t.stop);let q=Math.floor(al/t.entry);if(sd>0)q=Math.min(q,Math.floor(al*FUNDRISK/sd));t._q=Math.max(1,q);t._al=al})}
 const szInfo=(T,fund,rs)=>{let inv=0,rk=0,al=0;T.forEach(t=>{al+=t._al;inv+=t._q*t.entry;rk+=t._q*Math.abs(t.entry-t.stop)});return `fund ${rs(fund)} · allotted ${rs(al)} · invested ${rs(inv)} · loss if every stop is hit ${rs(rk)} (at most 3% of each share)`};
 let TPD=null,TPCAP=100000;try{const q=parseFloat(localStorage.getItem('tpfund2'));if(q>0)TPCAP=q}catch(e){}
-function tpLoad(){const u='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/top5.json?'+Date.now();
+function tpLoad(){const u='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/top5.json?'+Date.now();
   return fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('top5.json?'+Date.now()).then(r=>r.json())).then(j=>{TPD=j;tpRender()}).catch(()=>{TPD=TPD||{days:{}};tpRender()})}
 function tpPnl(t){const px=t.exit!=null?t.exit:t.now,sg=t.side==='BUY'?1:-1,pts=sg*(px-t.entry),qty=t._q||Math.max(1,Math.floor(TPCAP/t.entry));return {px,pts,pct:pts/t.entry*100,qty,rs:pts*qty}}
 const TPR=[['0930','9:30'],['1100','11:00'],['1300','1:00 PM'],['trig','Triggered 5'],['fib','Fib pullback 5']];
@@ -293,7 +293,7 @@ function tpRender(){const el=$('tp');if(!el)return;if(!TPD){tpLoad();return}
 setTimeout(tpLoad,800);setInterval(tpLoad,120000);
 /* Swing paper trades (swing.json): BUY only, picked after 3:00 PM, entered next morning, held at most 3 trading days */
 let SWD=null,SWCAP=50000;try{const q=parseFloat(localStorage.getItem('swfund'));if(q>0)SWCAP=q}catch(e){}
-function swLoad(){const u='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/swing.json?'+Date.now();
+function swLoad(){const u='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/swing.json?'+Date.now();
   return fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('swing.json?'+Date.now()).then(r=>r.json())).then(j=>{SWD=j;swRender()}).catch(()=>{SWD=SWD||{trades:[]};swRender()})}
 function swPnl(t){const px=t.exit!=null?t.exit:t.now,pts=px-t.entry,qty=t._q||Math.max(1,Math.floor(SWCAP/t.entry));return {px,pts,pct:pts/t.entry*100,qty,rs:pts*qty}}
 function swRender(){const el=$('sw');if(!el)return;if(!SWD){swLoad();return}
@@ -406,10 +406,10 @@ function breadth(){
    $('bm').textContent=p==null?'':'Market mood today: '+(p>=55?'supportive':p<=40?'weak':'neutral')+' ('+p.toFixed(0)+'% of stocks up) — long setups usually work better when most stocks are rising.'}
 }
 ['bt','v','rv','tv','mp'].forEach(i=>$(i).addEventListener('input',breadth));
-let H=null;const RAWH='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/history.json';
+let H=null;const RAWH='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/history.json';
 const loadH=()=>H?Promise.resolve(H):fetch(RAWH+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('history.json?'+Date.now()).then(r=>r.json())).then(j=>H=j);
 let CH=null,CHS=null;
-const RAWC='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/charts.json';
+const RAWC='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/charts.json';
 function loadC(){return CH?Promise.resolve(CH):fetch(RAWC+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('charts.json?'+Date.now()).then(r=>r.json())).then(j=>CH=j).catch(()=>({d:{},i:{}}))}
 const sma=(a,n)=>a.map((_,i)=>i+1<n?null:a.slice(i+1-n,i+1).reduce((s,x)=>s+x,0)/n);
 function chartSVG(T,O,H,L,C,V,ov,hl,line){
@@ -496,7 +496,7 @@ $('rp').onclick=()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([q.join('\n')],{type:'text/csv'}));
   a.download='nse-report.csv';document.body.appendChild(a);a.click();a.remove();
 };
-const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/results.json';
+const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/results.json';
 const LS={prev:{},cum:{},tv:{}};let SMAP=new Map(),liveT=null,liveBusy=false,scanAll=[],firstLoad=true;
 try{$('pw').value=localStorage.getItem('nsepw')||'';$('cid').value=localStorage.getItem('nsecid')||''}catch(e){}
 const isLive=()=>$('md2').value!=='scan';const isFy=()=>$('md2').value==='fyers';
@@ -543,7 +543,7 @@ $('sv').onclick=async()=>{
     if(r.ok)$('tk').value='';
   }catch(e){$('lm').textContent='Error: '+e.message}
 };
-const RAWJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/journal.json';
+const RAWJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/journal.json';
 const SIGS=['Strong bullish','Strong bearish','Neutral / absorption watch','Wait for breakout','Mixed signals','Low RVOL'];
 function jstats(list){const d=list.filter(r=>r.res&&r.res.R!=null),n=d.length,w=d.filter(r=>r.res.R>0).length,t=d.reduce((s,r)=>s+r.res.R,0);return {n,pend:list.length-n,win:n?w/n*100:null,avg:n?t/n:null,tot:t}}
 function renderJ(j){
@@ -607,7 +607,7 @@ window.addEventListener("resize",size);setInterval(size,1500);size();
 </script>
 <script>
 (function(){try{
-const RAWO='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/ohlc/';
+const RAWO='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/ohlc/';
 let K='D',sym='',OC={},MY=null;
 const fj=(u,l)=>fetch(u+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch(l+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}));
 const loadO=s=>{const g=/^[A-Z]/.test(s)?s[0]:'_';return OC[g]?Promise.resolve(OC[g]):fj(RAWO+g+'.json','ohlc/'+g+'.json').then(j=>OC[g]=j)};

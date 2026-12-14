@@ -38,7 +38,7 @@ button{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--
 <li><b>Prices</b> are the daily close, updated every evening after the market closes (and live from the stock scanner's data when it has the stock).</li>
 </ul></div>
 <script>
-const $=id=>document.getElementById(id),RAWB='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/';
+const $=id=>document.getElementById(id),RAWB='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/';
 const f=(n,d=2)=>n==null||!isFinite(n)?'-':Number(n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}),
  sg=(n,d=2)=>n==null||!isFinite(n)?'-':(n>0?'+':'')+f(n,d),cl=n=>n>0?'up':n<0?'dn':'',rs=n=>n==null||!isFinite(n)?'-':(n<0?'-':n>0?'+':'')+'₹'+f(Math.abs(n),0);
 const rd=(k,d)=>{try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'))}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};

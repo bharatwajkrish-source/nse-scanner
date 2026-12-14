@@ -32,7 +32,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 <div class="card" id="otab"></div>
 <div class="card" id="dry"></div>
 <script>
-const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/commodities.json';
+const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json';
 const $=id=>document.getElementById(id);
 const f=(v,d=2)=>v==null||v===''?'-':(+v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const rd=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};

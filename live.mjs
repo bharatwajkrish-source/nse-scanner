@@ -24,7 +24,7 @@ async function creds() {
 async function loadBase() {
   if (baseCache && Date.now() - baseAt < 30 * 60 * 1000) return baseCache;
   const r = await fetch(
-    `https://raw.githubusercontent.com/${REPO}/main/base.json?t=${Math.floor(Date.now() / 300000)}`
+    `https://raw.githubusercontent.com/${REPO}/data/base.json?t=${Math.floor(Date.now() / 300000)}`
   );
   if (!r.ok) throw new Error("base.json not found in GitHub - run the 'NSE scan' workflow once (Actions tab)");
   baseCache = await r.json();

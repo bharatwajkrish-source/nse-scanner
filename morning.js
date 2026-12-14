@@ -1,9 +1,9 @@
 /* Morning view card: overnight global cues for the Options (window.MV_FOR='opt') and Commodities ('com') pages. */
 (function(){
-  var RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/morning.json';
+  var RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/morning.json';
   var FOR=window.MV_FOR||'opt';
   function f(x,d){return x==null?'-':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d==null?2:d})}
-  var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/options.json',NC=null,NI=null;
+  var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/options.json',NC=null,NI=null;
   function today(){var d=new Date(Date.now()+19800000);return d.toISOString().slice(0,10)}
   function gget(){try{var o=JSON.parse(localStorage.getItem('giftman')||'{}');return o.d===today()?o:null}catch(e){return null}}
   function gset(v){try{localStorage.setItem('giftman',JSON.stringify({d:today(),v:v,t:new Date(Date.now()+19800000).toISOString().slice(11,16)}))}catch(e){}}
