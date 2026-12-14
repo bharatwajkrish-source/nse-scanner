@@ -29,16 +29,27 @@ window.SMPmarkSvg=function(items,fs,xmin,xmax,ymin,ymax){var boxes=[],sh='',lb='
   return lb+sh};
 window.SMPlineMarks=function(P,X,Y,marks,xmax,ymax){var T=P.map(function(p){return p[0]}),it=[];
   (marks||[]).forEach(function(m){if(m.y==null||!isFinite(m.y))return;var i=SMPmarkIdx(T,m.t);if(i<0)return;it.push({x:X(i),y:Y(m.y),k:m.k,l:m.l})});
-  return SMPmarkSvg(it,12,2,xmax,2,ymax)};
+  return SMPmarkSvg(it,10,2,xmax,2,ymax)};
+/* the whole trading session on the time axis: empty slots for the minutes still to come (or not saved), so the day chart
+   always runs from the open to the close, e.g. 9:15 am to 3:30 pm. s0 / s1 = session start / end as 'HH:MM'. */
+window.SMPpad=function(c,s0,s1){if(!c||!c.t||c.t.length<2||!/^\d\d:\d\d$/.test(c.t[0]))return c;
+  var mm=function(t){return +t.slice(0,2)*60+ +t.slice(3,5)},a=mm(s0),b=mm(s1),N=c.t.length,step=Infinity;
+  for(var i=1;i<N;i++){var d=mm(c.t[i])-mm(c.t[i-1]);if(d>0&&d<step)step=d}if(!isFinite(step))return c;
+  var last=mm(c.t[N-1]);if(last+step>b)b=last+step;var first=mm(c.t[0]);if(first<a)a=first;
+  var slots=Math.ceil((b-a)/step),out={t:[]},keys=Object.keys(c).filter(function(k){return k!=='t'&&Array.isArray(c[k])&&c[k].length===N});
+  keys.forEach(function(k){out[k]=[]});
+  for(var j=0;j<slots;j++){var m=a+j*step;out.t.push(('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2));keys.forEach(function(k){out[k].push(null)})}
+  for(i=0;i<N;i++){var k2=Math.floor((mm(c.t[i])-a)/step);if(k2>=0&&k2<slots)keys.forEach(function(k){out[k][k2]=c[k][i]})}
+  Object.keys(c).forEach(function(k){if(!(k in out))out[k]=c[k]});return out};
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
-  var cmx=Math.max.apply(null,c.h),cmn=Math.min.apply(null,c.l),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
+  var HH=c.h.filter(function(v){return v!=null}),LL=c.l.filter(function(v){return v!=null});if(!HH.length)return'';var cmx=Math.max.apply(null,HH),cmn=Math.min.apply(null,LL),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
   var mx=Math.max.apply(null,[cmx].concat(near)),mn=Math.min.apply(null,[cmn].concat(near)),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
   var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto">';
   [0.25,0.5,0.75].forEach(function(q){var v=hi-(hi-lo)*q;s+='<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#8882" stroke-width="0.5"/>'});
   var step=Math.max(1,Math.round(n/(nar?4:6)));c.t.forEach(function(t,i){var x=ML+i*pw+pw/2;if(i%step===0&&i>0&&i<n-step/2)s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#8882" stroke-width="0.5"/><text x="'+x+'" y="'+(Hh-6)+'" font-size="11" text-anchor="middle" fill="#888">'+t+'</text>'});
-  c.t.forEach(function(t,i){var x=ML+i*pw+pw/2,cl=c.c[i]>=c.o[i]?'cu':'cd';
+  c.t.forEach(function(t,i){if(c.c[i]==null||c.o[i]==null||c.h[i]==null||c.l[i]==null)return;var x=ML+i*pw+pw/2,cl=c.c[i]>=c.o[i]?'cu':'cd';
     s+='<line x1="'+x+'" x2="'+x+'" y1="'+Y(c.h[i])+'" y2="'+Y(c.l[i])+'" class="'+cl+'"/><rect x="'+(x-pw*0.35)+'" width="'+(pw*0.7)+'" y="'+Y(Math.max(c.o[i],c.c[i]))+'" height="'+Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))+'" class="'+cl+'"/>'});
   var L=LV.map(function(l){return {n:l.n,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
   SMPspread(L,MT+6,Hh-MB-2,GAP);
@@ -53,11 +64,12 @@ window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
 window.SMPZ={};window.SMPZS={};window.SMPZN=0;
 function zbar(){return '<div class="zbar"><button type="button" data-zz="in" title="Zoom in">+</button><button type="button" data-zz="out" title="Zoom out">−</button><button type="button" data-zz="l" title="Earlier">◀</button><button type="button" data-zz="r" title="Later">▶</button><button type="button" data-zz="0">Reset</button></div>'}
 function zdraw(k){var A=SMPZ[k],c=A.c,N=c.t.length,st=SMPZS[k];if(!st||st.n>=N)return SMPchartRaw(c,A.lv,A.marks);
-  var n=Math.max(8,st.n),e=st.live?N:Math.min(N,Math.max(n,st.e)),b=e-n,cs={};
+  var LE=N;while(LE>1&&c.c&&c.c[LE-1]==null)LE--;   // zoomed in at the live end: end at the newest candle, not at the empty rest of the day
+  var n=Math.max(8,st.n),e=st.live?LE:Math.min(N,Math.max(n,st.e)),b=Math.max(0,e-n),cs={};
   Object.keys(c).forEach(function(x){cs[x]=Array.isArray(c[x])&&c[x].length===N?c[x].slice(b,e):c[x]});
   var mk=(A.marks||[]).filter(function(m){var i=SMPmarkIdx(c.t,m.t);return i>=b&&i<e});
   return SMPchartRaw(cs,A.lv,mk)}
-window.SMPchart=function(c,lv,marks,key){if(!c||!c.t||!c.t.length)return'';key=key||('z'+(SMPZN++));SMPZ[key]={c:c,lv:lv,marks:marks};
+window.SMPchart=function(c,lv,marks,key){if(!c||!c.t||!c.t.length)return'';if(window.SMPSESS)c=SMPpad(c,SMPSESS[0],SMPSESS[1]);key=key||('z'+(SMPZN++));SMPZ[key]={c:c,lv:lv,marks:marks};
   return '<div class="zc" data-zk="'+key+'">'+zbar()+'<div class="zcs">'+zdraw(key)+'</div></div>'};
 /* other charts (Fibonacci trade chart, portfolio line): + / − make the picture bigger or smaller; slide sideways to see the rest */
 window.SMPmag=function(svg,key){var z=(SMPZS['m:'+key]||{}).z||1;return '<div class="zm" data-zm="'+key+'"><div class="zbar"><button type="button" data-zz="in">+</button><button type="button" data-zz="out">−</button><button type="button" data-zz="0">Reset</button></div><div class="zms"><div class="zmi" style="width:'+(z*100)+'%">'+svg+'</div></div></div>'};
