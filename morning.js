@@ -31,7 +31,9 @@
     var w=(j.warnings||[]).filter(function(s){return FOR==='opt'?/GIFT|VIX|Fyers/.test(s):/Fyers/.test(s)&&false});
     if(FOR==='opt'&&!it.some(function(x){return x.label==='GIFT Nifty'&&!x.man})){var gm2=gget();
       h+='<div style="margin-top:8px;font-size:13px">GIFT Nifty (type once, from TradingView): <input id="gin" type="number" step="0.05" inputmode="decimal" placeholder="e.g. 25900" value="'+(gm2?gm2.v:'')+'" style="width:110px;padding:4px"> <button id="gok" type="button">Save</button>'+(gm2?' <button id="gcl" type="button">Clear</button>':'')+(NC?'<span class="mut"> &nbsp;Nifty last close '+f(NC)+'</span>':'')+'</div>'}
-    if(w.length)h+='<div class="mut" style="margin-top:8px;font-size:12px">'+w.join(' · ')+'</div>';
+    // plain words instead of the raw Fyers reply; GIFT Nifty is never in Fyers, so its 'not found' note is not shown
+    w=w.filter(function(s){return !/^GIFT Nifty: none/.test(s)}).map(function(s){return /valid token|code.*-15|token expired/i.test(s)?'Fyers token was not accepted at '+ut+' (old or expired), so India VIX is from Yahoo. It clears on the next Morning view run after you update FYERS_TOKEN.':s});
+    if(w.length)h+='<div class="mut" style="margin-top:6px;font-size:11px">'+w.join(' · ')+'</div>';
     LAST={j:j,it:it,groups:groups,order:order,mood:mood};
     h+='<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="mvimg" type="button">📷 Share image</button><button id="mvan" type="button">📝 Analysis</button></div>'+(SHOWAN?anHtml(it):'');
     el.innerHTML=h;
