@@ -4,7 +4,7 @@
   var FOR=window.MV_FOR||'opt';
   function f(x,d){return x==null?'-':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d==null?2:d})}
   var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/options.json',NC=null,NI=null,
-      COMJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json',CM=null;
+      COMJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json',CM=null,CMH=null,NIH=null;
   function today(){var d=new Date(Date.now()+19800000);return d.toISOString().slice(0,10)}
   function gget(){try{var o=JSON.parse(localStorage.getItem('giftman')||'{}');return o.d===today()?o:null}catch(e){return null}}
   function gset(v){try{localStorage.setItem('giftman',JSON.stringify({d:today(),v:v,t:new Date(Date.now()+19800000).toISOString().slice(11,16)}))}catch(e){}}
@@ -66,6 +66,7 @@
       if(NI.orh!=null&&NI.orl!=null)lt.push(NI.spot>NI.orh?'It is above the opening range high ('+f(NI.orh)+'): **breakout up.**':NI.spot<NI.orl?'It is below the opening range low ('+f(NI.orl)+'): **breakdown.**':'It is inside the opening range ('+f(NI.orl)+' to '+f(NI.orh)+'): **no breakout yet.**');
       var BY=NI.buyers;if(BY&&BY.score!=null){LV.by=BY.score;lt.push('**Buyers vs sellers: '+BY.score+'/100, '+BY.label.toLowerCase()+'** ('+[BY.vol?'volume '+BY.vol.pct+'% buying in the last 30 min':'',BY.breadth?BY.breadth.up+' of 50 stocks up':'',BY.oi&&BY.oi.pcr!=null?'put-call ratio '+BY.oi.pcr:''].filter(Boolean).join(', ')+')'+(BY.score>=60?': **dips are likely to be bought.**':BY.score<=40?': **rises are likely to be sold.**':': **no side in control yet.**'))}
       if(gift)lt.push('Overnight signal was '+pct(gift.chg)+' (GIFT Nifty); the market is now '+((gift.chg<0)===(lc<0)?'moving the same way as expected.':'moving against that signal.'));
+      if(NI.vwap)lt=lt.concat(readLines({name:'Nifty',px:NI.spot,vwap:NI.vwap,orh:NI.orh,orl:NI.orl,sc:BY&&BY.score},NIH,PAGE==='stk'?'Buy side':'Calls side',PAGE==='stk'?'Sell side':'Puts side'));
       L=lt.concat(L)}
     if(PAGE!=='mcx'&&PAGE!=='com'){
       if(all!=null)L.push('Global cues are '+tone(all)+' ('+pct(all)+' average).'+(us!=null?' US '+pct(us)+'.':'')+(eu!=null?' Europe '+pct(eu)+'.':'')+(as!=null?' Asia '+pct(as)+'.':''));
@@ -115,7 +116,8 @@
         if(x.orh!=null&&x.orl!=null)t.push('**'+(x.lp>x.orh?'broke above the opening range':x.lp<x.orl?'broke below the opening range':'still inside the opening range')+'**');
         t.push('**signal '+(x.signal||'WAIT')+(x.strength?' ('+x.strength+')':'')+'**');
         if(x.buyers&&x.buyers.score!=null)t.push('**buyers vs sellers '+x.buyers.score+'/100, '+x.buyers.label.toLowerCase()+'**');
-        L.push(t.join(', ')+'.')});
+        L.push(t.join(', ')+'.');
+        if(x.vwap)readLines({name:x.label,px:x.lp,vwap:x.vwap,orh:x.orh,orl:x.orl,sc:x.buyers&&x.buyers.score},(CMH||{})[x.key],PAGE==='mcx'?'Calls side':'Buy side',PAGE==='mcx'?'Puts side':'Sell side').forEach(function(z){L.push(z)})});
       if(all!=null)L.push('Global equity cues are '+tone(all)+' ('+pct(all)+' average), a general risk-'+(all>0.3?'on':all<-0.3?'off':'neutral')+' backdrop.');
       if(gold)L.push('Gold '+f(gold.price)+' ('+pct(gold.chg)+'): '+(gold.chg>0.5?'rising, safe-haven or weak-dollar buying. Gold/Gold mini likely open higher.':gold.chg<-0.5?'falling, likely opens lower.':'quiet.'));
       if(sil)L.push('Silver '+f(sil.price)+' ('+pct(sil.chg)+'): '+(Math.abs(sil.chg)>1?'big move, silver is more volatile than gold, so expect wide swings.':'moderate.'));
@@ -132,6 +134,21 @@
         L.push('**Live read (gold):** **'+(up?'price above VWAP and buyers stronger, so '+(PAGE==='mcx'?'Calls are':'buying is')+' favoured on dips.':dn?'price below VWAP and sellers stronger, so '+(PAGE==='mcx'?'Puts are':'selling is')+' favoured on bounces.':'price and buyers do not agree yet, so wait for a clear side.')+'**')}
       L.push(PAGE==='mcx'?'MCX options plan: option premiums follow the futures, so buy only when the trend is clear after the open; time exit is 11:15 pm.':'Commodities plan: let the trend trackers confirm direction before entering; overnight moves can reverse after the US open.');
     }
+    return L}
+  /* plain reading of one market: who is in control, what would change it, how buyer strength moved today.
+     x = {name, px, vwap, orh, orl, sc (buyer strength)}, H = today's strength history, up/dn = words for the two sides */
+  function readLines(x,H,up,dn){var L=[],F=function(v){return f(v,0)},near=x.vwap&&Math.abs(x.px/x.vwap-1)<0.0002,
+      vw=!x.vwap?0:near?0:x.px>x.vwap?1:-1,orr=x.orh==null||x.orl==null?0:x.px>x.orh?1:x.px<x.orl?-1:0,sc=x.sc,
+      bs=sc==null?0:sc>=55?1:sc<=45?-1:0,bu=[vw,orr,bs].filter(function(v){return v>0}).length,be=[vw,orr,bs].filter(function(v){return v<0}).length;
+    var parts=[(near?'price is sitting on VWAP ('+F(x.vwap)+')':vw>0?'price is above VWAP ('+F(x.vwap)+')':vw<0?'price is below VWAP ('+F(x.vwap)+')':''),
+      (orr>0?'above the opening range':orr<0?'below the opening range':x.orh!=null?'inside the opening range':''),(sc!=null?'buyer strength '+sc+(bs>0?' (buyers stronger)':bs<0?' (sellers stronger)':' (balanced)'):'')].filter(Boolean);
+    var verdict=bu>=2&&!be?'buyers are in control':be>=2&&!bu?'sellers are in control':bu&&be?'the signs disagree, neither side is in control':'neither side is in control';
+    var pj=parts.join(', ');L.push('**'+x.name+': '+verdict+'.** '+pj.charAt(0).toUpperCase()+pj.slice(1)+'.');
+    if(x.vwap&&x.orh!=null&&x.orl!=null)L.push('What would change it ('+x.name+'): **'+up+'** if price '+(vw>0?'holds above':'climbs back above')+' VWAP '+F(x.vwap)+(orr>0?'':' and breaks the range high '+F(x.orh))+' with buyer strength above 55. **'+dn+'** if price '+(vw<0?'stays below':'falls below')+' VWAP '+F(x.vwap)+(orr<0?'':' and the range low '+F(x.orl))+' with buyer strength below 45.'+(orr<0?' It has already broken its range low, so watch it first for the '+dn.replace(' side','')+' side.':orr>0?' It has already broken its range high, so watch it first for the '+up.replace(' side','')+' side.':''));
+    var P=(H&&H.pts)||[];if(sc!=null&&P.length>=3){var hi=P.reduce(function(a,p){return p[1]>a[1]?p:a}),lo=P.reduce(function(a,p){return p[1]<a[1]?p:a});
+      if(hi[1]-sc>=20)L.push('Buyer strength fell from '+hi[1]+' ('+hi[0]+') to '+sc+': **the earlier buying push has faded.**');
+      else if(sc-lo[1]>=20)L.push('Buyer strength rose from '+lo[1]+' ('+lo[0]+') to '+sc+': **buyers are stepping in.**');
+      else L.push('Buyer strength has stayed between '+lo[1]+' and '+hi[1]+' today: **no big shift.**')}
     return L}
   function anHtml(it,j){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Analysis</b><button type="button" id="mvanimg" class="mvan-share">📷 Share image</button></div>'+analyse(it,j).map(function(x){return '<div style="margin-top:4px">• '+x.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
   // rich text for the share images: **bold** parts are drawn in bold; returns lines of [word, bold] pairs
@@ -164,7 +181,7 @@
     y+=40;c.fillStyle='#8a94a6';c.font='15px sans-serif';c.fillText('Rule-based summary of market figures. Not advice. SMP SCANNERS',P,y);
     cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver)SMPdeliver(b,'smp-analysis.png','Analysis');else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='smp-analysis.png';document.body.appendChild(a);a.click();a.remove()}},'image/png')}
   function load(){var el=document.getElementById('mv');if(!el)return;
-    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NC=n.stale?n.spot:n.prev}).catch(function(){}):fetch(COMJ+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){CM=o.items||null}).catch(function(){});
+    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NIH=(o.buyers_hist||{}).NIFTY||null;NC=n.stale?n.spot:n.prev}).catch(function(){}):fetch(COMJ+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){CM=o.items||null;CMH=o.buyers_hist||null}).catch(function(){});
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}
   document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,120000)});
 })();
