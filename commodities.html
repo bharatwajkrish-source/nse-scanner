@@ -33,7 +33,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 <div class="card" id="bk"></div>
 <div class="card mut"><b>How the call is made:</b> five checks on the 3-minute chart of the most traded contract: above/below the opening range (first 30 minutes of the session, from 9:00), above/below VWAP, 3-minute trend (EMA9 vs EMA20), RSI(14), and above/below the previous close. <b>BUY</b> needs at least 3 bullish checks and at most 1 bearish; <b>SELL</b> is the opposite; <b>strong</b> means 4 or more, <b>weak</b> exactly 3. Nothing is shown before 9:30 AM or after 11:15 PM. <b>Plan:</b> stop = 0.60% of your entry price (the same for every commodity); T1 = 0.60%, T2 = 0.90%, T3 = 1.20% above the entry for a BUY, below it for a SELL (above the entry for a BUY, below for a SELL). You can edit every level in My trades. Crude oil and gold often move most when the US markets open (about 6:30 to 8:30 PM India time), so the evening signals matter.</div>
 <script>
-const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/main/commodities.json';
+const RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json';
 const $=id=>document.getElementById(id);
 const f=(v,d=2)=>v==null||v===''?'-':(+v).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d});
 const rd=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}};
