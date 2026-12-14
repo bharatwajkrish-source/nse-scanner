@@ -8,15 +8,28 @@
    without crossing into the previous day (times like "10:18"; dates like "2026-12-10" also work) */
 window.SMPmarkIdx=function(T,t){if(!t||!T||!T.length)return -1;t=String(t);for(var i=T.length-1;i>=0;i--){var a=String(T[i]);if(i<T.length-1&&a>String(T[i+1]))break;if(a<=t)return i}return -1};
 /* entry / exit markers on a premium line chart (P = [[time, price], ...]); marks = [{t, y, k:'buy'|'sell'|'exit', l}] */
-window.SMPlineMarks=function(P,X,Y,marks,xmax,ymax){var T=P.map(function(p){return p[0]}),placed=[],sh='',lb='',fs=12;
-  (marks||[]).forEach(function(m){if(m.y==null||!isFinite(m.y))return;var i=SMPmarkIdx(T,m.t);if(i<0)return;var x=X(i),y=Y(m.y),col=m.k==='buy'?'#d99a00':m.k==='sell'?'#d0312d':'#7c3aed',ly,dir;
-    if(m.k==='buy'){sh+='<path d="M'+x+' '+(y+3)+' l7 12 h-14 z" fill="'+col+'"/>';ly=y+27;dir=1}
-    else if(m.k==='sell'){sh+='<path d="M'+x+' '+(y-3)+' l7 -12 h-14 z" fill="'+col+'"/>';ly=y-19;dir=-1}
-    else{sh+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="#fff" stroke="'+col+'" stroke-width="2.5"/>';ly=y-10;dir=-1}
-    var w=m.l.length*fs*0.58,lx=x+8,anc='start';if(lx+w>xmax-2){lx=x-8;anc='end'}var x0=anc==='start'?lx:lx-w,x1=x0+w,k=0;
-    while(k++<8&&placed.some(function(b){return x0<b[1]&&x1>b[0]&&Math.abs(ly-b[2])<fs+2}))ly+=dir*(fs+3);ly=Math.max(fs+2,Math.min(ymax-4,ly));placed.push([x0,x1,ly]);
-    lb+='<text x="'+lx+'" y="'+ly+'" text-anchor="'+anc+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+m.l+'</text>'});
-  return sh+lb};
+/* Trade symbols for every chart, with the words right beside each symbol:
+   yellow ▲ buy / call (under the price), red ▼ sell / put (above the price), purple ◆ exit (on the price).
+   items = [{x, y (the price point), k:'buy'|'sell'|'exit', l (words)}]. If the words would cover another label they move to
+   the other side of the symbol, or just above / below it, but always stay next to their own symbol. */
+window.SMPmarkSvg=function(items,fs,xmin,xmax,ymin,ymax){var boxes=[],sh='',lb='';
+  var hit=function(b){return boxes.some(function(o){return b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]})};
+  // pass 1: every symbol first, so no label is placed over any symbol; symbols are drawn last, on top
+  items.forEach(function(m){m.cy=m.k==='buy'?m.y+11:m.k==='sell'?m.y-11:m.y;boxes.push([m.x-8,m.cy-8,m.x+8,m.cy+8])});
+  items.forEach(function(m){var x=m.x,y=m.y,cy,col=m.k==='buy'?'#d99a00':m.k==='sell'?'#d0312d':'#7c3aed';
+    if(m.k==='buy'){cy=y+11;sh+='<path d="M'+x+' '+(y+3)+' l8 14 h-16 z" fill="'+col+'" stroke="#fff" stroke-width="1"/>'}
+    else if(m.k==='sell'){cy=y-11;sh+='<path d="M'+x+' '+(y-3)+' l8 -14 h-16 z" fill="'+col+'" stroke="#fff" stroke-width="1"/>'}
+    else{cy=y;sh+='<path d="M'+x+' '+(y-8)+' l7 8 l-7 8 l-7 -8 z" fill="'+col+'" stroke="#fff" stroke-width="1.2"/>'}
+    var w=m.l.length*fs*0.58,h=fs,cand=[[1,0],[-1,0],[1,-1],[1,1],[-1,-1],[-1,1],[1,-2],[1,2]],pick=null;
+    for(var j=0;j<cand.length&&!pick;j++){var sd=cand[j][0],dy=cand[j][1]*(h+3),bx=sd>0?x+11:x-11-w,by=cy-h/2+dy,b=[bx,by,bx+w,by+h];
+      if(b[0]<xmin||b[2]>xmax||b[1]<ymin||b[3]>ymax)continue;if(!hit(b))pick={b:b,sd:sd}}
+    if(!pick){var sd0=x+11+w<=xmax?1:-1,bx0=sd0>0?x+11:x-11-w;pick={b:[bx0,cy-h/2,bx0+w,cy+h/2],sd:sd0}}
+    boxes.push(pick.b);
+    lb+='<text x="'+(pick.sd>0?pick.b[0]:pick.b[2])+'" y="'+(pick.b[3]-2)+'" text-anchor="'+(pick.sd>0?'start':'end')+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+m.l+'</text>'});
+  return lb+sh};
+window.SMPlineMarks=function(P,X,Y,marks,xmax,ymax){var T=P.map(function(p){return p[0]}),it=[];
+  (marks||[]).forEach(function(m){if(m.y==null||!isFinite(m.y))return;var i=SMPmarkIdx(T,m.t);if(i<0)return;it.push({x:X(i),y:Y(m.y),k:m.k,l:m.l})});
+  return SMPmarkSvg(it,12,2,xmax,2,ymax)};
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
@@ -30,19 +43,9 @@ window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var L=LV.map(function(l){return {n:l.n,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
   SMPspread(L,MT+6,Hh-MB-2,GAP);
   L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+'</text>'});
-  // trade markers: yellow ▲ buy / call under the candle, red ▼ sell / put above it, grey ✕ exit (same look as the swing-trade chart)
-  // trade markers: yellow ▲ buy, red ▼ sell, grey ✕ exit; labels are moved apart so they never sit on top of each other
-  var placed=[],LB='';
-  (marks||[]).forEach(function(m){var i=SMPmarkIdx(c.t,m.t);if(i<0)return;var x=ML+i*pw+pw/2,col=m.k==='buy'?'#d99a00':m.k==='sell'?'#d0312d':'#64748b',y,ly,dir,lab=m.l||'',fs=m.k==='exit'?FS-1:FS;
-    if(m.k==='buy'){y=Y(c.l[i])+4;s+='<path d="M'+x+' '+y+' l7 12 h-14 z" fill="'+col+'"/>';ly=y+12;dir=1}
-    else if(m.k==='sell'){y=Y(c.h[i])-4;s+='<path d="M'+x+' '+y+' l7 -12 h-14 z" fill="'+col+'"/>';ly=y-3;dir=-1}
-    else{y=Y(c.c[i]);s+='<path d="M'+(x-5)+' '+(y-5)+' l10 10 M'+(x+5)+' '+(y-5)+' l-10 10" stroke="'+col+'" stroke-width="2.4"/>';ly=y+fs+6;dir=1}
-    var w=lab.length*fs*0.6,lx=x+9,anc='start';if(lx+w>W-MR-2){lx=x-9;anc='end'}
-    var x0=anc==='start'?lx:lx-w,x1=x0+w,tries=0;
-    while(tries++<8&&placed.some(function(b){return x0<b[1]&&x1>b[0]&&Math.abs(ly-b[2])<fs+2}))ly+=dir*(fs+3);
-    ly=Math.max(fs+2,Math.min(Hh-18,ly));placed.push([x0,x1,ly]);
-    LB+='<text x="'+lx+'" y="'+ly+'" text-anchor="'+anc+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+lab+'</text>'});
-  s+=LB;
+  // trade symbols: yellow ▲ buy / call, red ▼ sell / put, purple ◆ exit, each with its words beside it
+  var mi=[];(marks||[]).forEach(function(m){var i=SMPmarkIdx(c.t,m.t);if(i<0)return;var x=ML+i*pw+pw/2;mi.push({x:x,y:m.k==='buy'?Y(c.l[i]):m.k==='sell'?Y(c.h[i]):Y(c.c[i]),k:m.k,l:m.l||''})});
+  s+=SMPmarkSvg(mi,FS,2,W-MR-2,MT,Hh-MB);
   return s+'<text x="'+ML+'" y="'+(Hh-6)+'" font-size="11" fill="#888">'+c.t[0]+'</text><text x="'+(W-MR)+'" y="'+(Hh-6)+'" font-size="11" text-anchor="end" fill="#888">'+c.t[n-1]+'</text></svg>'};
 /* + / − zoom on every chart (PC and phone).
    Candle charts: + shows fewer candles, bigger; − shows more; ◀ ▶ move back and forward in time; Reset shows the whole day.
