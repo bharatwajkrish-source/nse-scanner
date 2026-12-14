@@ -752,6 +752,10 @@ def main():
                     v = do.get(f"{side}{int(row['strike'])}") if row.get("strike") else None
                     if v:
                         row["dopen"], row["dtime"] = v
+            # no option premiums this round (e.g. the Fyers token was refused): the trackers can see a setup but cannot open a
+            # trade, so their 'already used' memory is put back afterwards and the setup still counts once premiums return
+            nopx = not any((row.get("plan") or {}).get("entry") for sd in ("CE", "PE") for row in (r.get("rows") or {}).get(sd, []))
+            snap = {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v) for k, v in tbs.items() if k == key or k.startswith(key + "_")} if nopx else None
             try:
                 out["track"][key] = update_track(old.get(key), r, now)
             except Exception as e:
@@ -877,6 +881,11 @@ def main():
             except Exception as e:
                 print(f"WARNING: Fibonacci tracker for {key}: {e}")
                 out["track7"][key] = old7.get(key) or []
+            if nopx:
+                for k in [k for k in tbs if k == key or k.startswith(key + "_")]:
+                    del tbs[k]
+                tbs.update(snap)
+                print(f"NOTE: {key}: no option premiums this round, tracker entries not used up")
             print(f"{key}: spot {r['spot']}  direction {r['direction']}  ({r['bull']} up / {r['bear']} down)  {r.get('warning', '')}")
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
