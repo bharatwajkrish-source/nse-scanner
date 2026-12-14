@@ -230,3 +230,35 @@ window.SMPdeliver=function(png,name,title){
 
 /* Chart labels on the right: spread them so they never overlap or run off the bottom. L = [{py (line y), ly (label y, set here)}] sorted by py. */
 function SMPspread(L,top,bot,gap){var last=top-gap,i;L.forEach(function(l){l.ly=Math.max(l.py,last+gap);last=l.ly});var nx=bot+gap;for(i=L.length-1;i>=0;i--){if(L[i].ly>nx-gap)L[i].ly=nx-gap;nx=L[i].ly}}
+
+/* "Move my settings": everything this browser saved for the app (lot sizes, My trades, watchlist, funds, alarm ...) as one code,
+   to copy from the old address and paste on the new one (each web address keeps its own browser storage). */
+(function(){
+  function all(){var o={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);o[k]=localStorage.getItem(k)}}catch(e){}return o}
+  function enc(o){return 'SMP1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+  function dec(t){t=String(t||'').trim().replace(/\s+/g,'');if(t.indexOf('SMP1:')!==0)throw new Error('This is not a settings code from the app.');return JSON.parse(decodeURIComponent(escape(atob(t.slice(5)))))}
+  function open(){
+    var o=all(),n=Object.keys(o).length,code=enc(o),mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    var w=document.createElement('div');w.id='smpmv';
+    w.innerHTML='<div class="smpmv-box" role="dialog" aria-label="Move my settings"><b style="font-size:17px">Move my settings</b>'+
+      '<p class="mut" style="margin:6px 0 10px">Lot sizes, My trades, watchlist, funds and other choices are saved in this browser for this web address only. Copy the code here, then open the app on its new address and paste it there.</p>'+
+      '<div style="font-weight:600;margin-bottom:4px">1. On the old address: copy your code <span class="mut" style="font-weight:400">('+n+' saved items)</span></div>'+
+      '<textarea readonly rows="3" style="width:100%;box-sizing:border-box;font-size:12px">'+code+'</textarea>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px"><button type="button" data-a="copy">Copy code</button>'+(mob&&navigator.share?'<button type="button" data-a="send">Send to myself (Telegram / WhatsApp)</button>':'')+'</div>'+
+      '<div style="font-weight:600;margin-bottom:4px">2. On the new address: paste the code and restore</div>'+
+      '<textarea rows="3" placeholder="Paste the code (starts with SMP1:)" style="width:100%;box-sizing:border-box;font-size:12px"></textarea>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" data-a="restore">Restore my settings</button><button type="button" data-a="close">Close</button></div>'+
+      '<div class="smpmv-msg mut" style="margin-top:8px"></div></div>';
+    document.body.appendChild(w);
+    var ta=w.querySelectorAll('textarea'),msg=w.querySelector('.smpmv-msg'),say=function(t,ok){msg.textContent=t;msg.style.color=ok?'var(--up)':'var(--dn)'};
+    w.onclick=function(e){var a=e.target.getAttribute&&e.target.getAttribute('data-a');if(e.target===w||a==='close'){w.remove();return}
+      if(a==='copy'){ta[0].select();(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(function(){say('Copied. Now open the new address, tap "Move my settings" there and paste.',1)},function(){try{document.execCommand('copy');say('Copied.',1)}catch(x){say('Select the code and copy it by hand.')}})}
+      if(a==='send'){navigator.share({text:code}).catch(function(){})}
+      if(a==='restore'){try{var d=dec(ta[1].value),k=Object.keys(d);if(!k.length)throw new Error('The code is empty.');k.forEach(function(x){localStorage.setItem(x,d[x])});say('Restored '+k.length+' items. Reloading…',1);setTimeout(function(){location.reload()},900)}catch(x){say('Could not restore: '+x.message)}}};
+  }
+  function add(){if(document.getElementById('smpmvb'))return;var d=document.createElement('div');d.className='smpmv-foot';d.style.cssText='text-align:center;margin:18px 0 6px;position:relative;z-index:61';
+    d.innerHTML='<button type="button" id="smpmvb" style="font-size:13px">⇄ Move my settings</button>';document.body.appendChild(d);document.getElementById('smpmvb').onclick=open;
+    var st=document.createElement('style');st.textContent='@media (max-width:819px){.smpmv-foot{margin-bottom:70px !important}}#smpmv{position:fixed;inset:0;z-index:100000;background:rgba(10,20,40,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}.smpmv-box{background:var(--card,#fff);color:var(--fg,#111);border-radius:14px;padding:16px;max-width:520px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25)}';document.head.appendChild(st)}
+  window.SMPmove=open;
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
+})();
