@@ -785,6 +785,14 @@ def main():
     oc["rows"] = {k: v for k, v in (old_all.get("opt") or {}).items()}
     items, warn = [], []
     sth_old, sth = old_all.get("buyers_hist") or {}, {}
+
+    def keep_old(name, why):
+        """This commodity could not be refreshed this round: show its last card (same day) marked as old, instead of dropping it."""
+        o = old.get(name)
+        if o and str(o.get("last_bar", ""))[:10] == now.strftime("%Y-%m-%d"):
+            o = dict(o, stale=True, old_card=True, stale_why=why)
+            items.append(o)
+
     for name, label, mult, lot in ITEMS:
         found = [(s, quotes[s]) for n, s in cands if n == name and s in quotes]
         if not found:
@@ -795,11 +803,13 @@ def main():
         time.sleep(1.3)
         if df is None:
             warn.append(f"{label}: no {CANDLE_MIN}-minute candles")
+            keep_old(name, "candles could not be downloaded")
             continue
         try:
             r = analyse(df, q, now, PLAN_PCT_BY.get(name, PLAN_PCT))
         except Exception as e:
             warn.append(f"{label}: could not analyse ({e})")
+            keep_old(name, "could not be analysed")
             continue
         r.update({"key": name, "label": label, "symbol": sym, "mult": mult, "lot": lot})
         try:      # the whole latest session (9:00 am to 11:30 pm), for the day chart on the page
@@ -862,6 +872,11 @@ def main():
     except Exception as e:
         print("WARNING: auto-trade dry run:", e)
         out["autotrade"] = oldat
+    try:      # count every option exit 0.5% worse (realistic fills); see slippage.py
+        import slippage
+        slippage.apply(out, ("otrack",))
+    except Exception as e:
+        print(f"WARNING: slippage not applied ({e})")
     with open(a.json, "w") as f:
         json.dump(out, f)
 

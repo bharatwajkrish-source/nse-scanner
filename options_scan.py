@@ -909,6 +909,10 @@ def main():
         except Exception as e:
             print(f"WARNING: {key} failed: {e}")
             out["indices"].append(dict(key=key, name=cfg["name"], error=str(e)[:200]))
+            # keep this index's trades from the last good scan, so one failed scan does not wipe them for the day
+            for tk, ov in (("track", old), ("track2", old2), ("track3", old3), ("track4", old4), ("track5", old5), ("track6", old6), ("track7", old7)):
+                if key not in out[tk] and ov.get(key):
+                    out[tk][key] = ov[key]
     try:      # remember each shown contract's premium at every scan: the page draws it as the trade chart
         hm = now.strftime("%H:%M")
         for r in out["indices"]:
@@ -954,6 +958,11 @@ def main():
     except Exception as e:
         print(f"WARNING: auto-trade dry run: {e}")
         out["autotrade"] = oldat
+    try:      # count every option exit 0.5% worse (realistic fills); see slippage.py
+        import slippage
+        slippage.apply(out, ("track", "history"))
+    except Exception as e:
+        print(f"WARNING: slippage not applied ({e})")
     with open(a.json, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print(f"Wrote {a.json}")

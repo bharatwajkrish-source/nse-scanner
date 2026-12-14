@@ -788,10 +788,14 @@ def update_journal(path, df, bars):
 FYERS_URL = "https://api-t1.fyers.in/data/quotes"
 
 
+FY_ERR = ""          # why the live Fyers prices could not be used (shown on the Stocks page)
+
+
 def fyers_quotes(symbols, app_id, token):
     """{symbol: {lp, prev, volume, date}} from the Fyers Quotes API (free plan: 50 symbols per request,
     50 requests per minute). Stops at the first rate-limit/auth error so the daily quota is never burned."""
     import time
+    global FY_ERR
     out, hdr = {}, {"Authorization": f"{app_id}:{token}"}
     for i in range(0, len(symbols), 50):
         part = symbols[i:i + 50]
@@ -801,9 +805,11 @@ def fyers_quotes(symbols, app_id, token):
             j = r.json()
         except Exception as e:
             print(f"WARNING: Fyers request failed ({e}); using Yahoo data only.")
+            FY_ERR = "Fyers could not be reached"
             break
         if j.get("s") != "ok" or not isinstance(j.get("d"), list):
             print(f"WARNING: Fyers said: {str(j)[:200]} - using Yahoo data only (token expired? Generate a new one).")
+            FY_ERR = "token" if any(k in str(j).lower() for k in ("token", "-15", "-16", "auth")) else "Fyers refused the request"
             break
         for q in j["d"]:
             try:
@@ -1134,12 +1140,20 @@ def main():
         sys.exit("No data returned. Check your internet connection.")
 
     fy_id, fy_tok = __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_APP_ID", "")), __import__("re").sub(r"[^A-Za-z0-9._-]", "", os.environ.get("FYERS_TOKEN", ""))
+    global FY_ERR
+    nq = 0
     if fy_id and fy_tok:
         print("Fyers token found - fetching live quotes...")
         try:
-            df = apply_quotes(df, hist, fyers_quotes(list(df["symbol"]), fy_id, fy_tok))
+            q = fyers_quotes(list(df["symbol"]), fy_id, fy_tok)
+            nq = len(q)
+            df = apply_quotes(df, hist, q)
         except Exception as e:
             print(f"WARNING: Fyers step skipped ({e})")
+            FY_ERR = FY_ERR or "Fyers step failed"
+    else:
+        FY_ERR = "no Fyers token in GitHub"
+    feed = {"live": bool(nq) and not FY_ERR, "quotes": nq, "why": FY_ERR}
     df, asof = drop_stale(df)
     print(f"Latest session in the data: {asof} ({len(df)} stocks)")
 
@@ -1256,17 +1270,12 @@ def main():
         print(f"WARNING: NSE extras skipped ({e})")
     if a.json:
         with open(a.json, "w") as f:
-            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "nse_date": nse_date, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
+            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "nse_date": nse_date, "feed": feed, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
         print(f"Wrote {len(df)} rows to {a.json}")
 
     if a.history and hist:
         H = pd.DataFrame(hist).sort_index().tail(251).round(2)
-        if a.base:
-            ids = dhan_ids()
-            if ids:
-                write_base(H, avgvol, ids, a.base)
-            else:
-                print("WARNING: Dhan instrument list unavailable - base.json not written (live mode needs it).")
+        # base.json was only for the old Live mode (removed 14 Dec 2026): no longer built, the --base option is ignored
         H = H.astype(object).where(H.notna(), None)
         with open(a.history, "w") as f:
             json.dump({"dates": [d.date().isoformat() for d in H.index],

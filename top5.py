@@ -8,6 +8,7 @@ Targets use the intraday plan: risk R = trigger - stop; T1 = 1.5R, T2 = 2R, T3 =
 (the Fib pullback list has 5 targets).
 Open trades are closed at 15:15. Paper trading only. The result is stored in top5.json (last 40 days).
 """
+import pandas as pd
 import json
 import os
 from datetime import datetime, timezone, timedelta
@@ -239,6 +240,20 @@ def _compact(b, today):
             for i, r in d.iterrows()]
 
 
+
+def finished(b, now):
+    """Only the candles that have closed by `now` (the newest candle is usually still forming when a scan runs;
+    judging it early and then skipping it later could miss a stop or target touched in its last minute)."""
+    if b is None or len(b) < 2:
+        return b
+    try:
+        step = b.index.to_series().diff().dropna().min()
+        tz = b.index.tz
+        nn = pd.Timestamp(now).tz_convert(tz) if tz is not None else pd.Timestamp(now).tz_localize(None)
+        return b[b.index + step <= nn]
+    except Exception:
+        return b
+
 def step(tr, bars):
     """Walk the candles after tr['last']; conservative: when a candle touches the stop and a target, the stop counts first."""
     if tr.get("exit") is not None:
@@ -341,7 +356,7 @@ def update_top5(path, df, bars, signal_label, now=None):
         for tr in rd["trades"]:
             b = bars.get(tr["symbol"])
             if b is not None and len(b):
-                step(tr, b[b.index.strftime("%Y-%m-%d") == today])
+                step(tr, finished(b[b.index.strftime("%Y-%m-%d") == today], now))
                 if tr.get("fib") is not None:
                     tr["bars"] = _compact(b, today)
         if hm >= "15:25":

@@ -9,6 +9,7 @@ Time exit : the third trading day (entry day = day 1) at 15:15 IST, at the lates
 Tracking  : today's 3-minute candles after the last scan (stop is checked first when a candle touches both), and the daily
             candle of any earlier day the scan did not see live.
 """
+import pandas as pd
 import json
 import os
 from datetime import datetime, timezone, timedelta, date
@@ -121,6 +122,20 @@ def _candle(tr, o, h, l, c, when):
             _close(tr, tr["t"][-1], "T%d hit" % lv, when)
 
 
+
+def finished(b, now):
+    """Only the candles that have closed by `now` (the newest candle is usually still forming when a scan runs;
+    judging it early and then skipping it later could miss a stop or target touched in its last minute)."""
+    if b is None or len(b) < 2:
+        return b
+    try:
+        step = b.index.to_series().diff().dropna().min()
+        tz = b.index.tz
+        nn = pd.Timestamp(now).tz_convert(tz) if tz is not None else pd.Timestamp(now).tz_localize(None)
+        return b[b.index + step <= nn]
+    except Exception:
+        return b
+
 def step_trade(tr, bars, daily, now):
     if tr.get("exit") is not None:
         return
@@ -211,7 +226,7 @@ def update_swing(path, df, bars, dly, now=None):
         print(f"Swing picks at {hm} (entry next trading day): {', '.join(p['symbol'] for p in picks) or 'none passed'}")
     # 3) follow the open trades
     for tr in j["trades"]:
-        step_trade(tr, bars.get(tr["symbol"]), dly.get(tr["symbol"]) if dly else None, now)
+        step_trade(tr, finished(bars.get(tr["symbol"]), now), dly.get(tr["symbol"]) if dly else None, now)
     cut = (date.fromisoformat(today) - timedelta(days=KEEP_DAYS)).isoformat()
     j["trades"] = [t for t in j["trades"] if t["entry_date"] >= cut]
     j["skipped"] = [s for s in j["skipped"] if s["date"] >= cut]
