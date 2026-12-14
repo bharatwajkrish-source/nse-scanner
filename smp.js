@@ -2,6 +2,22 @@
 /* Deliver a picture made by a "Share image" button.
    Phone: the share menu (WhatsApp etc.).  PC: copy the picture (paste in WhatsApp with Ctrl+V) and also save it to Downloads,
    because the Windows share window only lists WhatsApp when the Store app is installed. */
+/* Shared candle chart with level lines (Nifty/Sensex, gold, silver, commodities):
+   tall, fitted to the candles, time grid; a level far outside the candles is shown at the edge with an arrow. */
+window.SMPchart=function(c,lv){if(!c||!c.t||!c.t.length)return'';
+  var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
+  var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
+  var cmx=Math.max.apply(null,c.h),cmn=Math.min.apply(null,c.l),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
+  var mx=Math.max.apply(null,[cmx].concat(near)),mn=Math.min.apply(null,[cmn].concat(near)),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
+  var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto">';
+  [0.25,0.5,0.75].forEach(function(q){var v=hi-(hi-lo)*q;s+='<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#8882" stroke-width="0.5"/>'});
+  var step=Math.max(1,Math.round(n/(nar?4:6)));c.t.forEach(function(t,i){var x=ML+i*pw+pw/2;if(i%step===0&&i>0&&i<n-step/2)s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#8882" stroke-width="0.5"/><text x="'+x+'" y="'+(Hh-6)+'" font-size="11" text-anchor="middle" fill="#888">'+t+'</text>'});
+  c.t.forEach(function(t,i){var x=ML+i*pw+pw/2,cl=c.c[i]>=c.o[i]?'cu':'cd';
+    s+='<line x1="'+x+'" x2="'+x+'" y1="'+Y(c.h[i])+'" y2="'+Y(c.l[i])+'" class="'+cl+'"/><rect x="'+(x-pw*0.35)+'" width="'+(pw*0.7)+'" y="'+Y(Math.max(c.o[i],c.c[i]))+'" height="'+Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))+'" class="'+cl+'"/>'});
+  var L=LV.map(function(l){return {n:l.n,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
+  SMPspread(L,MT+6,Hh-MB-2,GAP);
+  L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+'</text>'});
+  return s+'<text x="'+ML+'" y="'+(Hh-6)+'" font-size="11" fill="#888">'+c.t[0]+'</text><text x="'+(W-MR)+'" y="'+(Hh-6)+'" font-size="11" text-anchor="end" fill="#888">'+c.t[n-1]+'</text></svg>'};
 window.SMPdeliver=function(png,name,title){
   // the picture is shared and saved as JPEG (WhatsApp's usual photo format); the clipboard copy stays PNG (the only picture type browsers allow there)
   var mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),jname=String(name).replace(/\.png$/i,'')+'.jpg';

@@ -49,7 +49,7 @@ a{color:var(--pri)}
 /* ===================== Polished light look (v2) =====================
    Cool paper background, white cards, navy ink; IBM Plex Sans with equal-width digits so prices line up.
    One strong element per instrument: the summary box with a big price and a green/red edge for the direction. */
-:root{--bg:#f2f4f8;--fg:#13203b;--mut:#5e6b82;--card:#ffffff;--bd:#e1e6ef;--soft:#f6f8fc;--line:#edf0f5;--up:#0a8a50;--dn:#cf2f2b;--pri:#1e4fd6;--pri-soft:#eaf0ff}
+:root{--bg:#e9f0fb;--fg:#13203b;--mut:#5e6b82;--card:#ffffff;--bd:#e1e6ef;--soft:#f6f8fc;--line:#edf0f5;--up:#0a8a50;--dn:#cf2f2b;--pri:#1e4fd6;--pri-soft:#eaf0ff}
 @media (prefers-color-scheme:dark){:root{--bg:#0b1222;--fg:#e7edf7;--mut:#95a3bb;--card:#121b2f;--bd:#24324b;--soft:#16213a;--line:#1c2840;--up:#34d399;--dn:#f87171;--pri:#5b8cff;--pri-soft:#1a2747}}
 body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;font-size:15px;line-height:1.5;color:var(--fg);background:var(--bg)}
 h1{font-size:22px;font-weight:700;letter-spacing:-.015em;margin:6px 0 2px}
@@ -101,3 +101,14 @@ input:focus,select:focus{border-color:var(--pri) !important;outline:3px solid va
 /* Morning view rows: group name in a column on wide screens, on its own short line on phones */
 .mvl{min-width:92px}.mvc{padding:1px 6px;background:var(--card)}
 @media (max-width:560px){.mvr{display:grid !important;grid-template-columns:1fr 1fr;gap:3px !important}.mvl{min-width:0;grid-column:1/-1;margin-top:4px}.mvc{font-size:12px;padding:3px 6px;white-space:normal !important;line-height:1.3}}
+/* chart colours on every page */
+.cu{fill:var(--up);stroke:var(--up)}.cd{fill:var(--dn);stroke:var(--dn)}.ln{stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+/* phones: nothing may be wider than the screen (it made the page shrink and slide left when zooming) */
+html,body{max-width:100%;overflow-x:clip}
+select,input{max-width:100%}
+.card{max-width:100%;min-width:0;overflow-x:auto}
+img,svg{max-width:100%}
+/* menu buttons: text sized to the box, never broken in the middle of a word */
+#nav button,#nav a{word-break:normal !important;overflow-wrap:normal !important;hyphens:none !important}
+@media (max-width:480px){#nav button,#nav a{font-size:12px !important;letter-spacing:-.01em;padding:4px 3px !important}}
+@media (max-width:380px){#nav button,#nav a{font-size:11px !important}}
