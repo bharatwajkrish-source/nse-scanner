@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-14T06:33:06+05:30",
- "now_ist": "14/12/2026, 06:33:06",
+ "updated": "2026-12-14T06:38:14+05:30",
+ "now_ist": "14/12/2026, 06:38:14",
  "items": [
   {
    "label": "S&P 500",
@@ -85,10 +85,10 @@
    "use": [
     "opt"
    ],
-   "price": 58735.79,
+   "price": 58731.29,
    "prev": 57564.61,
    "chg": 2.03,
-   "time": "14 Dec 06:15"
+   "time": "14 Dec 06:20"
   },
   {
    "label": "Hang Seng (HK)",
@@ -108,10 +108,10 @@
     "opt",
     "com"
    ],
-   "price": 83.62,
+   "price": 83.8,
    "prev": 84.77,
-   "chg": -1.36,
-   "time": "14 Dec 06:20"
+   "chg": -1.14,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "WTI crude",
@@ -119,10 +119,10 @@
    "use": [
     "com"
    ],
-   "price": 77.69,
+   "price": 77.85,
    "prev": 77.2,
-   "chg": 0.63,
-   "time": "14 Dec 06:20"
+   "chg": 0.84,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "Gold (COMEX)",
@@ -130,10 +130,10 @@
    "use": [
     "com"
    ],
-   "price": 3759.4,
+   "price": 3759.8,
    "prev": 3743.7,
-   "chg": 0.42,
-   "time": "14 Dec 06:20"
+   "chg": 0.43,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "Silver (COMEX)",
@@ -141,10 +141,10 @@
    "use": [
     "com"
    ],
-   "price": 44.07,
+   "price": 44.08,
    "prev": 43.29,
-   "chg": 1.8,
-   "time": "14 Dec 06:20"
+   "chg": 1.82,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "Natural gas",
@@ -154,8 +154,8 @@
    ],
    "price": 3.88,
    "prev": 3.97,
-   "chg": -2.32,
-   "time": "14 Dec 06:20"
+   "chg": -2.29,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "Copper",
@@ -165,8 +165,8 @@
    ],
    "price": 5.49,
    "prev": 5.39,
-   "chg": 1.89,
-   "time": "14 Dec 06:20"
+   "chg": 1.9,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "Dollar index",
@@ -175,10 +175,10 @@
     "opt",
     "com"
    ],
-   "price": 105.5,
+   "price": 105.48,
    "prev": 105.67,
-   "chg": -0.16,
-   "time": "14 Dec 06:20"
+   "chg": -0.18,
+   "time": "14 Dec 06:25"
   },
   {
    "label": "USD / INR",
