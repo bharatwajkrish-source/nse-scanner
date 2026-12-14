@@ -59,6 +59,9 @@ window.SMPbuyers=function(B,H,name){if(!B||B.score==null)return'';var s=B.score,
     '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:1;height:12px;border-radius:6px;background:linear-gradient(90deg,#f3c1bc,#f5e6b8,#bfe5cc);position:relative"><div style="position:absolute;left:calc('+s+'% - 2px);top:-3px;width:4px;height:18px;border-radius:2px;background:'+col+'"></div></div><b style="color:'+col+';white-space:nowrap">'+s+' · '+B.label+'</b></div>'+
     '<div style="margin-top:6px;font-weight:600">'+read+'</div>'+L.map(function(x){return '<div style="margin-top:3px">• '+x+'</div>'}).join('')+sp+
     '<div class="mut" style="font-size:11px;margin-top:4px">0 = sellers in full control, 100 = buyers in full control, 50 = balanced. Shows who is pushing now, not a promise of the next candle.</div></div>'};
+/* colour class for a top box: sideways wins (brown), then BUY / CE green, SELL / PE red, otherwise WAIT orange */
+window.SMPsig=function(sig,side){sig=String(sig||'WAIT').toUpperCase();return side?'sg-side':sig==='BUY'||sig==='CE'?'sg-buy':sig==='SELL'||sig==='PE'?'sg-sell':'sg-wait'};
+window.SMPsigTxt=function(sig,side){sig=String(sig||'WAIT').toUpperCase();var t=sig==='CE'?'CALL':sig==='PE'?'PUT':sig;return side?'SIDEWAYS':t};
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable

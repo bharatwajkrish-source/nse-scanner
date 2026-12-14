@@ -121,3 +121,10 @@ img,svg{max-width:100%}
 .zms{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
 .smp-ver{display:block;font-size:10px;opacity:.8;font-weight:500;white-space:nowrap;line-height:1.2}
+
+/* top boxes coloured by the live call: green = Call / BUY side, red = Put / SELL side, orange = WAIT, brown = sideways */
+#nav button.sg-buy{background:#e3f6ea!important;border:1.5px solid #0a7a3d!important;color:#0a5c2e!important}
+#nav button.sg-sell{background:#fde8e7!important;border:1.5px solid #c0392b!important;color:#9b2219!important}
+#nav button.sg-wait{background:#fff1dc!important;border:1.5px solid #d97706!important;color:#9a4f00!important}
+#nav button.sg-side{background:#f3e7dc!important;border:1.5px solid #8b5a2b!important;color:#6b4220!important}
+#nav button small{display:block;font-weight:700}
