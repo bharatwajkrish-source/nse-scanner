@@ -725,7 +725,9 @@ def main():
         oldat = oj.get("autotrade") or {}
         oldal = oj.get("alertstate") or {}
         prem = oj.get("prem") or {}
+        sth_old = oj.get("buyers_hist") or {}
     except Exception:
+        sth_old = {}
         old, dopen, old2, old3, old4, old5, old6, old7, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
         oldat, oldal = {}, {}
         out["history2"] = {}
@@ -739,10 +741,27 @@ def main():
         prem = {"date": today0, "s": {}}          # premium history of today, per contract (for the trade charts)
     prem.setdefault("s", {})
     out["prem"] = prem
+    out["buyers_hist"] = {}
+    try:      # buyers vs sellers: Nifty 50 breadth and heavyweights, read once for both indices
+        import strength
+        brd = strength.nse_breadth()
+    except Exception as e:
+        print(f"NOTE: buyers vs sellers skipped ({e})")
+        strength, brd = None, None
     for key, cfg in INDICES.items():
         try:
             out["indices"].append(run_index(key, cfg, app_id, token, now))
             r = out["indices"][-1]
+            if strength:
+                try:      # buyers vs sellers for this index (each measure is optional)
+                    hdr, fut = {"Authorization": f"{app_id}:{token}"}, front_future(cfg, now)
+                    parts = dict(vol=strength.vol_futures(fut, hdr, now), oi=strength.oi_read(ALL_ROWS.get(key) or [], r.get("spot")),
+                                 book=strength.book(fut, hdr), breadth=brd and {k: brd[k] for k in ("up", "down", "pct")},
+                                 heavy=brd and brd.get("heavy"))
+                    r["buyers"], out["buyers_hist"][key] = strength.build(parts, sth_old.get(key), now)
+                    print(f"{key}: buyer strength {r['buyers'].get('score')} ({r['buyers'].get('label')})")
+                except Exception as e:
+                    print(f"NOTE: buyers vs sellers for {key}: {e}")
             do = dopen.setdefault(key, {})
             for x in ALL_ROWS.get(key) or []:      # remember the first premium seen today for every strike
                 if x.get("ltp"):

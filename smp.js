@@ -41,6 +41,24 @@ window.SMPpad=function(c,s0,s1){if(!c||!c.t||c.t.length<2||!/^\d\d:\d\d$/.test(c
   for(var j=0;j<slots;j++){var m=a+j*step;out.t.push(('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2));keys.forEach(function(k){out[k].push(null)})}
   for(i=0;i<N;i++){var k2=Math.floor((mm(c.t[i])-a)/step);if(k2>=0&&k2<slots)keys.forEach(function(k){out[k][k2]=c[k][i]})}
   Object.keys(c).forEach(function(k){if(!(k in out))out[k]=c[k]});return out};
+/* "Buyers vs sellers" box (Options page for Nifty / Sensex, MCX options page for gold / silver).
+   B = the scan's block {score, label, time, vol, breadth, oi, heavy, book}; H = today's history {pts:[[time, score]]}. */
+window.SMPbuyers=function(B,H,name){if(!B||B.score==null)return'';var s=B.score,col=s>=55?'#0a7a3d':s<=45?'#c0392b':'#b7791f',
+  fm=function(v,d){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d==null?0:d})},L=[];
+  if(B.vol)L.push('<b>Volume</b> (last 30 min): buying '+B.vol.pct+'% / selling '+fm(100-B.vol.pct,1)+'%'+(B.vol.day!=null?' · whole day '+B.vol.day+'% buying':''));
+  if(B.breadth)L.push('<b>Breadth</b>: Nifty 50 stocks <span class="up">'+B.breadth.up+' up</span> / <span class="dn">'+B.breadth.down+' down</span>');
+  if(B.heavy)L.push('<b>Heavyweights</b> (top 10): '+B.heavy.up+' up / '+B.heavy.down+' down, average '+(B.heavy.avg>=0?'+':'')+B.heavy.avg+'%');
+  if(B.oi)L.push('<b>Option writers</b>: put-call ratio '+(B.oi.pcr==null?'-':B.oi.pcr)+' · today '+(B.oi.put_add>=B.oi.call_add?'more puts written (support below)':'more calls written (resistance above)')+' · biggest put OI '+fm(B.oi.support)+', biggest call OI '+fm(B.oi.resist));
+  if(B.book)L.push('<b>Order book</b> (futures): buy orders '+B.book.pct+'% / sell '+fm(100-B.book.pct,1)+'% <span class="mut">(orders can be pulled, so this counts least)</span>');
+  var pts=(H&&H.pts)||[],trend='',sp='';
+  if(pts.length>=2){var a=pts[Math.max(0,pts.length-6)][1],d=s-a;trend=d>=8?(s>=55?' and getting stronger':s<=45?', but losing grip':', tilting towards buyers'):d<=-8?(s>=55?', but losing grip':s<=45?' and getting stronger':', tilting towards sellers'):'';
+    var W=300,Hh=70,n=pts.length,X=function(i){return n<2?0:i/(n-1)*W},Y=function(v){return Hh-v/100*Hh};
+    sp='<svg viewBox="0 0 '+W+' '+(Hh+12)+'" style="width:100%;max-width:420px;height:auto;display:block;margin-top:4px"><line x1="0" x2="'+W+'" y1="'+Y(50)+'" y2="'+Y(50)+'" stroke="#8884" stroke-dasharray="3 3"/><polyline fill="none" stroke="'+col+'" stroke-width="2" points="'+pts.map(function(p,i){return X(i).toFixed(1)+','+Y(p[1]).toFixed(1)}).join(' ')+'"/><text x="0" y="'+(Hh+11)+'" font-size="9" fill="#888">'+pts[0][0]+'</text><text x="'+W+'" y="'+(Hh+11)+'" font-size="9" fill="#888" text-anchor="end">'+pts[n-1][0]+'</text></svg>'}
+  var read=s>=65?'Buyers are clearly stronger'+trend+': dips are likely to be bought, so rising candles are more likely while this holds.':s>=55?'Buyers have a small edge'+trend+': a gentle up-move is more likely, but it can turn quickly.':s>45?'Buyers and sellers are balanced'+trend+': expect sideways candles; wait for a clear side.':s>35?'Sellers have a small edge'+trend+': rallies may fade.':'Sellers are clearly stronger'+trend+': rises are likely to be sold, so falling candles are more likely while this holds.';
+  return '<div class="buyers" style="margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap"><b>Buyers vs sellers'+(name?' · '+name:'')+'</b><span class="mut" style="font-size:11px">updated '+(B.time||'')+'</span></div>'+
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:1;height:12px;border-radius:6px;background:linear-gradient(90deg,#f3c1bc,#f5e6b8,#bfe5cc);position:relative"><div style="position:absolute;left:calc('+s+'% - 2px);top:-3px;width:4px;height:18px;border-radius:2px;background:'+col+'"></div></div><b style="color:'+col+';white-space:nowrap">'+s+' · '+B.label+'</b></div>'+
+    '<div style="margin-top:6px;font-weight:600">'+read+'</div>'+L.map(function(x){return '<div style="margin-top:3px">• '+x+'</div>'}).join('')+sp+
+    '<div class="mut" style="font-size:11px;margin-top:4px">0 = sellers in full control, 100 = buyers in full control, 50 = balanced. Shows who is pushing now, not a promise of the next candle.</div></div>'};
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
@@ -241,7 +259,7 @@ window.SMPdeliver=function(png,name,title){
     });
     [].forEach.call(document.querySelectorAll('svg[viewBox]'),function(sv){      // charts: any wide svg (not the small icons)
       var vb=(sv.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);
-      if(sv.closest('.smp-img,nav,button,.nav,#nav')||!(vb[2]>=300))return;
+      if(sv.closest('.smp-img,nav,button,.nav,#nav,.buyers')||!(vb[2]>=300))return;
       var p=sv.previousElementSibling,has=p&&p.classList&&p.classList.contains('smp-img'),vis=sv.getBoundingClientRect().width>200;
       if(vis&&!has){var d=document.createElement('div');d.className='smp-img';var b=document.createElement('button');b.type='button';b.textContent='📷 Share chart image';b.onclick=function(){svgShare(sv,b)};d.appendChild(b);sv.parentNode.insertBefore(d,sv)}
       else if(!vis&&has)p.remove();

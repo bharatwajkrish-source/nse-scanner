@@ -784,6 +784,7 @@ def main():
     oc["prem"].setdefault("s", {})
     oc["rows"] = {k: v for k, v in (old_all.get("opt") or {}).items()}
     items, warn = [], []
+    sth_old, sth = old_all.get("buyers_hist") or {}, {}
     for name, label, mult, lot in ITEMS:
         found = [(s, quotes[s]) for n, s in cands if n == name and s in quotes]
         if not found:
@@ -822,6 +823,12 @@ def main():
         except Exception as e:
             print(f"WARNING: trackers for {label}: {e}")
         if name in OPT_ITEMS:
+            try:      # buyers vs sellers for gold / silver: futures volume and order book (optional, never stops the scan)
+                import strength
+                parts = dict(vol=strength.vol_df(df, now, CANDLE_MIN), book=strength.book(sym, hdr))
+                r["buyers"], sth[name] = strength.build(parts, sth_old.get(name), now)
+            except Exception as e:
+                print(f"NOTE: buyers vs sellers for {label}: {e}")
             try:
                 run_options(oc, name, r, evs, hdr, now)
                 time.sleep(1.3)
@@ -840,7 +847,8 @@ def main():
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
-           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "otrack7": oc["tr"]["7"], "oprem": oc["prem"]}
+           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "otrack7": oc["tr"]["7"], "oprem": oc["prem"],
+           "buyers_hist": sth}
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
         out["alertstate"] = notify.check(old_all.get("alertstate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed"), notify.state_of(i.get("strength"), i.get("signal"), i.get("sideways"))) for i in items if i["key"] in OPT_ITEMS], "MCX", now.strftime("%H:%M"))
