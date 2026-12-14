@@ -26,7 +26,11 @@
     // compact layout: one row per group (group name, then small chips); a green dot = live, grey = market closed (hover/tap shows the time)
     h+='<div style="margin-top:4px">';
     order.forEach(function(gn){h+='<div class="mvr" style="display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin-top:3px;font-size:12px"><span class="mut mvl" style="font-size:11px">'+gn.replace(' (international)','').replace(' markets','')+'</span>'+
-      groups[gn].map(function(x){var up=x.chg>=0,t=tl(x),lv=/^live/.test(t);return '<span class="mvc" title="'+t+'" style="border:1px solid var(--bd);border-radius:6px;white-space:nowrap"><span style="color:'+(lv?'#0a7a3d':'#999')+'">●</span> '+x.label.replace(' (COMEX)','').replace(/ \((UK|Germany|France|Japan|HK)\)/,'')+' <b>'+f(x.price)+'</b> <span class="'+(x.chg==null?'':up?'up':'dn')+'">'+(x.chg==null?'':(up?'+':'')+x.chg.toFixed(2)+'%')+'</span></span>'}).join('')+'</div>'});
+      groups[gn].map(function(x){var up=x.chg>=0,t=tl(x),lv=/^live/.test(t);return '<span class="mvc" title="'+t+'" style="border:1px solid var(--bd);border-radius:6px;white-space:nowrap"><span style="color:'+(lv?'#0a7a3d':'#999')+'">●</span> '+x.label.replace(' (COMEX)','').replace(/ \((UK|Germany|France|Japan|HK|Korea|China|Australia)\)/,'')+' <b>'+f(x.price)+(x.bp!=null?'%':'')+'</b> <span class="'+(x.chg==null?'':(x.bp!=null?x.bp<=0:/VIX/.test(x.label)?!up:up)?'up':'dn')+'">'+(x.bp!=null?(x.bp>=0?'+':'')+x.bp.toFixed(1)+' bp':x.chg==null?'':(up?'+':'')+x.chg.toFixed(2)+'%')+'</span></span>'}).join('')+'</div>'});
+    var xr=[];if(FOR==='opt'&&j.fii&&j.fii.fii!=null)xr.push('<b>FII / DII</b> ('+(j.fii.date||'last day')+'): FII <span class="'+(j.fii.fii>=0?'up':'dn')+'">'+(j.fii.fii>=0?'+':'')+f(j.fii.fii,0)+' cr</span>'+(j.fii.dii!=null?' · DII <span class="'+(j.fii.dii>=0?'up':'dn')+'">'+(j.fii.dii>=0?'+':'')+f(j.fii.dii,0)+' cr</span>':''));
+    if(FOR==='opt'&&j.preopen)xr.push('<b>Pre-open</b> ('+j.preopen.time+'): Nifty 50 stocks <span class="up">'+j.preopen.up+' up</span> / <span class="dn">'+j.preopen.down+' down</span>');
+    if((j.events||[]).length)xr.push('<b>Events</b>: '+j.events.join(' · '));
+    if(xr.length)h+='<div style="font-size:12px;margin-top:5px">'+xr.join('<br>')+'</div>';
     h+='<div class="mut" style="font-size:10px;margin-top:3px"><span style="color:#0a7a3d">●</span> live &nbsp;<span style="color:#999">●</span> closed (last price) · tap a box for its time</div></div>';
     var w=(j.warnings||[]).filter(function(s){return FOR==='opt'?/GIFT|VIX|Fyers/.test(s):/Fyers/.test(s)&&false});
     if(FOR==='opt'&&!it.some(function(x){return x.label==='GIFT Nifty'&&!x.man})){var gm2=gget();
@@ -35,7 +39,7 @@
     w=w.filter(function(s){return !/^GIFT Nifty: none/.test(s)}).map(function(s){return /valid token|code.*-15|token expired/i.test(s)?'Fyers token was not accepted at '+ut+' (old or expired), so India VIX is from Yahoo. It clears on the next Morning view run after you update FYERS_TOKEN.':s});
     if(w.length)h+='<div class="mut" style="margin-top:6px;font-size:11px">'+w.join(' · ')+'</div>';
     LAST={j:j,it:it,groups:groups,order:order,mood:mood};
-    h+='<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="mvimg" type="button">📷 Share image</button><button id="mvan" type="button">📝 Analysis</button></div>'+(SHOWAN?anHtml(it):'');
+    h+='<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button id="mvimg" type="button">📷 Share image</button><button id="mvan" type="button">📝 Analysis</button></div>'+(SHOWAN?anHtml(it,j):'');
     el.innerHTML=h;
     var bi=document.getElementById('mvimg'),ba=document.getElementById('mvan');
     if(bi)bi.onclick=function(){shareImg(j,it,groups,order,mood)};
@@ -48,9 +52,10 @@
   function pct(x){return (x>=0?'+':'')+x.toFixed(2)+'%'}
   function avg(a){return a.length?a.reduce(function(s,x){return s+x.chg},0)/a.length:null}
   function tone(a){return a==null?'':a>1?'strongly positive':a>0.3?'positive':a<-1?'strongly negative':a<-0.3?'negative':'mixed/flat'}
-  function analyse(it){var LV=null,L=[],by=function(l){return it.filter(function(x){return x.label===l&&x.chg!=null})[0]},
+  function analyse(it,J){J=J||(LAST&&LAST.j)||{};var LV=null,L=[],by=function(l){return it.filter(function(x){return x.label===l&&x.chg!=null})[0]},
     grp=function(g){return it.filter(function(x){return x.group===g&&x.chg!=null})};
     var us=avg(grp('US markets')),eu=avg(grp('European markets')),as=avg(grp('Asian markets')),all=avg(it.filter(function(x){return /^(US|European|Asian) markets$/.test(x.group)&&x.chg!=null}));
+    var esf=by('S&P 500 futures'),nqf=by('Nasdaq futures'),tny=it.filter(function(x){return x.label==='US 10-yr yield'&&x.bp!=null})[0],uvix=by('US VIX (fear)'),jpy=by('USD / JPY'),bnk=by('Bank Nifty')||by('Bank Nifty pre-open'),fut=avg([esf,nqf].filter(Boolean)),FII=J.fii&&J.fii.fii!=null?J.fii:null,EV=J.events||[];
     var gift=by('GIFT Nifty'),vix=by('India VIX'),brent=by('Brent crude'),usd=by('USD / INR'),dxy=by('Dollar index'),gold=by('Gold (COMEX)'),sil=by('Silver (COMEX)'),wti=by('WTI crude'),ng=by('Natural gas'),cu=by('Copper');
 
     if(PAGE!=='mcx'&&PAGE!=='com'&&NI&&!NI.stale&&NI.spot!=null&&NI.prev){var lc=(NI.spot/NI.prev-1)*100,lt=[];LV={lc:lc,vw:NI.vwap?NI.spot>=NI.vwap:null};
@@ -69,11 +74,31 @@
       if(dxy&&Math.abs(dxy.chg)>0.4)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0?'strong dollar usually pulls FII money out of emerging markets.':'weak dollar is supportive for emerging markets.'));
       // typical range for today from India VIX (VIX is a yearly % move; one day is about VIX / 16)
       if(vix&&NC){var mv=NC*vix.price/100/Math.sqrt(252);L.push('India VIX '+f(vix.price)+' suggests a typical Nifty move of about ±'+f(mv,0)+' points today ('+f(NC-mv,0)+' to '+f(NC+mv,0)+' around yesterday\'s close '+f(NC,0)+'). A move beyond that is unusually big.')}
+      if(fut!=null)L.push('US futures now '+pct(fut)+' (trading through our morning): '+(fut>0.4?'US mood has improved since its close.':fut<-0.4?'US mood has worsened since its close, a warning for the open.':'no big change since the US close.'));
+      if(tny)L.push('US 10-year yield '+tny.price.toFixed(2)+'% ('+(tny.bp>=0?'+':'')+tny.bp.toFixed(1)+' bp): '+(tny.bp>=5?'rising fast, foreign funds tend to pull money out of India.':tny.bp<=-5?'falling, supportive for Indian shares.':'steady.'));
+      if(uvix)L.push('US VIX (fear gauge) '+f(uvix.price)+' ('+pct(uvix.chg)+'): '+(uvix.price>25?'global fear is high, expect nervous trading.':uvix.chg>10?'jumped, global fear is rising.':uvix.price<16?'calm.':'normal.'));
+      if(jpy&&Math.abs(jpy.chg)>0.8)L.push('Yen '+(jpy.chg<0?'jumped':'fell')+' (USD/JPY '+pct(jpy.chg)+'): '+(jpy.chg<0?'a sharp yen rise has triggered global sell-offs before; be careful.':'a weaker yen is usually calm for markets.'));
+      if(FII)L.push('FII '+(FII.fii>=0?'bought':'sold')+' ₹'+f(Math.abs(FII.fii),0)+' cr'+(FII.dii!=null?', DII '+(FII.dii>=0?'bought':'sold')+' ₹'+f(Math.abs(FII.dii),0)+' cr':'')+' ('+(FII.date||'last day')+'): '+(FII.fii<-2000?'heavy foreign selling, the biggest reason for falling days.':FII.fii<0?'foreign selling.':FII.fii>2000?'strong foreign buying, supportive.':'foreign buying.')+(FII.dii!=null&&FII.fii<0&&FII.dii>Math.abs(FII.fii)?' Local funds absorbed it.':''));
+      if(J.preopen)L.push('Pre-open ('+J.preopen.time+'): '+J.preopen.up+' of the Nifty 50 stocks indicated up, '+J.preopen.down+' down: '+(J.preopen.up>=J.preopen.down+15?'a broad positive open.':J.preopen.down>=J.preopen.up+15?'a broad negative open.':'a mixed open.'));
+      if(bnk&&bnk.chg!=null)L.push('Bank Nifty '+f(bnk.price)+' ('+pct(bnk.chg)+'): banks are about a third of Nifty'+(Math.abs(bnk.chg)>0.5?', so this move matters for the index.':'.'));
+      if(EV.length)L.push('Events: '+EV.join('; ')+'. Moves can be bigger than usual, so trade smaller.');
+      // fall-risk check: the usual reasons for a falling day, counted on today's figures
+      var rk=[],ck=0,chk=function(on,txt,avail){if(!avail)return;ck++;if(on)rk.push(txt)};
+      chk(FII&&FII.fii<-1000,'FIIs sold',!!FII);
+      chk(usd&&usd.chg>0.3,'rupee weaker',!!usd);
+      chk(tny&&tny.bp>=5,'US yields up',!!tny);
+      chk(brent&&brent.chg>2,'crude up',!!brent);
+      chk((us!=null&&us<-0.7)||(fut!=null&&fut<-0.5),'US down',us!=null||fut!=null);
+      chk(as!=null&&as<-0.7,'Asia down',as!=null);
+      chk((vix&&vix.chg>5)||(uvix&&uvix.chg>10),'fear gauges up',!!(vix||uvix));
+      chk(jpy&&jpy.chg<-0.8,'yen jumped',!!jpy);
+      chk(EV.some(function(e){return /Fed|RBI|Budget/.test(e)}),'big event',true);
+      if(ck)L.push('Fall risk: '+rk.length+' of '+ck+' warning signs on today'+(rk.length?' ('+rk.join(', ')+')':'')+(rk.length>=4?'. High risk of a weak day: keep positions small and stops tight.':rk.length>=2?'. Some risk: be careful with fresh buying.':'. Low risk.'));
       if(gold&&gold.chg!=null&&all!=null){if(gold.chg>0.7&&all<0)L.push('Gold is up '+pct(gold.chg)+' while share markets are down: a risk-off mood, so be careful with fresh calls.');else if(gold.chg<-0.7&&all>0.3)L.push('Gold is down '+pct(gold.chg)+' while share markets are up: a risk-on mood.')}
       if(sil&&sil.chg!=null&&Math.abs(sil.chg)>1.5)L.push('Silver moved '+pct(sil.chg)+' overnight: a big move for metals.');
       // scorecard of the overnight cues
       var up=0,dn=0,note=function(v,good,bad){if(v==null)return;if(v>good)up++;else if(v<bad)dn++};
-      if(all!=null)note(all,0.3,-0.3);if(gift&&gift.chg!=null)note(gift.chg,0.2,-0.2);if(brent&&brent.chg!=null)note(-brent.chg,1.5,-1.5);if(usd&&usd.chg!=null)note(-usd.chg,0.3,-0.3);if(dxy&&dxy.chg!=null)note(-dxy.chg,0.4,-0.4);if(vix&&vix.chg!=null)note(-vix.chg,5,-5);
+      if(all!=null)note(all,0.3,-0.3);if(fut!=null)note(fut,0.3,-0.3);if(FII)note(FII.fii,500,-500);if(tny)note(-tny.bp,4,-4);if(gift&&gift.chg!=null)note(gift.chg,0.2,-0.2);if(brent&&brent.chg!=null)note(-brent.chg,1.5,-1.5);if(usd&&usd.chg!=null)note(-usd.chg,0.3,-0.3);if(dxy&&dxy.chg!=null)note(-dxy.chg,0.4,-0.4);if(vix&&vix.chg!=null)note(-vix.chg,5,-5);
       if(up+dn)L.push('Scorecard: '+up+' overnight cue'+(up===1?'':'s')+' point up, '+dn+' point down'+(up>dn+1?' (mostly positive).':dn>up+1?' (mostly negative).':' (mixed).'));
       var bias=0;if(LV){bias=(LV.lc>0.3?1:LV.lc<-0.3?-1:0)+(LV.vw==null?0:LV.vw?1:-1)}else{if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;}
       var big=!LV&&((all!=null&&Math.abs(all)>1.5)||(gift&&Math.abs(gift.chg)>0.7));var tn=LV?('Live read (Nifty '+pct(LV.lc)+(LV.vw==null?'':(LV.vw?', above':', below')+' VWAP')+'): '):'';
@@ -89,14 +114,16 @@
       if(usd)L.push('USD/INR '+f(usd.price)+' ('+pct(usd.chg)+'): '+(usd.chg>0.2?'weaker rupee adds to MCX prices (all commodities priced in rupees).':usd.chg<-0.2?'stronger rupee trims MCX prices.':'little effect.'));
       if(usd&&usd.chg!=null){var ex=[[gold,'gold'],[sil,'silver'],[brent||wti,'crude'],[ng,'natural gas'],[cu,'copper']].filter(function(a){return a[0]&&a[0].chg!=null}).map(function(a){return 'MCX '+a[1]+' about '+pct(a[0].chg+usd.chg)});
         if(ex.length)L.push('Expected MCX move from overseas prices and the rupee (overseas % + USD/INR %): '+ex.join(', ')+'. MCX prices are in rupees, so a weaker rupee adds to them.')}
+      if(tny)L.push('US 10-year yield '+(tny.bp>=0?'+':'')+tny.bp.toFixed(1)+' bp: '+(tny.bp>=5?'rising yields weigh on gold and silver.':tny.bp<=-5?'falling yields support gold and silver.':'steady.'));
+      if(EV.some(function(e){return /Fed/.test(e)}))L.push('Fed rate decision is close: gold and silver often swing sharply around it.');
       if(dxy)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0.4?'stronger dollar is a headwind for gold/silver/crude.':dxy.chg<-0.4?'weaker dollar supports gold/silver/crude.':'neutral.'));
       L.push(PAGE==='mcx'?'MCX options plan: option premiums follow the futures, so buy only when the trend is clear after the open; time exit is 11:15 pm.':'Commodities plan: let the trend trackers confirm direction before entering; overnight moves can reverse after the US open.');
     }
     return L}
-  function anHtml(it){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Analysis</b><button type="button" id="mvanimg" class="mvan-share">📷 Share image</button></div>'+analyse(it).map(function(x){return '<div style="margin-top:4px">• '+x+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
+  function anHtml(it,j){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Analysis</b><button type="button" id="mvanimg" class="mvan-share">📷 Share image</button></div>'+analyse(it,j).map(function(x){return '<div style="margin-top:4px">• '+x+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
   function wrap(ctx,t,w){var o=[],ln='';t.split(' ').forEach(function(wd){var x=ln?ln+' '+wd:wd;if(ctx.measureText(x).width>w&&ln){o.push(ln);ln=wd}else ln=x});if(ln)o.push(ln);return o}
   function shareImg(j,it,groups,order,mood){var W=900,P=24,cols=3,cw=(W-2*P-(cols-1)*10)/cols,ch=64,cv=document.createElement('canvas'),c=cv.getContext('2d');
-    var an=analyse(it);c.font='20px sans-serif';var lines=[];an.forEach(function(x){wrap(c,'• '+x,W-2*P).forEach(function(l){lines.push(l)})});
+    var an=analyse(it,j);c.font='20px sans-serif';var lines=[];an.forEach(function(x){wrap(c,'• '+x,W-2*P).forEach(function(l){lines.push(l)})});
     var H=P+60+(mood?34:0);order.forEach(function(g){H+=30+Math.ceil(groups[g].length/cols)*(ch+8)});H+=40+lines.length*28+50;
     cv.width=W;cv.height=H;c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#111';c.font='bold 30px sans-serif';c.fillText('SMP Morning view',P,P+30);
     c.font='18px sans-serif';c.fillStyle='#666';c.fillText('Updated '+(j.now_ist||''),P,P+56);var y=P+60;
@@ -105,7 +132,7 @@
     y+=30;c.fillStyle='#111';c.font='bold 22px sans-serif';c.fillText('Analysis',P,y);c.font='20px sans-serif';lines.forEach(function(l){y+=28;c.fillText(l,P,y)});
     y+=34;c.fillStyle='#888';c.font='15px sans-serif';c.fillText('Rule-based summary of the figures. Not advice. bharatwajkrish-source.github.io/nse-scanner',P,y);
     cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver){SMPdeliver(b,'morning-view.png','Morning view');return}var fl=new File([b],'morning-view.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Morning view'}).catch(function(){})}else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='morning-view.png';document.body.appendChild(a);a.click();a.remove()}})}
-  function shareAn(){if(!LAST)return;var j=LAST.j,an=analyse(LAST.it),W=900,P=28,cv=document.createElement('canvas'),c=cv.getContext('2d');
+  function shareAn(){if(!LAST)return;var j=LAST.j,an=analyse(LAST.it,LAST.j),W=900,P=28,cv=document.createElement('canvas'),c=cv.getContext('2d');
     var title=PAGE==='mcx'?'SMP MCX options · Analysis':PAGE==='com'?'SMP Commodities · Analysis':PAGE==='stk'?'SMP Stocks · Analysis':'SMP Options · Analysis';
     c.font='21px sans-serif';var lines=[];an.forEach(function(x){var w=wrap(c,'• '+x,W-2*P);w.forEach(function(l,i){lines.push(i?'   '+l:l)});lines.push('')});
     var ml=LAST.mood?(c.font='bold 20px sans-serif',wrap(c,LAST.mood,W-2*P)):[];

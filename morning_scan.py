@@ -18,6 +18,15 @@ YAHOO = [
     ("Euro Stoxx 50", "^STOXX50E", "European markets", ["opt"]),
     ("Nikkei (Japan)", "^N225", "Asian markets", ["opt"]),
     ("Hang Seng (HK)", "^HSI", "Asian markets", ["opt"]),
+    ("KOSPI (Korea)", "^KS11", "Asian markets", ["opt"]),
+    ("Taiwan", "^TWII", "Asian markets", ["opt"]),
+    ("Shanghai (China)", "000001.SS", "Asian markets", ["opt"]),
+    ("ASX 200 (Australia)", "^AXJO", "Asian markets", ["opt"]),
+    ("Singapore STI", "^STI", "Asian markets", ["opt"]),
+    ("S&P 500 futures", "ES=F", "US futures (live)", ["opt"]),          # trade almost all night: the freshest US mood before 9:15
+    ("Nasdaq futures", "NQ=F", "US futures (live)", ["opt"]),
+    ("US 10-yr yield", "^TNX", "Risk gauges", ["opt", "com"]),        # rising US yields pull foreign money out of India; weigh on gold
+    ("US VIX (fear)", "^VIX", "Risk gauges", ["opt"]),
     ("Brent crude", "BZ=F", "Commodities (international)", ["opt", "com"]),
     ("WTI crude", "CL=F", "Commodities (international)", ["com"]),
     ("Gold (COMEX)", "GC=F", "Commodities (international)", ["opt", "com"]),
@@ -26,6 +35,7 @@ YAHOO = [
     ("Copper", "HG=F", "Commodities (international)", ["com"]),
     ("Dollar index", "DX-Y.NYB", "Currency", ["opt", "com"]),
     ("USD / INR", "INR=X", "Currency", ["opt", "com"]),
+    ("USD / JPY", "JPY=X", "Currency", ["opt", "com"]),                # a sudden yen jump (USD/JPY falling) has caused global sell-offs
 ]
 # GIFT Nifty is not listed in Fyers' symbol docs, so these guesses are tried in order; the first that answers is used.
 GIFT_CANDIDATES = ["NSEIX:GIFTNIFTY", "NSEIX:NIFTY", "NSEIX:GIFTNIFTY-INDEX", "NSEIX:NIFTY50-INDEX", "NSEIX:NIFTY1!"]
@@ -63,8 +73,13 @@ def yahoo_items(warn, rows=None):
                 if abs(price / prev - 1) < 0.0004 and len(dd) >= 3:
                     prev = float(dd["Close"].iloc[-3])
             when = when.tz_convert(IST) if getattr(when, "tzinfo", None) else when.tz_localize("UTC").tz_convert(IST)
-            out.append(dict(label=label, group=grp, use=use, price=round(price, 2), prev=round(prev, 2),
-                            chg=round((price / prev - 1) * 100, 2), time=when.strftime("%d %b %H:%M")))
+            row = dict(label=label, group=grp, use=use, price=round(price, 2), prev=round(prev, 2),
+                       chg=round((price / prev - 1) * 100, 2), time=when.strftime("%d %b %H:%M"))
+            if sym == "^TNX":
+                if price > 20:                     # quoted as yield x 10
+                    price, prev = price / 10, prev / 10
+                row.update(price=round(price, 3), prev=round(prev, 3), bp=round((price - prev) * 100, 1))
+            out.append(row)
         except Exception as e:
             warn.append(f"{label}: {str(e)[:80]}")
     return out
@@ -128,14 +143,24 @@ def _num(v):
         return None
 
 
+NSE_HD = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+          "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9", "Referer": NSE_HOME}
+_NSS = None
+
+
+def nse_get(url):
+    """JSON from NSE's public website; the first call loads the home page for the cookies the API needs."""
+    global _NSS
+    if _NSS is None:
+        _NSS = requests.Session()
+        _NSS.get(NSE_HOME, headers=NSE_HD, timeout=20)
+    return _NSS.get(url, headers=NSE_HD, timeout=20).json()
+
+
 def nse_gift(warn):
     """GIFT Nifty from NSE's own public website (no login). The quote can lag by 5-10 minutes."""
-    hd = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-          "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9", "Referer": NSE_HOME}
     try:
-        ss = requests.Session()
-        ss.get(NSE_HOME, headers=hd, timeout=20)                      # the API needs the cookies of the home page
-        j = ss.get(NSE_GIFT, headers=hd, timeout=20).json()
+        j = nse_get(NSE_GIFT)
     except Exception as e:
         warn.append(f"GIFT Nifty (NSE site): {str(e)[:80]}")
         return None
@@ -166,6 +191,107 @@ def nse_gift(warn):
                 chg=round(pct, 2) if pct is not None else None, time=when, symbol="NSE website" + (" " + str(low.get("expirydate") or low.get("expiry_dt") or "")).rstrip())
 
 
+def nse_indices(warn, now):
+    """Nifty 50 and Bank Nifty from NSE (from 9:08 this is the pre-open price, then live; after 3:30 the close)."""
+    out = []
+    try:
+        j = nse_get("https://www.nseindia.com/api/allIndices")
+        rows = {str(r.get("index") or r.get("indexSymbol") or "").upper(): r for r in (j.get("data") or [])}
+        pre = now.weekday() < 5 and "09:00" <= now.strftime("%H:%M") < "09:15"
+        for key, label in (("NIFTY 50", "Nifty 50"), ("NIFTY BANK", "Bank Nifty")):
+            r = rows.get(key)
+            if not r:
+                continue
+            last, pc, prev = _num(r.get("last")), _num(r.get("percentChange")), _num(r.get("previousClose"))
+            if not last:
+                continue
+            if pc is None and prev:
+                pc = (last / prev - 1) * 100
+            out.append(dict(label=label + (" pre-open" if pre else ""), group="India", use=["opt"], price=round(last, 2),
+                            prev=round(prev, 2) if prev else None, chg=round(pc, 2) if pc is not None else None,
+                            time=now.strftime("%d %b %H:%M"), symbol="NSE website"))
+    except Exception as e:
+        warn.append(f"Nifty / Bank Nifty (NSE site): {str(e)[:80]}")
+    return out
+
+
+def nse_preopen(warn, now, old):
+    """Pre-open (9:00-9:08): how many Nifty 50 stocks are indicated up / down. Kept for the rest of the day."""
+    today = now.strftime("%Y-%m-%d")
+    keep = old if isinstance(old, dict) and old.get("date") == today else None
+    if not (now.weekday() < 5 and "09:00" <= now.strftime("%H:%M") < "09:20"):
+        return keep
+    try:
+        j = nse_get("https://www.nseindia.com/api/market-data-pre-open?key=NIFTY")
+        adv, dec = j.get("advances"), j.get("declines")
+        if adv is None or dec is None:
+            ch = [_num((x.get("metadata") or {}).get("pChange")) for x in (j.get("data") or [])]
+            ch = [c for c in ch if c is not None]
+            adv, dec = sum(1 for c in ch if c > 0), sum(1 for c in ch if c < 0)
+        return dict(date=today, time=now.strftime("%H:%M"), up=int(adv), down=int(dec), unch=int(_num(j.get("unchanged")) or 0))
+    except Exception as e:
+        warn.append(f"Pre-open (NSE site): {str(e)[:80]}")
+        return keep
+
+
+def nse_fii(warn, old):
+    """FII and DII net buying in the cash market, in Rs crore (NSE publishes it in the evening for that day)."""
+    try:
+        j = nse_get("https://www.nseindia.com/api/fiidiiTradeReact")
+        rows = j if isinstance(j, list) else (j.get("data") or [])
+        out = {}
+        for r in rows:
+            cat = str(r.get("category") or "").upper()
+            net = _num(r.get("netValue"))
+            if net is None:
+                continue
+            if "FII" in cat or "FPI" in cat:
+                out["fii"], out["date"] = round(net, 2), r.get("date") or out.get("date")
+            elif "DII" in cat:
+                out["dii"], out["date"] = round(net, 2), r.get("date") or out.get("date")
+        if "fii" in out:
+            return out
+        warn.append("FII/DII (NSE site): figures not found")
+    except Exception as e:
+        warn.append(f"FII/DII (NSE site): {str(e)[:80]}")
+    return old if isinstance(old, dict) else None
+
+
+# Big scheduled events (official calendars). Fed decisions come out at night India time, so they move India the next morning.
+FED_DECISIONS = ["2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17", "2028-01-26"]
+RBI_DECISIONS = ["2026-12-04", "2027-02-05"]
+BUDGET = ["2027-02-01"]
+
+
+def events(now):
+    """Today's events for the Indian market (and the next 3 days for Fed / RBI). Expiries use the weekday rule
+    (Nifty Tuesday, Sensex Thursday, monthly = last one of the month); a holiday moves an expiry to the day before."""
+    from datetime import date as _d
+    t = now.date()
+    out = []
+    nxt = t + timedelta(days=7)
+    if t.weekday() == 1:
+        out.append("Nifty " + ("monthly" if nxt.month != t.month else "weekly") + " expiry today")
+    if t.weekday() == 3:
+        out.append("Sensex " + ("monthly" if nxt.month != t.month else "weekly") + " expiry today")
+    for d in FED_DECISIONS:
+        dd = _d.fromisoformat(d) + timedelta(days=1)
+        if dd == t:
+            out.append("US Fed rate decision came out overnight")
+        elif t < dd <= t + timedelta(days=3):
+            out.append(f"US Fed rate decision on {dd.strftime('%a %d %b')} morning (India time)")
+    for d in RBI_DECISIONS:
+        dd = _d.fromisoformat(d)
+        if dd == t:
+            out.append("RBI policy decision today at 10 am")
+        elif t < dd <= t + timedelta(days=3):
+            out.append(f"RBI policy decision on {dd.strftime('%a %d %b')}")
+    for d in BUDGET:
+        if _d.fromisoformat(d) == t:
+            out.append("Union Budget today")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="morning.json")
@@ -181,6 +307,14 @@ def main():
         if g:
             items.append(g)
             warn[:] = [w for w in warn if not w.startswith("GIFT Nifty: none")]
+    try:
+        oldj = json.load(open(a.json))
+    except Exception:
+        oldj = {}
+    now0 = datetime.now(IST)
+    items += nse_indices(warn, now0)
+    fii = nse_fii(warn, oldj.get("fii"))
+    pre = nse_preopen(warn, now0, oldj.get("preopen"))
     rows = list(YAHOO)
     if not any(i.get("label") == "India VIX" for i in items):      # Fyers token expired or symbol missing: Yahoo's India VIX instead
         rows.append(("India VIX", "^INDIAVIX", "India", ["opt"]))
@@ -189,7 +323,8 @@ def main():
     if not items:
         print("ERROR: nothing received - nothing saved")
         raise SystemExit(1)
-    json.dump(dict(updated=now.isoformat(timespec="seconds"), now_ist=now.strftime("%d/%m/%Y, %H:%M:%S"), items=items, warnings=warn),
+    json.dump(dict(updated=now.isoformat(timespec="seconds"), now_ist=now.strftime("%d/%m/%Y, %H:%M:%S"), items=items, warnings=warn,
+                   fii=fii, preopen=pre, events=events(now)),
               open(a.json, "w"), indent=1)
     print(f"Morning view: {len(items)} items saved. " + ("; ".join(warn) if warn else ""))
 
