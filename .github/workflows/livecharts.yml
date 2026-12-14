@@ -28,9 +28,11 @@ jobs:
         run: |
           git config user.name "scanner-bot"
           git config user.email "bot@users.noreply.github.com"
-          cp -f commodities.json /tmp/commodities.json 2>/dev/null || true
+          . .github/scripts/data.sh
 
           run_once() {
+            # the contract list comes from the latest commodities.json on the "data" branch (falls back to main's copy)
+            data_pull commodities.json; cp -f commodities.json /tmp/commodities.json 2>/dev/null || true
             python live_charts.py --json /tmp/livecharts.json --commodities /tmp/commodities.json || return 0
             # The file goes to its own branch "live" as a single commit (force-pushed), so it never fills the history of the main branch.
             export GIT_INDEX_FILE=/tmp/live.idx; rm -f "$GIT_INDEX_FILE"
