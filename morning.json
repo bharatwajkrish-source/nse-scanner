@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-14T05:29:33+05:30",
- "now_ist": "14/12/2026, 05:29:33",
+ "updated": "2026-12-14T05:34:41+05:30",
+ "now_ist": "14/12/2026, 05:34:41",
  "items": [
   {
    "label": "India VIX",
@@ -11,7 +11,7 @@
    "price": 14.85,
    "prev": 14.52,
    "chg": 2.27,
-   "time": "13 Dec close",
+   "time": "14 Dec close",
    "symbol": "NSE:INDIAVIX-INDEX"
   },
   {
@@ -131,10 +131,10 @@
    "use": [
     "com"
    ],
-   "price": 77.24,
+   "price": 77.25,
    "prev": 77.2,
-   "chg": 0.05,
-   "time": "14 Dec 05:15"
+   "chg": 0.06,
+   "time": "14 Dec 05:20"
   },
   {
    "label": "Gold (COMEX)",
@@ -142,10 +142,10 @@
    "use": [
     "com"
    ],
-   "price": 3755.6,
+   "price": 3757.8,
    "prev": 3743.7,
-   "chg": 0.32,
-   "time": "14 Dec 05:15"
+   "chg": 0.38,
+   "time": "14 Dec 05:20"
   },
   {
    "label": "Silver (COMEX)",
@@ -153,10 +153,10 @@
    "use": [
     "com"
    ],
-   "price": 43.99,
+   "price": 44.01,
    "prev": 43.29,
-   "chg": 1.61,
-   "time": "14 Dec 05:15"
+   "chg": 1.65,
+   "time": "14 Dec 05:20"
   },
   {
    "label": "Natural gas",
@@ -166,8 +166,8 @@
    ],
    "price": 3.9,
    "prev": 3.97,
-   "chg": -1.76,
-   "time": "14 Dec 05:15"
+   "chg": -1.86,
+   "time": "14 Dec 05:20"
   },
   {
    "label": "Copper",
@@ -177,8 +177,8 @@
    ],
    "price": 5.49,
    "prev": 5.39,
-   "chg": 1.86,
-   "time": "14 Dec 05:15"
+   "chg": 1.85,
+   "time": "14 Dec 05:20"
   },
   {
    "label": "Dollar index",
@@ -187,10 +187,10 @@
     "opt",
     "com"
    ],
-   "price": 105.48,
+   "price": 105.49,
    "prev": 105.67,
-   "chg": -0.18,
-   "time": "14 Dec 05:15"
+   "chg": -0.17,
+   "time": "14 Dec 05:20"
   },
   {
    "label": "USD / INR",
@@ -202,7 +202,7 @@
    "price": 92.32,
    "prev": 92.75,
    "chg": -0.46,
-   "time": "12 Dec 03:50"
+   "time": "14 Dec 05:30"
   }
  ],
  "warnings": [
