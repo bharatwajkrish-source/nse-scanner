@@ -117,6 +117,55 @@ def fyers_items(warn):
     return out
 
 
+NSE_HOME = "https://www.nseindia.com/"
+NSE_GIFT = "https://www.nseindia.com/api/NextApi/apiClient?functionName=getGiftNifty"
+
+
+def _num(v):
+    try:
+        return float(str(v).replace(",", "").strip())
+    except Exception:
+        return None
+
+
+def nse_gift(warn):
+    """GIFT Nifty from NSE's own public website (no login). The quote can lag by 5-10 minutes."""
+    hd = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+          "Accept": "application/json, text/plain, */*", "Accept-Language": "en-US,en;q=0.9", "Referer": NSE_HOME}
+    try:
+        ss = requests.Session()
+        ss.get(NSE_HOME, headers=hd, timeout=20)                      # the API needs the cookies of the home page
+        j = ss.get(NSE_GIFT, headers=hd, timeout=20).json()
+    except Exception as e:
+        warn.append(f"GIFT Nifty (NSE site): {str(e)[:80]}")
+        return None
+    g = (j.get("data") or {}).get("giftNifty") if isinstance(j, dict) else None
+    if not isinstance(g, dict):
+        warn.append(f"GIFT Nifty (NSE site): unexpected reply {str(j)[:150]}")
+        return None
+    low = {k.lower(): v for k, v in g.items()}
+    pick = lambda *ks: next((_num(low[k]) for k in ks if k in low and _num(low[k]) is not None), None)
+    price = pick("lastprice", "last_price", "ltp", "lastpr", "lasttradedprice")
+    pct = pick("perchange", "pchange", "per_change", "percentchange", "pctchange")
+    chg = pick("daychange", "change", "netchange", "day_change")
+    if not price:
+        warn.append("GIFT Nifty (NSE site): price not found in " + ", ".join(list(g)[:15]))
+        return None
+    prev = price - chg if chg is not None else price / (1 + pct / 100) if pct is not None else None
+    if pct is None and prev:
+        pct = (price / prev - 1) * 100
+    tm = next((str(low[k]) for k in ("timestmp", "timestamp", "updated_time", "time", "lastupdatetime") if low.get(k)), "")
+    when = datetime.now(IST).strftime("%d %b %H:%M")
+    for fmt in ("%d-%b-%Y %H:%M:%S", "%d-%b-%Y %H:%M", "%d-%m-%Y %H:%M:%S", "%d-%m-%Y %H:%M"):
+        try:
+            when = datetime.strptime(tm.strip(), fmt).strftime("%d %b %H:%M")
+            break
+        except Exception:
+            pass
+    return dict(label="GIFT Nifty", group="India", use=["opt"], price=round(price, 2), prev=round(prev, 2) if prev else None,
+                chg=round(pct, 2) if pct is not None else None, time=when, symbol="NSE website" + (" " + str(low.get("expirydate") or low.get("expiry_dt") or "")).rstrip())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="morning.json")
@@ -127,6 +176,11 @@ def main():
     except Exception as e:
         warn.append(f"Fyers items failed: {str(e)[:80]}")
         items = []
+    if not any(i.get("label") == "GIFT Nifty" for i in items):      # Fyers never carries GIFT Nifty: read it from NSE's website
+        g = nse_gift(warn)
+        if g:
+            items.append(g)
+            warn[:] = [w for w in warn if not w.startswith("GIFT Nifty: none")]
     rows = list(YAHOO)
     if not any(i.get("label") == "India VIX" for i in items):      # Fyers token expired or symbol missing: Yahoo's India VIX instead
         rows.append(("India VIX", "^INDIAVIX", "India", ["opt"]))
