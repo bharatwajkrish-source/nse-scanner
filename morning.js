@@ -3,7 +3,8 @@
   var RAW='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/morning.json';
   var FOR=window.MV_FOR||'opt';
   function f(x,d){return x==null?'-':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d==null?2:d})}
-  var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/options.json',NC=null,NI=null;
+  var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/options.json',NC=null,NI=null,
+      COMJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json',CM=null;
   function today(){var d=new Date(Date.now()+19800000);return d.toISOString().slice(0,10)}
   function gget(){try{var o=JSON.parse(localStorage.getItem('giftman')||'{}');return o.d===today()?o:null}catch(e){return null}}
   function gset(v){try{localStorage.setItem('giftman',JSON.stringify({d:today(),v:v,t:new Date(Date.now()+19800000).toISOString().slice(11,16)}))}catch(e){}}
@@ -62,6 +63,7 @@
       lt.push('RIGHT NOW (Nifty '+f(NI.spot)+', '+pct(lc)+' vs yesterday, data till '+(NI.lastbar||'')+'): '+(lc>0.3?'trading higher':lc<-0.3?'trading lower':'flat-ish')+'.');
       if(NI.vwap)lt.push('Nifty is '+(NI.spot>=NI.vwap?'above':'below')+' its day average (VWAP '+f(NI.vwap)+'), '+(NI.spot>=NI.vwap?'buyers in control.':'sellers in control.'));
       if(NI.orh!=null&&NI.orl!=null)lt.push(NI.spot>NI.orh?'It is above the opening range high ('+f(NI.orh)+'): breakout up.':NI.spot<NI.orl?'It is below the opening range low ('+f(NI.orl)+'): breakdown.':'It is inside the opening range ('+f(NI.orl)+' to '+f(NI.orh)+'): no breakout yet.');
+      var BY=NI.buyers;if(BY&&BY.score!=null){LV.by=BY.score;lt.push('Buyers vs sellers: '+BY.score+'/100, '+BY.label.toLowerCase()+' ('+[BY.vol?'volume '+BY.vol.pct+'% buying in the last 30 min':'',BY.breadth?BY.breadth.up+' of 50 stocks up':'',BY.oi&&BY.oi.pcr!=null?'put-call ratio '+BY.oi.pcr:''].filter(Boolean).join(', ')+')'+(BY.score>=60?': dips are likely to be bought.':BY.score<=40?': rises are likely to be sold.':': no side in control yet.'))}
       if(gift)lt.push('Overnight signal was '+pct(gift.chg)+' (GIFT Nifty); the market is now '+((gift.chg<0)===(lc<0)?'moving the same way as expected.':'moving against that signal.'));
       L=lt.concat(L)}
     if(PAGE!=='mcx'&&PAGE!=='com'){
@@ -100,11 +102,19 @@
       var up=0,dn=0,note=function(v,good,bad){if(v==null)return;if(v>good)up++;else if(v<bad)dn++};
       if(all!=null)note(all,0.3,-0.3);if(fut!=null)note(fut,0.3,-0.3);if(FII)note(FII.fii,500,-500);if(tny)note(-tny.bp,4,-4);if(gift&&gift.chg!=null)note(gift.chg,0.2,-0.2);if(brent&&brent.chg!=null)note(-brent.chg,1.5,-1.5);if(usd&&usd.chg!=null)note(-usd.chg,0.3,-0.3);if(dxy&&dxy.chg!=null)note(-dxy.chg,0.4,-0.4);if(vix&&vix.chg!=null)note(-vix.chg,5,-5);
       if(up+dn)L.push('Scorecard: '+up+' overnight cue'+(up===1?'':'s')+' point up, '+dn+' point down'+(up>dn+1?' (mostly positive).':dn>up+1?' (mostly negative).':' (mixed).'));
-      var bias=0;if(LV){bias=(LV.lc>0.3?1:LV.lc<-0.3?-1:0)+(LV.vw==null?0:LV.vw?1:-1)}else{if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;}
+      var bias=0;if(LV){bias=(LV.lc>0.3?1:LV.lc<-0.3?-1:0)+(LV.vw==null?0:LV.vw?1:-1)+(LV.by==null?0:LV.by>=60?1:LV.by<=40?-1:0)}else{if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;}
       var big=!LV&&((all!=null&&Math.abs(all)>1.5)||(gift&&Math.abs(gift.chg)>0.7));var tn=LV?('Live read (Nifty '+pct(LV.lc)+(LV.vw==null?'':(LV.vw?', above':', below')+' VWAP')+'): '):'';
       if(PAGE==='stk')L.push('Stocks plan: '+tn+(bias>=1?'bias is up. Buy-side triggers have better odds; avoid chasing the first 15 minutes.':bias<=-1?'bias is down. Expect a weak open; gap-down stocks may bounce or slide, so wait for the 9:30 triggers and keep stops tight.':'no clear bias. Wait for stocks to trigger and trade only the strongest.')+(big?' Big overnight move, so expect high volatility at the open.':''));
       else L.push('Options plan: '+tn+(bias>=1?'bias is up. Calls (buy) and put writing favoured on dips.':bias<=-1?'bias is down. Puts (buy) and call writing favoured on bounces.':'no clear bias. Let the Renko/Signal tracker decide and avoid early entries.')+(big?' Big overnight move, so the first 15 minutes will be wild. Wait for the trend.':''));
     }else{
+      var keys=PAGE==='mcx'?['GOLD','SILVER']:['GOLD','SILVER','CRUDEOIL'];
+      (CM||[]).filter(function(x){return keys.indexOf(x.key)>-1&&!x.stale&&x.lp!=null}).forEach(function(x){var t=[];
+        t.push('RIGHT NOW '+x.label+' ₹'+f(x.lp,0)+' ('+(x.chg_pct==null?'':pct(x.chg_pct))+', data till '+String(x.last_bar||'').slice(11)+')');
+        if(x.vwap)t.push((x.lp>=x.vwap?'above':'below')+' its day average (VWAP '+f(x.vwap,0)+')');
+        if(x.orh!=null&&x.orl!=null)t.push(x.lp>x.orh?'broke above the opening range':x.lp<x.orl?'broke below the opening range':'still inside the opening range');
+        t.push('signal '+(x.signal||'WAIT')+(x.strength?' ('+x.strength+')':''));
+        if(x.buyers&&x.buyers.score!=null)t.push('buyers vs sellers '+x.buyers.score+'/100, '+x.buyers.label.toLowerCase());
+        L.push(t.join(', ')+'.')});
       if(all!=null)L.push('Global equity cues are '+tone(all)+' ('+pct(all)+' average), a general risk-'+(all>0.3?'on':all<-0.3?'off':'neutral')+' backdrop.');
       if(gold)L.push('Gold '+f(gold.price)+' ('+pct(gold.chg)+'): '+(gold.chg>0.5?'rising, safe-haven or weak-dollar buying. Gold/Gold mini likely open higher.':gold.chg<-0.5?'falling, likely opens lower.':'quiet.'));
       if(sil)L.push('Silver '+f(sil.price)+' ('+pct(sil.chg)+'): '+(Math.abs(sil.chg)>1?'big move, silver is more volatile than gold, so expect wide swings.':'moderate.'));
@@ -117,6 +127,8 @@
       if(tny)L.push('US 10-year yield '+(tny.bp>=0?'+':'')+tny.bp.toFixed(1)+' bp: '+(tny.bp>=5?'rising yields weigh on gold and silver.':tny.bp<=-5?'falling yields support gold and silver.':'steady.'));
       if(EV.some(function(e){return /Fed/.test(e)}))L.push('Fed rate decision is close: gold and silver often swing sharply around it.');
       if(dxy)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0.4?'stronger dollar is a headwind for gold/silver/crude.':dxy.chg<-0.4?'weaker dollar supports gold/silver/crude.':'neutral.'));
+      var lg=(CM||[]).filter(function(x){return x.key==='GOLD'&&!x.stale})[0];if(lg&&lg.buyers&&lg.buyers.score!=null&&lg.vwap){var up=lg.lp>=lg.vwap&&lg.buyers.score>=55,dn=lg.lp<lg.vwap&&lg.buyers.score<=45;
+        L.push('Live read (gold): '+(up?'price above VWAP and buyers stronger, so '+(PAGE==='mcx'?'Calls are':'buying is')+' favoured on dips.':dn?'price below VWAP and sellers stronger, so '+(PAGE==='mcx'?'Puts are':'selling is')+' favoured on bounces.':'price and buyers do not agree yet, so wait for a clear side.'))}
       L.push(PAGE==='mcx'?'MCX options plan: option premiums follow the futures, so buy only when the trend is clear after the open; time exit is 11:15 pm.':'Commodities plan: let the trend trackers confirm direction before entering; overnight moves can reverse after the US open.');
     }
     return L}
@@ -145,7 +157,7 @@
     y+=40;c.fillStyle='#8a94a6';c.font='15px sans-serif';c.fillText('Rule-based summary of market figures. Not advice. SMP SCANNERS',P,y);
     cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver)SMPdeliver(b,'smp-analysis.png','Analysis');else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='smp-analysis.png';document.body.appendChild(a);a.click();a.remove()}},'image/png')}
   function load(){var el=document.getElementById('mv');if(!el)return;
-    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NC=n.stale?n.spot:n.prev}).catch(function(){}):Promise.resolve();
+    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NC=n.stale?n.spot:n.prev}).catch(function(){}):fetch(COMJ+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){CM=o.items||null}).catch(function(){});
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}
   document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,120000)});
 })();
