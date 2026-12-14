@@ -134,7 +134,7 @@ window.SMPdeliver=function(png,name,title){
   function go(){
     if(document.querySelector('.smp-bar'))return;
     var bar=document.createElement('header');bar.className='smp-bar';
-    bar.innerHTML='<img src="icon-192.png" alt=""><div class="t"><b>SMP SCANNERS</b><span>'+sub+'</span>'+(SMPVER?'<small class="smp-ver">'+SMPVER+'</small>':'')+'</div><nav class="smp-top">'+
+    bar.innerHTML='<img src="icon-192.png?v=a2" alt=""><div class="t"><b>SMP SCANNERS</b><span>'+sub+'</span>'+(SMPVER?'<small class="smp-ver">'+SMPVER+'</small>':'')+'</div><nav class="smp-top">'+
       P.map(function(p){return '<a href="'+p[0]+'"'+(p[0]===fp?' class="on"':'')+'>'+p[1]+'</a>'}).join('')+'</nav>'+(fp==='portfolio.html'?'':'<a class="smp-pf" href="portfolio.html">Portfolio</a>')+'<button type="button" class="smp-rf" title="Reload the whole page now (it also refreshes by itself every minute)">⟳ Refresh</button>';
     if(!document.getElementById('smp-pf-css')){var st=document.createElement('style');st.id='smp-pf-css';st.textContent='.smp-rf{flex:0 0 auto;width:auto;color:#fff;font-weight:700;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.2);border:0;cursor:pointer;white-space:nowrap;margin-left:6px}.smp-rf:active{background:rgba(255,255,255,.35)}.smp-pf{color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.2);white-space:nowrap}@media (min-width:820px){.smp-pf{display:none}}';document.head.appendChild(st)}
     document.body.insertBefore(bar,document.body.firstChild);
