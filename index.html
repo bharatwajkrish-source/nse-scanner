@@ -789,7 +789,7 @@ function simShare(){
   x.textAlign='left';x.fillStyle=M;x.font='12px system-ui,sans-serif';x.fillText('SMP SCANNERS · paper trading only, before brokerage and slippage',PAD,H-12);
   return cv}
 document.addEventListener('click',e=>{if(e.target.id==='schreset'){SCH=Object.assign({},SCHD);try{localStorage.removeItem('sch')}catch(_){}simDraw();return}{const pk=e.target.dataset&&e.target.dataset.pk;if(pk!=null&&pk!==''){let n=+pk;if(!n)n=Math.floor(+($('smpn')||{}).value);if(n>0){simPick(Math.min(n,MAXP))}else $('smmsg').textContent='Type how many stocks to pick.';return}}if(e.target.id==='smsplit'){simSplit();return}if(e.target.id==='smshare'){const c=simShare();if(!c){$('smmsg').textContent='Pick some stocks first.';return}
-  c.toBlob(bl=>{const nm='smp-picks-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png';let f=null;try{f=new File([bl],nm,{type:'image/png'})}catch(_){}
+  c.toBlob(bl=>{const nm='smp-picks-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png';if(window.SMPdeliver){SMPdeliver(bl,nm,'SMP SCANNERS');return}let f=null;try{f=new File([bl],nm,{type:'image/png'})}catch(_){}
     if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'SMP SCANNERS'}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},2000)}},'image/png');return}
   if(e.target.id==='smclr'){SS={};ssv();simDraw()}else if(e.target.id==='smp10'){simPick(10)}});
 const rdb=()=>{try{return JSON.parse(localStorage.getItem('book')||'{}')}catch(e){return{}}};let BK=rdb();

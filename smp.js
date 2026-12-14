@@ -1,4 +1,16 @@
 /* SMP SCANNERS - app bar + bottom menu, shared by all pages */
+/* Deliver a picture made by a "Share image" button.
+   Phone: the share menu (WhatsApp etc.).  PC: copy the picture (paste in WhatsApp with Ctrl+V) and also save it to Downloads,
+   because the Windows share window only lists WhatsApp when the Store app is installed. */
+window.SMPdeliver=function(bl,name,title){
+  var mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),f=null;
+  try{f=new File([bl],name,{type:'image/png'})}catch(e){}
+  if(mob&&f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:title||'SMP SCANNERS'}).catch(function(){});return}
+  function toast(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font:14px system-ui,sans-serif;z-index:99999;max-width:90%;box-shadow:0 4px 16px #0005';document.body.appendChild(d);setTimeout(function(){d.remove()},4500)}
+  function save(){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},2000)}
+  if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'image/png':bl})]).then(function(){save();toast('Picture copied. Open WhatsApp and press Ctrl+V. (Also saved to Downloads.)')},function(){save();toast('Picture saved to Downloads. Attach it in WhatsApp with the paperclip.')})}
+  else{save();toast('Picture saved to Downloads. Attach it in WhatsApp with the paperclip.')}
+};
 (function(){
   var f=(location.pathname.split('/').pop()||'index.html').toLowerCase(),
       P=[['index.html','Stocks','<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>'],
@@ -84,9 +96,7 @@
         cv.toBlob(function(bl){
           btn.textContent=o;if(!bl){alert('Could not make the image');return}
           var name='smp-table-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png',f;
-          try{f=new File([bl],name,{type:'image/png'})}catch(e){f=null}
-          if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'SMP SCANNERS'}).catch(function(){})}
-          else{var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},2000)}
+          SMPdeliver(bl,name,'SMP SCANNERS');
         },'image/png');
       }catch(e){btn.textContent=o;alert('Image failed: '+e.message)}
     },30);
@@ -114,9 +124,7 @@
           cv.toBlob(function(bl){
             btn.textContent=o;if(!bl){alert('Could not make the image');return}
             var name='smp-chart-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png',f;
-            try{f=new File([bl],name,{type:'image/png'})}catch(e){f=null}
-            if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'SMP SCANNERS'}).catch(function(){})}
-            else{var l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download=name;document.body.appendChild(l);l.click();setTimeout(function(){l.remove();URL.revokeObjectURL(l.href)},2000)}
+            SMPdeliver(bl,name,'SMP SCANNERS');
           },'image/png');
         };
         img.onerror=function(){btn.textContent=o;alert('Could not make the chart image')};
