@@ -38,10 +38,11 @@ window.SMPdeliver=function(png,name,title){
       P=[['index.html','Stocks','<svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/></svg>'],
          ['options.html','Options','<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>'],
          ['commodities.html','Commodities','<svg viewBox="0 0 24 24"><path d="M12 3l7 4v6c0 4-3 6-7 8-4-2-7-4-7-8V7z"/></svg>'],
+         ['mcxoptions.html','MCX options','<svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>','MCX opt'],
          ['portfolio.html','Portfolio','<svg viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M9 8V5h6v3"/><path d="M4 13h16"/></svg>'],
          ['guide.html','Guide','<svg viewBox="0 0 24 24"><path d="M5 4h10a4 4 0 014 4v12H9a4 4 0 01-4-4z"/><path d="M9 8h6M9 12h6"/></svg>']];
   if(f===''||f==='/')f='index.html';
-  var fp=f==='mcxoptions.html'?'commodities.html':f;
+  var fp=f;
   var sub={'index.html':'Stock scanner','options.html':'Option helper','commodities.html':'Commodity helper','mcxoptions.html':'Commodity options','portfolio.html':'Portfolio','guide.html':'Guide'}[f]||'';
   function go(){
     if(document.querySelector('.smp-bar'))return;
@@ -54,7 +55,7 @@ window.SMPdeliver=function(png,name,title){
     // phones pause a page in the background: when you come back after 30 s or more, fetch the latest data straight away
     var hidAt=0;document.addEventListener('visibilitychange',function(){if(document.hidden){hidAt=Date.now();return}if(hidAt&&Date.now()-hidAt>30000&&typeof window.load==='function'){try{window.load()}catch(e){}}});
     var bot=document.createElement('nav');bot.className='smp-bot';
-    bot.innerHTML=P.map(function(p){return '<a href="'+p[0]+'"'+(p[0]===fp?' class="on"':'')+'>'+p[2]+p[1]+'</a>'}).join('');
+    bot.innerHTML=P.map(function(p){return '<a href="'+p[0]+'"'+(p[0]===fp?' class="on"':'')+'>'+p[2]+(p[3]||p[1])+'</a>'}).join('');
     document.body.appendChild(bot);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go();
@@ -261,4 +262,25 @@ function SMPspread(L,top,bot,gap){var last=top-gap,i;L.forEach(function(l){l.ly=
     var st=document.createElement('style');st.textContent='@media (max-width:819px){.smpmv-foot{margin-bottom:70px !important}}#smpmv{position:fixed;inset:0;z-index:100000;background:rgba(10,20,40,.45);display:flex;align-items:flex-start;justify-content:center;padding:6vh 12px;overflow:auto}.smpmv-box{background:var(--card,#fff);color:var(--fg,#111);border-radius:14px;padding:16px;max-width:520px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25)}';document.head.appendChild(st)}
   window.SMPmove=open;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
+})();
+
+/* Charges boxes (tentative rates): locked by default so nothing changes by a stray tap; "✎ Change rates" unlocks, "✓ Done" locks again.
+   The rates you save are kept as before (they live in this browser). */
+(function(){
+  var edit=false,tm=null;
+  function apply(){
+    [].forEach.call(document.querySelectorAll('input[data-chg],input[data-sch]'),function(inp){
+      var box=inp.closest('div');if(!box||box.__chgSeen===edit)return;box.__chgSeen=edit;
+      box.classList.toggle('chg-locked',!edit);
+      [].forEach.call(box.querySelectorAll('input[data-chg],input[data-sch]'),function(i){i.readOnly=!edit;i.tabIndex=edit?0:-1});
+      var b=box.querySelector('.chg-tgl');
+      if(!b){b=document.createElement('button');b.type='button';b.className='chg-tgl';box.appendChild(b);b.onclick=function(e){e.preventDefault();edit=!edit;apply2()}}
+      b.textContent=edit?'✓ Done':'✎ Change rates';
+    })}
+  function apply2(){[].forEach.call(document.querySelectorAll('.chg-tgl'),function(b){var bx=b.parentNode;if(bx)bx.__chgSeen=null});apply()}
+  function later(){clearTimeout(tm);tm=setTimeout(apply,120)}
+  var st=document.createElement('style');
+  st.textContent='.chg-locked{gap:4px 10px !important}.chg-locked label{font-size:12px !important;white-space:nowrap}.chg-locked input{border:0 !important;background:transparent !important;outline:0 !important;min-height:0 !important;height:auto !important;width:auto !important;max-width:64px;padding:0 2px !important;font-size:13px !important;font-weight:600;color:var(--fg) !important;pointer-events:none;box-shadow:none !important}.chg-locked [data-chgreset],.chg-locked #schreset{display:none !important}.chg-tgl{min-height:28px !important;padding:2px 10px !important;font-size:12px !important;border-radius:999px !important;width:auto !important;flex:0 0 auto !important}';
+  function init(){document.head.appendChild(st);apply();new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
