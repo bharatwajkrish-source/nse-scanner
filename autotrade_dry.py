@@ -142,7 +142,7 @@ def build_day(sigs, cfg, week_before, today, label):
         elif row_stops >= cfg["max_stopouts_in_row"]:
             reason = "%d stop-outs in a row" % row_stops
         tr = dict(time=t0, side=s["side"], symbol=sym, strike=g["strike"], qty=qty, entry=g["entry"], stop=g["stop"], worst=round(worst),
-                  status="BLOCKED" if reason else "ALLOWED", reason=reason, spot=s.get("spot"), _g=g, exit_time="", exit_price=None,
+                  status="BLOCKED" if reason else "ALLOWED", reason=reason, spot=s.get("spot") or s.get("ref"), _g=g, exit_time="", exit_price=None,
                   exit_reason="", pnl=0.0, open=False, sw=s.get("sw"))
         if not reason:
             pts = leg_points(g)
@@ -152,7 +152,7 @@ def build_day(sigs, cfg, week_before, today, label):
             else:
                 tr["open"] = True
             # ---- the orders an automated account would have sent
-            orders.append(dict(time=t0, id=oid(), action="BUY", kind="Entry (limit at the ask)", symbol=sym, qty=qty, price=g["entry"], note="Renko brick signal; spot %s" % s.get("spot")))
+            orders.append(dict(time=t0, id=oid(), action="BUY", kind="Entry (limit at the ask)", symbol=sym, qty=qty, price=g["entry"], note="Renko brick signal; spot %s" % (s.get("spot") or s.get("ref"))))
             orders.append(dict(time=t0, id=oid(), action="SELL", kind="Stop order placed", symbol=sym, qty=qty, price=g["stop"], note="%.2f below the entry" % (g["entry"] - g["stop"])))
             if g.get("be_hit"):
                 orders.append(dict(time=t0, id=oid(), action="MODIFY", kind="Stop moved to entry", symbol=sym, qty=qty, price=g["entry"],

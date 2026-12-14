@@ -119,3 +119,5 @@ img,svg{max-width:100%}
 .zbar button[data-zz="0"]{font-size:12px;font-weight:600}
 .zbar button:hover{background:#eef4ff}
 .zms{overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+.smp-ver{display:block;font-size:10px;opacity:.8;font-weight:500;white-space:nowrap;line-height:1.2}

@@ -7,6 +7,16 @@
 /* index of the candle a trade time belongs to: the last candle starting at or before it, searched from the newest candle back
    without crossing into the previous day (times like "10:18"; dates like "2026-12-10" also work) */
 window.SMPmarkIdx=function(T,t){if(!t||!T||!T.length)return -1;t=String(t);for(var i=T.length-1;i>=0;i--){var a=String(T[i]);if(i<T.length-1&&a>String(T[i+1]))break;if(a<=t)return i}return -1};
+/* entry / exit markers on a premium line chart (P = [[time, price], ...]); marks = [{t, y, k:'buy'|'sell'|'exit', l}] */
+window.SMPlineMarks=function(P,X,Y,marks,xmax,ymax){var T=P.map(function(p){return p[0]}),placed=[],sh='',lb='',fs=12;
+  (marks||[]).forEach(function(m){if(m.y==null||!isFinite(m.y))return;var i=SMPmarkIdx(T,m.t);if(i<0)return;var x=X(i),y=Y(m.y),col=m.k==='buy'?'#d99a00':m.k==='sell'?'#d0312d':'#7c3aed',ly,dir;
+    if(m.k==='buy'){sh+='<path d="M'+x+' '+(y+3)+' l7 12 h-14 z" fill="'+col+'"/>';ly=y+27;dir=1}
+    else if(m.k==='sell'){sh+='<path d="M'+x+' '+(y-3)+' l7 -12 h-14 z" fill="'+col+'"/>';ly=y-19;dir=-1}
+    else{sh+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="#fff" stroke="'+col+'" stroke-width="2.5"/>';ly=y-10;dir=-1}
+    var w=m.l.length*fs*0.58,lx=x+8,anc='start';if(lx+w>xmax-2){lx=x-8;anc='end'}var x0=anc==='start'?lx:lx-w,x1=x0+w,k=0;
+    while(k++<8&&placed.some(function(b){return x0<b[1]&&x1>b[0]&&Math.abs(ly-b[2])<fs+2}))ly+=dir*(fs+3);ly=Math.max(fs+2,Math.min(ymax-4,ly));placed.push([x0,x1,ly]);
+    lb+='<text x="'+lx+'" y="'+ly+'" text-anchor="'+anc+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+m.l+'</text>'});
+  return sh+lb};
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
@@ -84,10 +94,14 @@ window.SMPdeliver=function(png,name,title){
   if(f===''||f==='/')f='index.html';
   var fp=f;
   var sub={'index.html':'Stock scanner','options.html':'Option helper','commodities.html':'Commodity helper','mcxoptions.html':'Commodity options','portfolio.html':'Portfolio','guide.html':'Guide'}[f]||'';
+  // app version, read from the ?v= number on smp.js (YYYYMMDDHHMM), shown under the title so you can see when the app was last updated
+  var SMPVER=(function(){var sc=document.querySelector('script[src*="smp.js"]'),m=sc&&sc.src.match(/[?&]v=(\d{4})(\d\d)(\d\d)(\d\d)?(\d\d)?/);if(!m)return'';
+    var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1],t='';if(m[4]){var h=+m[4],ap=h>=12?'pm':'am';h=h%12||12;t=', '+h+':'+(m[5]||'00')+' '+ap}
+    return 'Version '+(+m[3])+' '+M+' '+m[1]+t})();
   function go(){
     if(document.querySelector('.smp-bar'))return;
     var bar=document.createElement('header');bar.className='smp-bar';
-    bar.innerHTML='<img src="icon-192.png" alt=""><div class="t"><b>SMP SCANNERS</b><span>'+sub+'</span></div><nav class="smp-top">'+
+    bar.innerHTML='<img src="icon-192.png" alt=""><div class="t"><b>SMP SCANNERS</b><span>'+sub+'</span>'+(SMPVER?'<small class="smp-ver">'+SMPVER+'</small>':'')+'</div><nav class="smp-top">'+
       P.map(function(p){return '<a href="'+p[0]+'"'+(p[0]===fp?' class="on"':'')+'>'+p[1]+'</a>'}).join('')+'</nav>'+(fp==='portfolio.html'?'':'<a class="smp-pf" href="portfolio.html">Portfolio</a>')+'<button type="button" class="smp-rf" title="Reload the whole page now (it also refreshes by itself every minute)">⟳ Refresh</button>';
     if(!document.getElementById('smp-pf-css')){var st=document.createElement('style');st.id='smp-pf-css';st.textContent='.smp-rf{flex:0 0 auto;width:auto;color:#fff;font-weight:700;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.2);border:0;cursor:pointer;white-space:nowrap;margin-left:6px}.smp-rf:active{background:rgba(255,255,255,.35)}.smp-pf{color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.2);white-space:nowrap}@media (min-width:820px){.smp-pf{display:none}}';document.head.appendChild(st)}
     document.body.insertBefore(bar,document.body.firstChild);
