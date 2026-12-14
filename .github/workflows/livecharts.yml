@@ -1,0 +1,56 @@
+name: Live charts
+on:
+  workflow_dispatch:
+    inputs:
+      loop:
+        description: "Refresh the chart candles every ~1 min until 11:30 PM IST (start once in the morning, together with the other scans)"
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: livecharts
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Refresh charts
+        env:
+          FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
+          FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
+          LOOP: ${{ github.event.inputs.loop }}
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "bot@users.noreply.github.com"
+          cp -f commodities.json /tmp/commodities.json 2>/dev/null || true
+
+          run_once() {
+            python live_charts.py --json /tmp/livecharts.json --commodities /tmp/commodities.json || return 0
+            # The file goes to its own branch "live" as a single commit (force-pushed), so it never fills the history of the main branch.
+            export GIT_INDEX_FILE=/tmp/live.idx; rm -f "$GIT_INDEX_FILE"
+            blob=$(git hash-object -w /tmp/livecharts.json) \
+              && git update-index --add --cacheinfo 100644,"$blob",livecharts.json \
+              && tree=$(git write-tree) \
+              && commit=$(git commit-tree "$tree" -m "live charts") \
+              && git push -q -f origin "$commit:refs/heads/live" || echo "NOTE: could not publish live charts this round"
+            unset GIT_INDEX_FILE
+          }
+
+          if [ "$LOOP" = "true" ]; then
+            END=$(date -u -d "18:00" +%s)               # 11:30 PM IST
+            LIMIT=$(( $(date +%s) + 19800 ))            # stay under GitHub's 6-hour job limit
+            [ "$LIMIT" -lt "$END" ] && END=$LIMIT
+            while true; do
+              [ "$(date +%s)" -ge "$END" ] && break
+              run_once
+              sleep 45
+            done
+          else
+            run_once
+          fi
