@@ -47,15 +47,20 @@ const SEL=rd('sel'),MT=rd('mt'),OBK=rd('obook');                          // my 
 const nlots=k=>Math.max(1,+(SEL[k]||{}).lots||1);
 let D=null;
 function chart(c,lv){if(!c||!c.t||!c.t.length)return'';
-  const NL=lv.filter(l=>l.y!=null&&isFinite(l.y)).length,W=640,Hh=Math.max(190,NL*13+38),ML=6,MR=112,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null)];
-  const mx=Math.max(...vals),mn=Math.min(...vals),pad=(mx-mn)*0.05||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
-  const Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
+  // taller chart; the price scale is fitted to the candles, so far-away levels (e.g. yesterday's low) no longer squash them:
+  // a level outside the zoomed range is drawn at the top/bottom edge with an arrow (↑ above, ↓ below)
+  const LV=lv.filter(l=>l.y!=null&&isFinite(l.y)),NL=LV.length,W=640,Hh=Math.max(330,NL*16+44),ML=6,MR=136,MT=10,MB=22,n=c.t.length;
+  const cmx=Math.max(...c.h),cmn=Math.min(...c.l),cr=(cmx-cmn)||1,near=LV.filter(l=>l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6).map(l=>l.y);
+  const mx=Math.max(cmx,...near),mn=Math.min(cmn,...near),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
+  const Y=v=>MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB);let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
+  [0.25,0.5,0.75].forEach(q=>{const v=hi-(hi-lo)*q;s+=`<line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" stroke="#8882" stroke-width="0.5"/>`});
+  const step=Math.max(1,Math.round(n/6));c.t.forEach((t,i)=>{const x=ML+i*pw+pw/2;if(i%step===0&&i>0&&i<n-step/2)s+=`<line x1="${x}" x2="${x}" y1="${MT}" y2="${Hh-MB}" stroke="#8882" stroke-width="0.5"/><text x="${x}" y="${Hh-6}" font-size="11" text-anchor="middle" fill="#888">${t}</text>`});
   c.t.forEach((t,i)=>{const x=ML+i*pw+pw/2,up=c.c[i]>=c.o[i],cl=up?'cu':'cd';
     s+=`<line x1="${x}" x2="${x}" y1="${Y(c.h[i])}" y2="${Y(c.l[i])}" class="${cl}"/><rect x="${x-pw*0.35}" width="${pw*0.7}" y="${Y(Math.max(c.o[i],c.c[i]))}" height="${Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))}" class="${cl}"/>`});
-  const L=lv.filter(l=>l.y!=null).map(l=>({...l,py:Y(l.y)})).sort((a,b)=>a.py-b.py);let last=-99;
-  SMPspread(L,MT+6,Hh-MB-2,12);
-  L.forEach(l=>{s+=`<line x1="${ML}" x2="${W-MR}" y1="${l.py}" y2="${l.py}" class="ln" stroke="${l.col}"/><text x="${W-MR+4}" y="${l.ly+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y,0)}</text>`});
-  s+=`<text x="${ML}" y="${Hh-4}" font-size="11" fill="#888">${c.t[0]}</text><text x="${W-MR}" y="${Hh-4}" font-size="11" text-anchor="end" fill="#888">${c.t[n-1]}</text></svg>`;return s}
+  const L=LV.map(l=>({...l,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)})).sort((a,b)=>a.py-b.py);
+  SMPspread(L,MT+6,Hh-MB-2,15);
+  L.forEach(l=>{s+=(l.out?'':`<line x1="${ML}" x2="${W-MR}" y1="${l.py}" y2="${l.py}" class="ln" stroke="${l.col}"/>`)+`<text x="${W-MR+4}" y="${l.ly+4}" font-size="12" fill="${l.col}">${l.out}${l.n} ${f(l.y,0)}</text>`});
+  s+=`<text x="${ML}" y="${Hh-6}" font-size="11" fill="#888">${c.t[0]}</text><text x="${W-MR}" y="${Hh-6}" font-size="11" text-anchor="end" fill="#888">${c.t[n-1]}</text></svg>`;return s}
 function paTbl(r){const pa=r.pa||{},sw=!!r.sideways,rk=r.rk,
   top=[['Call now',r.headline||'-'],['Market',sw?'SIDEWAYS'+(r.sw_why?' ('+r.sw_why+')':''):'not sideways'],['Index price',f(r.spot,0)+(r.prev?' ('+((r.spot-r.prev)>=0?'+':'')+f(r.spot-r.prev,0)+' pts, '+((r.spot-r.prev)>=0?'+':'')+f((r.spot/r.prev-1)*100)+'%)':'')],['VWAP',f(r.vwap,0)+(r.vwap?' (price '+(r.spot>=r.vwap?'above':'below')+' by '+f(Math.abs(r.spot-r.vwap),0)+' pts)':'')],['Opening range low – high',f(r.orl,0)+' – '+f(r.orh,0)]],
   rows=[['Previous close',f(r.prev,0)],['Yesterday high',f(pa.pdh,0)],['Yesterday low',f(pa.pdl,0)],['Swing high (last 20 candles)',f(pa.swh,0)],['Swing low (last 20 candles)',f(pa.swl,0)],['EMA 9 / EMA 20',f(r.ema9,0)+' / '+f(r.ema20,0)],['RSI',r.rsi==null?'-':f(r.rsi,0)],...(pa.mp?[['Market profile day',pa.mp.day_type],['POC (most time at)',f(pa.mp.poc,0)],['Value area high / low',f(pa.mp.vah,0)+' / '+f(pa.mp.val,0)],['Initial balance high / low (first hour)',pa.mp.ibh==null?'building':f(pa.mp.ibh,0)+' / '+f(pa.mp.ibl,0)],['Yesterday POC / value area',pa.mp.y_poc==null?'-':f(pa.mp.y_poc,0)+' / '+f(pa.mp.y_val,0)+' to '+f(pa.mp.y_vah,0)]]:[]),...((pa.fib&&pa.fib.mp_block)?[['Fibonacci entry blocked by market profile',pa.fib.mp_block]]:[]),...(pa.fib&&pa.fib.dir?[['Fibonacci swing',(pa.fib.dir==='UP'?'up move':'down move')+': '+f(pa.fib.lo,0)+' to '+f(pa.fib.hi,0)+' ('+f(pa.fib.size_pct)+'%)'],['Fib 38.2 / 50 / 61.8',f(pa.fib.lv['38.2'],0)+' / '+f(pa.fib.lv['50'],0)+' / '+f(pa.fib.lv['61.8'],0)],['Fib 78.6 (exit level)',f(pa.fib.lv['78.6'],0)+(pa.fib.broken?' (broken: no entry)':'')],['Fib extension 127.2 / 161.8',f(pa.fib.ext['127.2'],0)+' / '+f(pa.fib.ext['161.8'],0)]]:[['Fibonacci swing','no clear swing yet']]),['Renko brick',rk&&rk.dir?(rk.dir==='up'?'up':'down')+' ('+rk.n+' bricks of '+rk.brick+' points)':'-']];
