@@ -91,6 +91,39 @@
       }catch(e){btn.textContent=o;alert('Image failed: '+e.message)}
     },30);
   }
+  function svgShare(sv,btn){
+    var o=btn.textContent;btn.textContent='Making…';
+    setTimeout(function(){
+      try{
+        var vb=(sv.getAttribute('viewBox')||'0 0 640 200').split(/[\s,]+/).map(Number),W=vb[2],H=vb[3],K=2,props=['stroke','stroke-width','stroke-dasharray','fill','fill-opacity','opacity','font-size','font-family','font-weight','text-anchor'];
+        var cl=sv.cloneNode(true),a=[sv].concat([].slice.call(sv.querySelectorAll('*'))),b=[cl].concat([].slice.call(cl.querySelectorAll('*')));
+        a.forEach(function(e,i){var cs=getComputedStyle(e),st='';props.forEach(function(q){var v=cs.getPropertyValue(q);if(v)st+=q+':'+v+';'});b[i].setAttribute('style',(b[i].getAttribute('style')||'')+';'+st)});
+        cl.setAttribute('xmlns','http://www.w3.org/2000/svg');cl.setAttribute('width',W);cl.setAttribute('height',H);
+        var bg=getComputedStyle(document.body).backgroundColor;if(!bg||/rgba\(0, 0, 0, 0\)|transparent/.test(bg))bg='#ffffff';
+        var fg=getComputedStyle(document.body).color||'#111',card=sv.closest('.card,section,div');
+        var ttl=sv.getAttribute('data-share-title')||(card&&card.querySelector('h1,h2,h3,b')?card.querySelector('h1,h2,h3,b').textContent.trim():'Chart'),
+            when=new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+        var img=new Image(),url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml;charset=utf-8'}));
+        img.onload=function(){
+          var P=14,HD=46,FT=26,cv=document.createElement('canvas');cv.width=(W+P*2)*K;cv.height=(H+HD+FT)*K;
+          var x=cv.getContext('2d');x.scale(K,K);x.fillStyle=bg;x.fillRect(0,0,cv.width,cv.height);
+          x.fillStyle=fg;x.font='700 16px system-ui,sans-serif';x.textBaseline='middle';x.fillText(ttl.slice(0,70),P,HD/2-4);
+          x.font='11px system-ui,sans-serif';x.globalAlpha=.6;x.fillText(when,P,HD-8);x.globalAlpha=1;
+          x.drawImage(img,P,HD,W,H);URL.revokeObjectURL(url);
+          x.globalAlpha=.6;x.font='11px system-ui,sans-serif';x.fillText('SMP SCANNERS',P,HD+H+14);x.globalAlpha=1;
+          cv.toBlob(function(bl){
+            btn.textContent=o;if(!bl){alert('Could not make the image');return}
+            var name='smp-chart-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png',f;
+            try{f=new File([bl],name,{type:'image/png'})}catch(e){f=null}
+            if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'SMP SCANNERS'}).catch(function(){})}
+            else{var l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download=name;document.body.appendChild(l);l.click();setTimeout(function(){l.remove();URL.revokeObjectURL(l.href)},2000)}
+          },'image/png');
+        };
+        img.onerror=function(){btn.textContent=o;alert('Could not make the chart image')};
+        img.src=url;
+      }catch(e){btn.textContent=o;alert('Image failed: '+e.message)}
+    },30);
+  }
   var tm=0;
   function scan(){
     css();
@@ -99,6 +132,13 @@
       var w=t.closest('.tw')||t,p=w.previousElementSibling,vis=t.offsetParent!==null&&t.rows.length>1;
       var has=p&&p.classList&&p.classList.contains('smp-img');
       if(vis&&!has){var d=document.createElement('div');d.className='smp-img';var b=document.createElement('button');b.type='button';b.textContent='📷 Share image';b.onclick=function(){share(t,b)};d.appendChild(b);w.parentNode.insertBefore(d,w)}
+      else if(!vis&&has)p.remove();
+    });
+    [].forEach.call(document.querySelectorAll('svg[viewBox]'),function(sv){      // charts: any wide svg (not the small icons)
+      var vb=(sv.getAttribute('viewBox')||'').split(/[\s,]+/).map(Number);
+      if(sv.closest('.smp-img,nav,button,.nav,#nav')||!(vb[2]>=300))return;
+      var p=sv.previousElementSibling,has=p&&p.classList&&p.classList.contains('smp-img'),vis=sv.getBoundingClientRect().width>200;
+      if(vis&&!has){var d=document.createElement('div');d.className='smp-img';var b=document.createElement('button');b.type='button';b.textContent='📷 Share chart image';b.onclick=function(){svgShare(sv,b)};d.appendChild(b);sv.parentNode.insertBefore(d,sv)}
       else if(!vis&&has)p.remove();
     });
   }
@@ -150,3 +190,7 @@
   ['click','touchstart','keydown'].forEach(function(e){document.addEventListener(e,function(){if(on)ctx()},{once:true,passive:true})});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
 })();
+
+
+/* Chart labels on the right: spread them so they never overlap or run off the bottom. L = [{py (line y), ly (label y, set here)}] sorted by py. */
+function SMPspread(L,top,bot,gap){var last=top-gap,i;L.forEach(function(l){l.ly=Math.max(l.py,last+gap);last=l.ly});var nx=bot+gap;for(i=L.length-1;i>=0;i--){if(L[i].ly>nx-gap)L[i].ly=nx-gap;nx=L[i].ly}}

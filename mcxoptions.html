@@ -63,10 +63,10 @@ function oSim(key,typ,strike,entry,t0,sell,tEnd,tbp){const ser=D.oprem&&D.oprem.
   const P={};['sl','t1','t2','t3','t4','be'].forEach(k=>P[k]=(OP[k]!==''&&OP[k]!=null?+OP[k]:DEF[k])/100);const e=+entry,d=sell?-1:1,g={entry:e,stop:e-d*e*P.sl,t1:e+d*e*P.t1,t2:e+d*e*P.t2,t3:e+d*e*P.t3,t4:e+d*e*P.t4,be:e+d*e*P.be,now:e,status:'Active'};if(tbp)g.tb=+(e*tbp).toFixed(2);
   ser.forEach(x=>{if(x[0]>t0&&(!tEnd||x[0]<=tEnd))cStep(g,d,x[1],x[0])});if(tEnd&&!cDone(g)){g.status='Exit (bricks back)';g.exit_at=tEnd;g.exit_price=g.now}return g}
 function emaS(P,N){const a=2/(N+1);let e=P[0][1];return P.map(p=>e=a*p[1]+(1-a)*e)}
-function lchart(P,lv){const W=640,Hh=220,ML=6,MR=104,MT=8,MB=18,n=P.length,E1=emaS(P,89),E2=emaS(P,233),vs=[...P.map(p=>p[1]),...E1,...E2,...lv.map(l=>l.y).filter(v=>v!=null&&isFinite(v))];
+function lchart(P,lv){const NL=lv.filter(l=>l.y!=null&&isFinite(l.y)).length,W=640,Hh=Math.max(220,NL*13+38),ML=6,MR=104,MT=8,MB=18,n=P.length,E1=emaS(P,89),E2=emaS(P,233),vs=[...P.map(p=>p[1]),...E1,...E2,...lv.map(l=>l.y).filter(v=>v!=null&&isFinite(v))];
   const mx=Math.max(...vs),mn=Math.min(...vs),pad=(mx-mn)*0.06||1,hi=mx+pad,lo=mn-pad,X=i=>ML+(n<2?0:i/(n-1))*(W-ML-MR),Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);
   let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto"><polyline fill="none" stroke="#2563eb" stroke-width="2" points="${P.map((p,i)=>X(i).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/><polyline fill="none" stroke="#e6a700" stroke-width="1.5" points="${E1.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/><polyline fill="none" stroke="#1ca3ec" stroke-width="1.5" points="${E2.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}"/><text x="${ML+4}" y="${MT+10}" font-size="11" fill="#e6a700">EMA 89</text><text x="${ML+54}" y="${MT+10}" font-size="11" fill="#1ca3ec">EMA 233</text>`;
-  const L=lv.filter(l=>l.y!=null&&isFinite(l.y)).map(l=>({...l,py:Y(l.y)})).sort((a,b)=>a.py-b.py);let last=-99;L.forEach(l=>{l.ly=Math.max(l.py,last+12);last=l.ly});
+  const L=lv.filter(l=>l.y!=null&&isFinite(l.y)).map(l=>({...l,py:Y(l.y)})).sort((a,b)=>a.py-b.py);let last=-99;SMPspread(L,MT+6,Hh-MB-2,12);
   L.forEach(l=>{s+=`<line x1="${ML}" x2="${W-MR}" y1="${l.py}" y2="${l.py}" stroke="${l.col}" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-MR+4}" y="${l.ly+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y)}</text>`});
   return s+`<text x="${ML}" y="${Hh-4}" font-size="11" fill="#888">${P[0][0]}</text><text x="${W-MR}" y="${Hh-4}" font-size="11" text-anchor="end" fill="#888">${P[n-1][0]}</text></svg>`}
 function pchart(key,typ,strike,lv,title){const ps=D.oprem&&D.oprem.s&&D.oprem.s[key+'|'+typ+'|'+Math.round(strike)];
@@ -74,13 +74,13 @@ function pchart(key,typ,strike,lv,title){const ps=D.oprem&&D.oprem.s&&D.oprem.s[
   return `<div style="margin-top:8px"><b>${title}</b> <span class="mut">premium at each scan, today. Blue line = premium; dashed lines = your levels; yellow = EMA 89, light blue = EMA 233 (on the scan prices, about one per 2 minutes).</span> <button data-closech="1">Close chart</button><div style="margin-top:6px">${lchart(ps,lv)}</div></div>`}
 const LVC=[['Entry','#2563eb'],['Stop','#c0392b'],['T1','#0a7a3d'],['T2','#0a7a3d'],['T3','#0a7a3d'],['T4','#0a7a3d']];
 function pchartF(c,lv){if(!c||!c.t||!c.t.length)return'';
-  const W=640,Hh=200,ML=6,MR=112,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null)];
+  const NL=lv.filter(l=>l.y!=null&&isFinite(l.y)).length,W=640,Hh=Math.max(200,NL*13+38),ML=6,MR=112,MT=8,MB=18,n=c.t.length,vals=[...c.h,...c.l,...lv.map(l=>l.y).filter(v=>v!=null)];
   const mx=Math.max(...vals),mn=Math.min(...vals),pad=(mx-mn)*0.05||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
   const Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);let s=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">`;
   c.t.forEach((t,i)=>{const x=ML+i*pw+pw/2,up=c.c[i]>=c.o[i],cl=up?'cu':'cd';
     s+=`<line x1="${x}" x2="${x}" y1="${Y(c.h[i])}" y2="${Y(c.l[i])}" class="${cl}"/><rect x="${x-pw*0.35}" width="${pw*0.7}" y="${Y(Math.max(c.o[i],c.c[i]))}" height="${Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))}" class="${cl}"/>`});
   const L=lv.filter(l=>l.y!=null).map(l=>({...l,py:Y(l.y)})).sort((a,b)=>a.py-b.py);let last=-99;
-  L.forEach(l=>{l.ly=Math.max(l.py,last+12);last=l.ly});
+  SMPspread(L,MT+6,Hh-MB-2,12);
   L.forEach(l=>{s+=`<line x1="${ML}" x2="${W-MR}" y1="${l.py}" y2="${l.py}" class="ln" stroke="${l.col}"/><text x="${W-MR+4}" y="${l.ly+4}" font-size="11" fill="${l.col}">${l.n} ${f(l.y,0)}</text>`});
   return s+`<text x="${ML}" y="${Hh-4}" font-size="11" fill="#888">${c.t[0]}</text><text x="${W-MR}" y="${Hh-4}" font-size="11" text-anchor="end" fill="#888">${c.t[n-1]}</text></svg>`}
 function paBox(o){const it=(D.items||[]).find(x=>x.key===o.key);if(!it)return'';const pa=it.pa||{},on=PAC===o.key;
@@ -162,7 +162,9 @@ ${dh?`<div style="margin-top:8px"><b>Earlier days</b><div class="tw"><table><the
 <div class="mut" style="margin-top:6px">Paper prices are the asking prices the scan saw. Real fills can be worse, and the scan sees the premium only every couple of minutes. A live account would place a real stop order with the broker instead.</div>`}
 function draw(){if(!D)return;if(!D.opt||!Object.keys(D.opt).length){$('app').innerHTML='<div class="card">No option data yet. Upload the new <b>commodities_scan.py</b>, then run the "Commodities scan" workflow in GitHub (Actions) once, with the loop ticked.</div>';$('otab').innerHTML='';$('nav').innerHTML='';return}
   $('app').innerHTML=KEYS.filter(k=>D.opt[k]).map(k=>card(D.opt[k])).join('');navDraw();otDraw();try{dryDraw()}catch(e){}}
-async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('commodities.json?'+Date.now());D=await r.json();try{SMPAlert.check((D.items||[]).filter(it=>KEYS.indexOf(it.key)>=0).map(it=>({k:it.key,n:it.label,live:!it.stale&&!it.day_closed,s:it.strength==='strong'&&it.signal==='BUY'?'Call strong':it.strength==='strong'&&it.signal==='SELL'?'Put strong':it.sideways?'Sideways':it.signal==='BUY'?'Call (weak)':it.signal==='SELL'?'Put (weak)':'Wait'})))}catch(e){}
+const RAWL='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/live/livecharts.json';
+async function liveOverlay(LST){try{const r=await fetch(RAWL+'?'+Date.now());if(!r.ok)return;const L=await r.json();if(!((Date.now()-new Date(L.asof).getTime())<4*60000))return;(LST||[]).forEach(x=>{const c=L.candles&&L.candles[x.key];if(c&&c.t&&c.t.length)x.candles=c});window.LIVEAT=L.asof}catch(e){}}
+async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('commodities.json?'+Date.now());D=await r.json();await liveOverlay(D.items);try{SMPAlert.check((D.items||[]).filter(it=>KEYS.indexOf(it.key)>=0).map(it=>({k:it.key,n:it.label,live:!it.stale&&!it.day_closed,s:it.strength==='strong'&&it.signal==='BUY'?'Call strong':it.strength==='strong'&&it.signal==='SELL'?'Put strong':it.sideways?'Sideways':it.signal==='BUY'?'Call (weak)':it.signal==='SELL'?'Put (weak)':'Wait'})))}catch(e){}
   const a=document.activeElement;if(!(a&&a.closest&&a.closest('#otab')&&/INPUT|SELECT/.test(a.tagName)))draw();
   const age=Math.round((Date.now()-new Date(D.updated))/60000);$('up').textContent='Updated '+D.now_ist+' IST ('+(age<60?age+' min ago':Math.round(age/60)+' h ago')+')'}
   catch(e){$('up').textContent='No data yet. Run the "Commodities scan" workflow in GitHub (Actions) first.'}}

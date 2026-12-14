@@ -41,7 +41,16 @@ def send(text):
     return ok
 
 
-def check(old, items, tag, hm):
+def greeting(now):
+    h = now.hour
+    g = "Good morning" if h < 12 else "Good afternoon" if h < 17 else "Good evening"
+    wk = now.weekday() >= 5
+    return ("%s ☀️  %s\n" % (g, now.strftime("%a %d %b %Y"))
+            + ("Weekend: the markets are closed today.\n" if wk else "NSE index options 9:15 am to 3:30 pm, MCX options 9:00 am to 11:30 pm.\n")
+            + "I will message you here whenever a market changes (Call strong / Put strong / Sideways).\nPaper trading information only.")
+
+
+def check(old, items, tag, hm, now=None, greet=False):
     """items: [(key, name, live, state)]. Returns the new alert memory to save in the json."""
     st = dict(old or {})
     n_ids = len([c for c in os.environ.get("TELEGRAM_CHAT_ID", "").replace(";", ",").split(",") if c.strip()])
@@ -49,6 +58,10 @@ def check(old, items, tag, hm):
     if n_ids and os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() and hello != n_ids:      # sent once, and again when someone is added
         if send("✅ SMP alerts are connected.\nYou will get a message here when the market changes (Call strong / Put strong / Sideways)."):
             hello = n_ids
+    gm = st.get("gm", "")
+    if greet and now is not None and n_ids and os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() and gm != now.strftime("%Y-%m-%d"):      # first message of every day
+        if send(greeting(now)):
+            gm = now.strftime("%Y-%m-%d")
     prev, pend = dict(st.get("prev") or {}), dict(st.get("pend") or {})
     for k, n, live, s in items:
         if not live or not s:
@@ -67,4 +80,4 @@ def check(old, items, tag, hm):
             send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + "\n(" + tag + ", paper trading info only)")
             prev[k] = s
             pend.pop(k, None)
-    return {"prev": prev, "pend": pend, "hello_n": hello}
+    return {"prev": prev, "pend": pend, "hello_n": hello, "gm": gm}
