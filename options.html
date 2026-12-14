@@ -180,6 +180,25 @@ document.addEventListener('change',e=>{const d=e.target.dataset||{};
   if(!d.f)return;const k=d.i;SEL[k]=SEL[k]||{};
   if(d.f==='side'){SEL[k].side=e.target.value;delete SEL[k].strike;delete SEL[k].entry}else if(d.f==='strike'){SEL[k].strike=e.target.value;delete SEL[k].entry}else if(d.f==='entry')SEL[k].entry=e.target.value;else if(d.f==='lots')SEL[k].lots=Math.max(1,+e.target.value||1);
   sv('sel',SEL);draw()});
+function sumShare(key,btn){const r=(D.indices||[]).find(x=>x.key===key);if(!r)return;const o=btn.textContent;btn.textContent='Making…';
+  const W=900,P=24,cv=document.createElement('canvas'),c=cv.getContext('2d'),tx=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent.trim()};
+  const wrap=(t,w,font)=>{c.font=font;const o2=[];let ln='';t.split(' ').forEach(x=>{const y=ln?ln+' '+x:x;if(c.measureText(y).width>w&&ln){o2.push(ln);ln=x}else ln=y});if(ln)o2.push(ln);return o2};
+  const badge=r.direction==='CE'?'CALL (CE) · '+(r.strength||''):r.direction==='PE'?'PUT (PE) · '+(r.strength||''):'WAIT',bc=r.direction==='CE'?'#0a7d32':r.direction==='PE'?'#c62828':'#64748b';
+  const el=document.getElementById('sum-'+key),lateTxt=(r.sideways?['SIDEWAYS ('+r.sw_why+')']:[]).concat(el?[...el.querySelectorAll(':scope > div.dn')].map(e=>e.textContent.trim()).filter(Boolean):[]);
+  const call=r.headline+' ('+r.bull+' bullish / '+r.bear+' bearish checks)';
+  const stats=[['Opening range',f(r.orl,0)+' – '+f(r.orh,0)],['VWAP',f(r.vwap,0)],['Prev close',f(r.prev,0)],['EMA 9 / 20',f(r.ema9,0)+' / '+f(r.ema20,0)],['RSI',r.rsi==null?'-':f(r.rsi,1)],['ATM strike',f(r.atm,0)+(r.expiry?' (exp '+String(r.expiry).replace(' (estimated)','')+')':'')]];
+  const L1=wrap(call,W-2*P,'bold 20px sans-serif'),LW=lateTxt.map(t=>wrap(t,W-2*P,'18px sans-serif'));
+  let H=P+40+L1.length*26+LW.reduce((a,x)=>a+x.length*24+6,0)+2*64+16+r.why.length*28+50;cv.width=W;cv.height=H;
+  c.fillStyle='#fff';c.fillRect(0,0,W,H);let y=P+28;
+  c.fillStyle='#111';c.font='bold 28px sans-serif';const tt=r.name+'  '+f(r.spot);c.fillText(tt,P,y);let x=P+c.measureText(tt).width+12;
+  if(r.change_pct!=null){c.fillStyle=r.change_pct>=0?'#0a7d32':'#c62828';c.font='bold 22px sans-serif';const ch=(r.change_pct>=0?'+':'')+f(r.change_pct)+'%';c.fillText(ch,x,y)}
+  c.font='bold 18px sans-serif';const bw=c.measureText(badge).width+24;c.fillStyle=bc;c.beginPath();c.roundRect?c.roundRect(W-P-bw,y-24,bw,32,16):c.rect(W-P-bw,y-24,bw,32);c.fill();c.fillStyle='#fff';c.fillText(badge,W-P-bw+12,y-2);
+  y+=12;c.fillStyle='#111';c.font='bold 20px sans-serif';L1.forEach(l=>{y+=26;c.fillText(l,P,y)});
+  c.fillStyle='#c62828';LW.forEach(ls=>{y+=6;c.font='18px sans-serif';ls.forEach(l=>{y+=24;c.fillText(l,P,y)})});
+  y+=16;const cw=(W-2*P-20)/3;stats.forEach((s2,i)=>{const cx=P+(i%3)*(cw+10),cy=y+Math.floor(i/3)*64;c.strokeStyle='#ddd';c.strokeRect(cx,cy,cw,56);c.fillStyle='#666';c.font='16px sans-serif';c.fillText(s2[0],cx+10,cy+22);c.fillStyle='#111';c.font='bold 19px sans-serif';c.fillText(s2[1],cx+10,cy+46)});
+  y+=2*64+8;r.why.forEach(w=>{y+=28;c.fillStyle=w[0]==='+'?'#0a7d32':w[0]==='-'?'#c62828':'#666';c.font='19px sans-serif';c.fillText('•  '+w[1],P,y)});
+  y+=34;c.fillStyle='#888';c.font='15px sans-serif';c.fillText('SMP SCANNERS · '+(r.lastbar?'last candle '+r.lastbar+' · ':'')+new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})+' · paper trading info only',P,y);
+  cv.toBlob(bl=>{btn.textContent=o;if(bl)SMPdeliver(bl,'smp-'+key.toLowerCase()+'-'+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')+'.png',r.name)},'image/png')}
 function late(r){const S=(D.track&&D.track[r.key])||[],s=S.length?S[S.length-1]:null;if(!s||!r.direction||s.side!==r.direction||s.date!==D.ts.slice(0,10))return'';
   const g=s.legs[0],mv=g&&g.now!=null&&g.entry?(g.now/g.entry-1)*100:0,w=[];
   if(s.time>='10:30')w.push('this signal first appeared at '+s.time+' (late in the morning: less time for T1/T2)');
@@ -192,11 +211,11 @@ function card(r){
   const dir=r.direction,b=dir==='CE'?'<span class="badge ce">CALL (CE)'+(r.strength==='weak'?' · weak':' · strong')+'</span>':dir==='PE'?'<span class="badge pe">PUT (PE)'+(r.strength==='weak'?' · weak':' · strong')+'</span>':'<span class="badge">WAIT</span>';
   const lot=lotOf(r.key)||'';
   const ex=dir==='CE'?`Exit the call if ${r.name} falls back below <b>${f(r.rows.CE[0].plan&&r.rows.CE[0].plan.spot_exit,0)}</b> (index level).`:dir==='PE'?`Exit the put if ${r.name} rises back above <b>${f(r.rows.PE[0].plan&&r.rows.PE[0].plan.spot_exit,0)}</b> (index level).`:'';
-  return `<div class="card" id="o-${r.key}"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2>${r.name} &nbsp;${f(r.spot)} <span class="${r.change_pct>=0?'up':'dn'}">${r.change_pct==null?'':(r.change_pct>=0?'+':'')+f(r.change_pct)+'%'}</span></h2>${b}</div>
+  return `<div class="card" id="o-${r.key}"><div class="sumbox" id="sum-${r.key}" style="border:1px solid var(--bd);border-radius:12px;padding:8px 10px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px"><h2>${r.name} &nbsp;${f(r.spot)} <span class="${r.change_pct>=0?'up':'dn'}">${r.change_pct==null?'':(r.change_pct>=0?'+':'')+f(r.change_pct)+'%'}</span></h2>${b}</div>
 <div style="margin:4px 0"><b>${r.headline}</b> <span class="mut">(${r.bull} bullish / ${r.bear} bearish checks)</span>${r.sideways?' <span class="dn"><b>SIDEWAYS</b> ('+r.sw_why+')'+(r.strength==='weak'||!r.direction||r.direction==='WAIT'?': a weak signal now is unreliable, better to wait for a break of the range':': the signal is strong, but price has not broken out of its range yet, so take care')+'</span>':''}</div>
 ${late(r)}${r.stale?'<div class="dn">Data is from '+r.session+' (market closed or not updated yet).</div>':''}${r.warning?'<div class="mut">Note: '+r.warning+'</div>':''}${r.expiry_today?'<div class="dn">Expiry day for this index: premiums fall very fast, use even smaller size.</div>':''}
 <div class="grid"><div>Opening range<b>${f(r.orl,0)} – ${f(r.orh,0)}</b></div><div>VWAP<b>${f(r.vwap,0)}</b><span class="mut">${r.vwap_src}</span></div><div>Prev close<b>${f(r.prev,0)}</b></div><div>EMA 9 / 20 (5m)<b>${f(r.ema9,0)} / ${f(r.ema20,0)}</b></div><div>RSI (5m)<b>${f(r.rsi,1)}</b></div><div>ATM strike<b>${f(r.atm,0)}</b><span class="mut">expiry ${r.expiry}</span></div></div>
-<ul>${r.why.map(w=>`<li class="${w[0]==='+'?'up':w[0]==='-'?'dn':'mut'}">${w[1]}</li>`).join('')}</ul>
+<ul>${r.why.map(w=>`<li class="${w[0]==='+'?'up':w[0]==='-'?'dn':'mut'}">${w[1]}</li>`).join('')}</ul><div style="text-align:right"><button type="button" onclick="sumShare('${r.key}',this)">📷 Share image</button></div></div>
 ${paTbl(r)}
 ${ex?'<div style="margin:6px 0">'+ex+'</div>':''}
 ${chart(r.candles,r.candles&&r.candles.o?[{y:r.orh,n:'OR high',col:'#0a7a3d'},{y:r.orl,n:'OR low',col:'#c0392b'},{y:r.vwap,n:'VWAP',col:'#e6a700'},{y:r.candles.o[0],n:'Open',col:'#1a56db'},{y:(r.pa||{}).pdh,n:'Yest high',col:'#7c3aed'},{y:(r.pa||{}).pdl,n:'Yest low',col:'#7c3aed'},{y:(r.pa||{}).swh,n:'Swing high',col:'#0e7490'},{y:(r.pa||{}).swl,n:'Swing low',col:'#0e7490'},...(((r.pa||{}).mp)?[{y:r.pa.mp.poc,n:'POC',col:'#0f766e'},{y:r.pa.mp.vah,n:'VAH',col:'#0f766e'},{y:r.pa.mp.val,n:'VAL',col:'#0f766e'}]:[]),...(((r.pa||{}).fib&&r.pa.fib.dir)?[{y:r.pa.fib.lv['38.2'],n:'Fib 38.2',col:'#b45309'},{y:r.pa.fib.lv['50'],n:'Fib 50',col:'#b45309'},{y:r.pa.fib.lv['61.8'],n:'Fib 61.8',col:'#b45309'},{y:r.pa.fib.lv['78.6'],n:'Fib 78.6',col:'#9a3412'}]:[]),{y:Math.max(...r.candles.h),n:'Day high',col:'#067a46'},{y:Math.min(...r.candles.l),n:'Day low',col:'#b03a2e'},{y:r.candles.c[r.candles.c.length-1],n:'LTP',col:'#888888'}]:[])}
