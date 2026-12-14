@@ -98,5 +98,5 @@
   function load(){var el=document.getElementById('mv');if(!el)return;
     var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NC=n.stale?n.spot:n.prev}).catch(function(){}):Promise.resolve();
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}
-  document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,300000)});
+  document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,120000)});
 })();

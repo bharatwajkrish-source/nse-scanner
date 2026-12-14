@@ -95,5 +95,5 @@ document.addEventListener('click',e=>{const t=e.target.closest('button')||e.targ
     if(!(q>0)){msg.textContent='Type a quantity.';return}
     if(!(pr>0)){msg.textContent='No price is known for '+sym+' yet: type the buy price.';return}
     ST.del=ST.del.filter(x=>x!==sym);ST.add=ST.add.filter(a=>a.symbol!==sym);ST.add.push({symbol:sym,cap:$('ac').value,qty:q,buy:+pr.toFixed(2),date:todayS()});sv('pfx',ST);draw();$('amsg').textContent='Added '+sym+'.'}});
-load();setInterval(load,300000);
+load();setInterval(load,60000);
 </script></body></html>

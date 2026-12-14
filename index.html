@@ -592,7 +592,7 @@ function suggest(inId,boxId){
   });
 }
 suggest('q','sgq');suggest('s','sgs');suggest('bks','sgb');
-load();setInterval(load,300000);
+load();setInterval(load,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!isLive())load()});
 </script><script>
 (function(){try{
