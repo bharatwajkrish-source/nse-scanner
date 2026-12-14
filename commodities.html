@@ -22,7 +22,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
 .chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
 .card{scroll-margin-top:56px}#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}#nav .sb{color:var(--up);border-color:var(--up)}#nav .ss{color:var(--dn);border-color:var(--dn)}.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
-</style><link rel="stylesheet" href="smp.css?v=20261214c"><script src="smp.js?v=20261214c" defer></script><script>window.MV_FOR='com';window.MV_PAGE='com'</script><script src="morning.js?v=20261214c" defer></script></head><body>
+</style><link rel="stylesheet" href="smp.css?v=20261214d"><script src="smp.js?v=20261214d" defer></script><script>window.MV_FOR='com';window.MV_PAGE='com'</script><script src="morning.js?v=20261214d" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>Commodity Helper (MCX futures)</h1><div id="up">Loading…</div>
 <a class="nav" href="mcxoptions.html"><b>Commodity options (gold and silver) →</b> ATM 1 to ATM 4, three trackers, Buy / Sell, premium charts</a>
@@ -45,6 +45,8 @@ const dayOf=()=>D.now_ist.slice(0,10),hmOf=()=>D.now_ist.slice(11,16);
 const item=k=>D.items.find(i=>i.key===k);
 function levels(it,side,en){const u=en*((it.plan&&it.plan.pct)||0.01),s=side==='SELL'?-1:1;return {stop:en-s*u,t1:en+s*u,t2:en+s*1.5*u,t3:en+s*2*u,u}}
 /* ---------- signal cards ---------- */
+function comMarks(key){const today=String(D.now_ist||'').slice(0,10),out=[];
+  ((D.track||{})[key]||[]).filter(x=>x.date===today).forEach(x=>{out.push({t:x.time,k:x.side==='SELL'?'sell':'buy',l:(x.side==='SELL'?'Sell ':'Buy ')+x.time});const g=x.leg||{},e=g.exit_at||g.stop_at||(g.exit_price!=null?g.t3_at:null);if(e)out.push({t:e,k:'exit',l:'Exit '+e})});return out}
 function card(it){const sg=it.signal,cls=sg==='BUY'?'b':sg==='SELL'?'s':'',p=it.plan,side=sg==='SELL'?'SELL':'BUY';
   const lv=p?[['Entry ('+side.toLowerCase()+')',p.entry,0],['Stop',p.stop,null],['T1',p.t1,null],['T2',p.t2,null],['T3',p.t3,null]]:[];
   const rows=lv.map(x=>{const pts=x[1]-p.entry,rp=pts*it.mult;return `<tr style="${sg==='WAIT'?'opacity:.6':''}"><td>${x[0]}</td><td>${f(x[1])}</td><td class="${x[2]===0?'':cl(rp)}">${x[2]===0?'0':(pts>=0?'+':'')+f(pts)}</td><td class="${x[2]===0?'':cl(rp)}">${x[2]===0?'-':rs(rp)}</td></tr>`}).join('');
@@ -52,7 +54,7 @@ function card(it){const sg=it.signal,cls=sg==='BUY'?'b':sg==='SELL'?'s':'',p=it.
 <div class="mut">${it.symbol.replace('MCX:','')} · lot: ${it.lot} · ₹${f(it.mult,0)} per 1 point per lot${sg!=='WAIT'?' · signal since '+it.since:''}</div>
 <div class="grid"><div>Price<b>${f(it.lp)}</b></div><div>Change<b class="${cl(it.chg)}">${it.chg==null?'-':(it.chg>=0?'+':'')+f(it.chg)+' ('+f(it.chg_pct)+'%)'}</b></div><div>VWAP<b>${f(it.vwap)}</b></div><div>RSI (3-min)<b>${f(it.rsi,0)}</b></div><div>Opening range<b>${it.orl==null?'-':f(it.orl)+' – '+f(it.orh)}</b></div><div>Day high / low<b>${f(it.high)} / ${f(it.low)}</b></div></div>
 <div class="chips">${it.checks.map(c=>`<span class="${c.state==='bull'?'up':c.state==='bear'?'dn':'n'}">${c.state==='bull'?'✓':c.state==='bear'?'✗':'•'} ${c.name}: ${c.text}</span>`).join('')}</div>
-${it.candles&&it.candles.o&&window.SMPchart?`<div style="margin-top:8px">${SMPchart(it.candles,[{y:it.orh,n:'OR high',col:'#0a7a3d'},{y:it.orl,n:'OR low',col:'#c0392b'},{y:it.vwap,n:'VWAP',col:'#e6a700'},{y:(it.pa||{}).pdh,n:'Yest high',col:'#7c3aed'},{y:(it.pa||{}).pdl,n:'Yest low',col:'#7c3aed'},{y:it.high,n:'Day high',col:'#067a46'},{y:it.low,n:'Day low',col:'#b03a2e'},{y:it.lp,n:'LTP',col:'#888'}].concat(p&&sg!=='WAIT'?[{y:p.stop,n:'Stop',col:'#c0392b'},{y:p.t1,n:'T1',col:'#0a7a3d'}]:[]))}</div>`:''}
+${it.candles&&it.candles.o&&window.SMPchart?`<div style="margin-top:8px">${SMPchart(it.candles,[{y:it.orh,n:'OR high',col:'#0a7a3d'},{y:it.orl,n:'OR low',col:'#c0392b'},{y:it.vwap,n:'VWAP',col:'#e6a700'},{y:(it.pa||{}).pdh,n:'Yest high',col:'#7c3aed'},{y:(it.pa||{}).pdl,n:'Yest low',col:'#7c3aed'},{y:it.high,n:'Day high',col:'#067a46'},{y:it.low,n:'Day low',col:'#b03a2e'},{y:it.lp,n:'LTP',col:'#888'}].concat(p&&sg!=='WAIT'?[{y:p.stop,n:'Stop',col:'#c0392b'},{y:p.t1,n:'T1',col:'#0a7a3d'}]:[]),comMarks(it.key))}</div>`:''}
 ${it.stale?`<div class="mut dn">${it.day_closed?'Market is closed or no candle today - this is the last session.':'Last 3-minute candle is older than 20 minutes - data may be late.'}</div>`:''}
 ${p?`<div class="tw"><table><thead><tr><th>Level</th><th>Price</th><th>Points</th><th>Profit / loss per lot</th></tr></thead><tbody>${rows}</tbody></table></div>
 <div class="mut">${sg==='WAIT'?'No signal now; levels are shown greyed for a BUY at the current price.':'Levels for a '+side+' at the current price (stop '+(p.pct?+(p.pct*100).toFixed(2):1)+'% = '+f(p.unit)+' points; T1 1x, T2 1.5x, T3 2x that percentage).'}</div>`:''}

@@ -4,7 +4,10 @@
    because the Windows share window only lists WhatsApp when the Store app is installed. */
 /* Shared candle chart with level lines (Nifty/Sensex, gold, silver, commodities):
    tall, fitted to the candles, time grid; a level far outside the candles is shown at the edge with an arrow. */
-window.SMPchart=function(c,lv){if(!c||!c.t||!c.t.length)return'';
+/* index of the candle a trade time belongs to: the last candle starting at or before it, searched from the newest candle back
+   without crossing into the previous day (times like "10:18"; dates like "2026-12-10" also work) */
+window.SMPmarkIdx=function(T,t){if(!t||!T||!T.length)return -1;t=String(t);for(var i=T.length-1;i>=0;i--){var a=String(T[i]);if(i<T.length-1&&a>String(T[i+1]))break;if(a<=t)return i}return -1};
+window.SMPchart=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
   var cmx=Math.max.apply(null,c.h),cmn=Math.min.apply(null,c.l),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
@@ -17,6 +20,19 @@ window.SMPchart=function(c,lv){if(!c||!c.t||!c.t.length)return'';
   var L=LV.map(function(l){return {n:l.n,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
   SMPspread(L,MT+6,Hh-MB-2,GAP);
   L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+'</text>'});
+  // trade markers: yellow ▲ buy / call under the candle, red ▼ sell / put above it, grey ✕ exit (same look as the swing-trade chart)
+  // trade markers: yellow ▲ buy, red ▼ sell, grey ✕ exit; labels are moved apart so they never sit on top of each other
+  var placed=[],LB='';
+  (marks||[]).forEach(function(m){var i=SMPmarkIdx(c.t,m.t);if(i<0)return;var x=ML+i*pw+pw/2,col=m.k==='buy'?'#d99a00':m.k==='sell'?'#d0312d':'#64748b',y,ly,dir,lab=m.l||'',fs=m.k==='exit'?FS-1:FS;
+    if(m.k==='buy'){y=Y(c.l[i])+4;s+='<path d="M'+x+' '+y+' l7 12 h-14 z" fill="'+col+'"/>';ly=y+12;dir=1}
+    else if(m.k==='sell'){y=Y(c.h[i])-4;s+='<path d="M'+x+' '+y+' l7 -12 h-14 z" fill="'+col+'"/>';ly=y-3;dir=-1}
+    else{y=Y(c.c[i]);s+='<path d="M'+(x-5)+' '+(y-5)+' l10 10 M'+(x+5)+' '+(y-5)+' l-10 10" stroke="'+col+'" stroke-width="2.4"/>';ly=y+fs+6;dir=1}
+    var w=lab.length*fs*0.6,lx=x+9,anc='start';if(lx+w>W-MR-2){lx=x-9;anc='end'}
+    var x0=anc==='start'?lx:lx-w,x1=x0+w,tries=0;
+    while(tries++<8&&placed.some(function(b){return x0<b[1]&&x1>b[0]&&Math.abs(ly-b[2])<fs+2}))ly+=dir*(fs+3);
+    ly=Math.max(fs+2,Math.min(Hh-18,ly));placed.push([x0,x1,ly]);
+    LB+='<text x="'+lx+'" y="'+ly+'" text-anchor="'+anc+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+lab+'</text>'});
+  s+=LB;
   return s+'<text x="'+ML+'" y="'+(Hh-6)+'" font-size="11" fill="#888">'+c.t[0]+'</text><text x="'+(W-MR)+'" y="'+(Hh-6)+'" font-size="11" text-anchor="end" fill="#888">'+c.t[n-1]+'</text></svg>'};
 window.SMPdeliver=function(png,name,title){
   // the picture is shared and saved as JPEG (WhatsApp's usual photo format); the clipboard copy stays PNG (the only picture type browsers allow there)

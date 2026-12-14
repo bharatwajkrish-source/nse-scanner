@@ -27,7 +27,7 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
 .compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(25),:nth-child(26)){display:none}
-#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style><link rel="stylesheet" href="smp.css?v=20261214c"><script src="smp.js?v=20261214c" defer></script><script>window.MV_FOR='opt';window.MV_PAGE='stk'</script><script src="morning.js?v=20261214c" defer></script></head><body>
+#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style><link rel="stylesheet" href="smp.css?v=20261214d"><script src="smp.js?v=20261214d" defer></script><script>window.MV_FOR='opt';window.MV_PAGE='stk'</script><script src="morning.js?v=20261214d" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div>
 <style>#nav button{width:auto;min-width:0;padding:7px 2px;font-size:11.5px;line-height:1.2;white-space:normal;text-align:center;word-break:break-word}</style><div id="nav" style="background:var(--bg);display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 0;margin-bottom:6px"><button data-g="bp">Best buy</button><button data-g="bpm">MTF best buy</button><button data-g="t5">Top 5 now</button><button data-g="tp">Top 5 paper trades</button><button data-g="tptrig">Triggered 5</button><button data-g="tpfib">Fib pullback 5</button><button data-g="sw">Swing trades</button><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="sim">Day P&amp;L</button><button data-g="nr">NR4/NR7</button><button data-g="oi">OI build-up</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button><button data-href="portfolio.html"><b>Portfolio</b></button></div>
@@ -413,7 +413,15 @@ let CH=null,CHS=null;
 const RAWC='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/charts.json';
 function loadC(){return CH?Promise.resolve(CH):fetch(RAWC+'?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>fetch('charts.json?'+Date.now()).then(r=>r.json())).then(j=>CH=j).catch(()=>({d:{},i:{}}))}
 const sma=(a,n)=>a.map((_,i)=>i+1<n?null:a.slice(i+1-n,i+1).reduce((s,x)=>s+x,0)/n);
-function chartSVG(T,O,H,L,C,V,ov,hl,line){
+/* this stock's paper trades as chart markers: today's Top 5 / Triggered / Fib rounds on the 3-minute chart; every round and swing entry on daily charts */
+function stkMarks(sym,mode){const out=[],days=(typeof TPD!=='undefined'&&TPD&&TPD.days)||{},dk=Object.keys(days).sort(),seen={};
+  const add=(t,k,l)=>{const key=t+'|'+k;if(seen[key])return;seen[key]=1;out.push({t,k,l})};
+  const rounds=d=>{try{return Object.values(tpRounds(days[d])||{})}catch(e){return []}};
+  if(mode==='intra'){const d=dk[dk.length-1];if(d)rounds(d).forEach(R=>(R.trades||[]).filter(t=>t.symbol===sym).forEach(t=>{const b=t.side!=='SELL';add(t.time,b?'buy':'sell',(b?'Buy ':'Sell ')+t.time);if(t.exit_time&&/^\d\d:\d\d/.test(t.exit_time))add(t.exit_time,'exit','Exit '+t.exit_time)}))}
+  else{dk.forEach(d=>rounds(d).forEach(R=>(R.trades||[]).filter(t=>t.symbol===sym).forEach(t=>{const b=t.side!=='SELL';add(d,b?'buy':'sell',(b?'Buy ':'Sell ')+d.slice(8)+'/'+d.slice(5,7))})));
+    ((typeof SWD!=='undefined'&&SWD&&SWD.trades)||[]).filter(t=>t.symbol===sym&&t.entry_date).forEach(t=>{const b=t.side!=='SELL';add(t.entry_date,b?'buy':'sell','Swing '+(b?'buy ':'sell ')+t.entry_date.slice(8)+'/'+t.entry_date.slice(5,7))})}
+  return out}
+function chartSVG(T,O,H,L,C,V,ov,hl,line,marks){
   const W=700,PH=280,VH=60,G=16,ML=6,MR=58,n=C.length,bw=(W-ML-MR)/n;
   const vals=line?C.slice():[...H,...L];ov.forEach(o=>o.a.forEach(v=>v!=null&&vals.push(v)));hl.forEach(l=>vals.push(l.y));
   let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.04||1;lo-=pad;hi+=pad;
@@ -427,6 +435,17 @@ function chartSVG(T,O,H,L,C,V,ov,hl,line){
   hl.forEach(l=>{const y=Y(l.y).toFixed(1);s+=`<line x1="${ML}" x2="${W-MR}" y1="${y}" y2="${y}" class="${l.cls}" stroke-width="1.5"/><text x="${ML+4}" y="${(y-5)}" class="ctx">${l.name} ${l.y.toFixed(2)}</text>`});
   if(V&&!line){const vm=Math.max(...V,1),base=PH+G+VH;for(let i=0;i<n;i++){const hh=V[i]/vm*VH;s+=`<rect x="${(X(i)-bw*0.35).toFixed(1)}" y="${(base-hh).toFixed(1)}" width="${Math.max(1,bw*0.7).toFixed(1)}" height="${hh.toFixed(1)}" class="${C[i]>=O[i]?'cu':'cd'} cv"/>`}}
   [[0,'start'],[Math.floor((n-1)/2),'middle'],[n-1,'end']].forEach(([i,a])=>{s+=`<text x="${a=='start'?ML:a=='end'?W-MR:X(i).toFixed(1)}" y="${PH+G+VH+20}" text-anchor="${a}" class="ctx">${T[i]}</text>`});
+  // paper-trade markers: yellow ▲ buy, red ▼ sell, grey ✕ exit; labels kept apart
+  {const placed=[];let LB='';
+  (marks||[]).forEach(m=>{const i=SMPmarkIdx(T,m.t);if(i<0)return;const x=X(i),col=m.k==='buy'?'#d99a00':m.k==='sell'?'#d0312d':'#64748b',hiV=line?C[i]:H[i],loV=line?C[i]:L[i],fs=12;let y,ly,dir;
+    if(m.k==='buy'){y=Y(loV)+4;s+=`<path d="M${x.toFixed(1)} ${y.toFixed(1)} l7 12 h-14 z" fill="${col}"/>`;ly=y+12;dir=1}
+    else if(m.k==='sell'){y=Y(hiV)-4;s+=`<path d="M${x.toFixed(1)} ${y.toFixed(1)} l7 -12 h-14 z" fill="${col}"/>`;ly=y-3;dir=-1}
+    else{y=Y(C[i]);s+=`<path d="M${(x-5).toFixed(1)} ${(y-5).toFixed(1)} l10 10 M${(x+5).toFixed(1)} ${(y-5).toFixed(1)} l-10 10" stroke="${col}" stroke-width="2.4"/>`;ly=y+18;dir=1}
+    const w=m.l.length*fs*.6;let lx=x+9,anc='start';if(lx+w>W-MR-2){lx=x-9;anc='end'}
+    const x0=anc==='start'?lx:lx-w,x1=x0+w;let k=0;
+    while(k++<8&&placed.some(b=>x0<b[1]&&x1>b[0]&&Math.abs(ly-b[2])<fs+2))ly+=dir*(fs+3);
+    placed.push([x0,x1,ly]);LB+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anc}" font-size="${fs}" font-weight="700" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke">${m.l}</text>`});
+  s+=LB}
   CHS={T,O,H,L,C,V,n,W,ML,MR,line};
   return s+'</svg>';
 }
@@ -442,17 +461,17 @@ function drawChart(sym,h,c){
   if(kind==='intra'){
     const pc=row&&row['day_%']!=null?row.close/(1+row['day_%']/100):null;if(pc)hl.push({y:pc,cls:'cg',name:'prev close'});
     ov.push({a:I.w,cls:'cw'});tlLines().forEach(l=>hl.push(l));
-    svg=chartSVG(I.t,I.o,I.h,I.l,I.c,I.v,ov,hl,false);title='3-minute candles, latest session · yellow line = VWAP'+(pc?' · grey dashed = previous close':'');
+    svg=chartSVG(I.t,I.o,I.h,I.l,I.c,I.v,ov,hl,false,stkMarks(sym,'intra'));title='3-minute candles, latest session · yellow line = VWAP'+(pc?' · grey dashed = previous close':'');
   }else if(kind==='candle'){
     const k=Math.min(D.c.length,Math.max(n,20)),s20=sma(D.c,20),s50=sma(D.c,50),f=a=>a.slice(-k);
     ov.push({a:f(s20),cls:'c20'},{a:f(s50),cls:'c50'});
     if(TLV)tlLines().forEach(l=>hl.push(l));else if(pl&&pl.stop!=null){hl.push({y:pl.stop,cls:'cs',name:'stop'},{y:pl.target,cls:'ct',name:'target'})}
-    svg=chartSVG(f(D.t),f(D.o),f(D.h),f(D.l),f(D.c),f(D.v),ov,hl,false);title='Daily candles · yellow = 20-day average · purple = 50-day average'+(pl&&pl.stop!=null?' · dashed red = stop, green = target':'');
+    svg=chartSVG(f(D.t),f(D.o),f(D.h),f(D.l),f(D.c),f(D.v),ov,hl,false,stkMarks(sym,'day'));title='Daily candles · yellow = 20-day average · purple = 50-day average'+(pl&&pl.stop!=null?' · dashed red = stop, green = target':'');
   }else{
     const cl=h.closes[sym],pairs=h.dates.map((d,i)=>[d,cl[i]]).filter(p=>p[1]!=null),k=Math.min(pairs.length,n+1),cc=pairs.map(p=>p[1]);
     const f=a=>a.slice(-k);ov.push({a:f(sma(cc,20)),cls:'c20'},{a:f(sma(cc,50)),cls:'c50'});
     if(TLV)tlLines().forEach(l=>hl.push(l));else if(pl&&pl.stop!=null){hl.push({y:pl.stop,cls:'cs',name:'stop'},{y:pl.target,cls:'ct',name:'target'})}
-    const P=f(pairs);svg=chartSVG(P.map(p=>p[0]),null,null,null,P.map(p=>p[1]),null,ov,hl,true);title='Daily closes · yellow = 20-day average · purple = 50-day average';
+    const P=f(pairs);svg=chartSVG(P.map(p=>p[0]),null,null,null,P.map(p=>p[1]),null,ov,hl,true,stkMarks(sym,'day'));title='Daily closes · yellow = 20-day average · purple = 50-day average';
   }
   $('ch').innerHTML=svg;$('cht').textContent=note+title+(c.ts?' · chart data from '+new Date(c.ts).toLocaleTimeString():'')+' · tap the chart to see values';
 }

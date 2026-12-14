@@ -67,6 +67,14 @@
       if(brent)L.push('Brent crude '+f(brent.price)+' ('+pct(brent.chg)+'): '+(brent.chg>1.5?'rising oil is negative for India (OMCs, paints, aviation).':brent.chg<-1.5?'falling oil helps India (OMCs, paints, aviation) .':'no big oil pressure.'));
       if(usd)L.push('USD/INR '+f(usd.price)+' ('+pct(usd.chg)+'): '+(usd.chg>0.3?'rupee weaker, IT/pharma exporters gain, FII selling risk.':usd.chg<-0.3?'rupee stronger, supportive for FIIs.':'rupee steady.'));
       if(dxy&&Math.abs(dxy.chg)>0.4)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0?'strong dollar usually pulls FII money out of emerging markets.':'weak dollar is supportive for emerging markets.'));
+      // typical range for today from India VIX (VIX is a yearly % move; one day is about VIX / 16)
+      if(vix&&NC){var mv=NC*vix.price/100/Math.sqrt(252);L.push('India VIX '+f(vix.price)+' suggests a typical Nifty move of about ±'+f(mv,0)+' points today ('+f(NC-mv,0)+' to '+f(NC+mv,0)+' around yesterday\'s close '+f(NC,0)+'). A move beyond that is unusually big.')}
+      if(gold&&gold.chg!=null&&all!=null){if(gold.chg>0.7&&all<0)L.push('Gold is up '+pct(gold.chg)+' while share markets are down: a risk-off mood, so be careful with fresh calls.');else if(gold.chg<-0.7&&all>0.3)L.push('Gold is down '+pct(gold.chg)+' while share markets are up: a risk-on mood.')}
+      if(sil&&sil.chg!=null&&Math.abs(sil.chg)>1.5)L.push('Silver moved '+pct(sil.chg)+' overnight: a big move for metals.');
+      // scorecard of the overnight cues
+      var up=0,dn=0,note=function(v,good,bad){if(v==null)return;if(v>good)up++;else if(v<bad)dn++};
+      if(all!=null)note(all,0.3,-0.3);if(gift&&gift.chg!=null)note(gift.chg,0.2,-0.2);if(brent&&brent.chg!=null)note(-brent.chg,1.5,-1.5);if(usd&&usd.chg!=null)note(-usd.chg,0.3,-0.3);if(dxy&&dxy.chg!=null)note(-dxy.chg,0.4,-0.4);if(vix&&vix.chg!=null)note(-vix.chg,5,-5);
+      if(up+dn)L.push('Scorecard: '+up+' overnight cue'+(up===1?'':'s')+' point up, '+dn+' point down'+(up>dn+1?' (mostly positive).':dn>up+1?' (mostly negative).':' (mixed).'));
       var bias=0;if(LV){bias=(LV.lc>0.3?1:LV.lc<-0.3?-1:0)+(LV.vw==null?0:LV.vw?1:-1)}else{if(all!=null)bias+=all>0.3?1:all<-0.3?-1:0;if(gift)bias+=gift.chg>0.2?1:gift.chg<-0.2?-1:0;if(brent)bias+=brent.chg>1.5?-1:brent.chg<-1.5?1:0;}
       var big=!LV&&((all!=null&&Math.abs(all)>1.5)||(gift&&Math.abs(gift.chg)>0.7));var tn=LV?('Live read (Nifty '+pct(LV.lc)+(LV.vw==null?'':(LV.vw?', above':', below')+' VWAP')+'): '):'';
       if(PAGE==='stk')L.push('Stocks plan: '+tn+(bias>=1?'bias is up. Buy-side triggers have better odds; avoid chasing the first 15 minutes.':bias<=-1?'bias is down. Expect a weak open; gap-down stocks may bounce or slide, so wait for the 9:30 triggers and keep stops tight.':'no clear bias. Wait for stocks to trigger and trade only the strongest.')+(big?' Big overnight move, so expect high volatility at the open.':''));
@@ -79,6 +87,8 @@
       if(ng&&Math.abs(ng.chg)>2)L.push('Natural gas '+pct(ng.chg)+': very volatile, trade small.');
       if(cu)L.push('Copper '+f(cu.price)+' ('+pct(cu.chg)+'): '+(cu.chg>1?'strong, growth optimism.':cu.chg<-1?'weak, growth worries.':'steady.'));
       if(usd)L.push('USD/INR '+f(usd.price)+' ('+pct(usd.chg)+'): '+(usd.chg>0.2?'weaker rupee adds to MCX prices (all commodities priced in rupees).':usd.chg<-0.2?'stronger rupee trims MCX prices.':'little effect.'));
+      if(usd&&usd.chg!=null){var ex=[[gold,'gold'],[sil,'silver'],[brent||wti,'crude'],[ng,'natural gas'],[cu,'copper']].filter(function(a){return a[0]&&a[0].chg!=null}).map(function(a){return 'MCX '+a[1]+' about '+pct(a[0].chg+usd.chg)});
+        if(ex.length)L.push('Expected MCX move from overseas prices and the rupee (overseas % + USD/INR %): '+ex.join(', ')+'. MCX prices are in rupees, so a weaker rupee adds to them.')}
       if(dxy)L.push('Dollar index '+pct(dxy.chg)+': '+(dxy.chg>0.4?'stronger dollar is a headwind for gold/silver/crude.':dxy.chg<-0.4?'weaker dollar supports gold/silver/crude.':'neutral.'));
       L.push(PAGE==='mcx'?'MCX options plan: option premiums follow the futures, so buy only when the trend is clear after the open; time exit is 11:15 pm.':'Commodities plan: let the trend trackers confirm direction before entering; overnight moves can reverse after the US open.');
     }
