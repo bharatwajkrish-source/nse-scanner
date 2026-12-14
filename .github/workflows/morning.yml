@@ -30,19 +30,13 @@ jobs:
         run: |
           git config user.name "scanner-bot"
           git config user.email "bot@users.noreply.github.com"
+          # The result is saved to the "data" branch (one force-pushed commit), not to main: see .github/scripts/data.sh
+          . .github/scripts/data.sh
           run_once() {
+            code_update
+            data_pull morning.json
             python morning_scan.py --json morning.json || return 0
-            rm -rf /tmp/out && mkdir -p /tmp/out && cp -f morning.json /tmp/out/ 2>/dev/null || true
-            for i in 1 2 3 4; do
-              git fetch origin main
-              git reset --hard origin/main
-              cp -f /tmp/out/morning.json .
-              git add morning.json
-              git diff --staged --quiet && break
-              git commit -m "Update morning view [skip ci]"
-              git push && break
-              sleep 5
-            done
+            data_push "Update morning view" morning.json || true
           }
           if [ "$LOOP" = "true" ]; then
             END=$(( $(date +%s) + 18000 ))              # 5 hours, under GitHub's job limit
