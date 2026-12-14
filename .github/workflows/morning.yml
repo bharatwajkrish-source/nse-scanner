@@ -26,7 +26,8 @@ jobs:
         env:
           FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
           FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
-          LOOP: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.loop) || 'false' }}
+          # scheduled runs loop too: GitHub often starts the 15-minute schedule only every 1-2 hours, so each run keeps refreshing every 5 minutes
+          LOOP: ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.loop) || (github.event_name == 'schedule' && 'true') || 'false' }}
         run: |
           git config user.name "scanner-bot"
           git config user.email "bot@users.noreply.github.com"
