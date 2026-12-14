@@ -112,3 +112,10 @@ img,svg{max-width:100%}
 #nav button,#nav a{word-break:normal !important;overflow-wrap:normal !important;hyphens:none !important}
 @media (max-width:480px){#nav button,#nav a{font-size:12px !important;letter-spacing:-.01em;padding:4px 3px !important}}
 @media (max-width:380px){#nav button,#nav a{font-size:11px !important}}
+
+/* chart zoom buttons */
+.zbar{display:flex;gap:6px;justify-content:flex-end;margin:4px 0}
+.zbar button{min-width:34px;height:30px;padding:0 10px;border:1px solid var(--bd,#c9d6ea);border-radius:8px;background:#fff;color:#1e3a8a;font-size:16px;font-weight:700;cursor:pointer;line-height:1}
+.zbar button[data-zz="0"]{font-size:12px;font-weight:600}
+.zbar button:hover{background:#eef4ff}
+.zms{overflow-x:auto;-webkit-overflow-scrolling:touch}

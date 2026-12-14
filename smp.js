@@ -7,7 +7,7 @@
 /* index of the candle a trade time belongs to: the last candle starting at or before it, searched from the newest candle back
    without crossing into the previous day (times like "10:18"; dates like "2026-12-10" also work) */
 window.SMPmarkIdx=function(T,t){if(!t||!T||!T.length)return -1;t=String(t);for(var i=T.length-1;i>=0;i--){var a=String(T[i]);if(i<T.length-1&&a>String(T[i+1]))break;if(a<=t)return i}return -1};
-window.SMPchart=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
+window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
   var cmx=Math.max.apply(null,c.h),cmn=Math.min.apply(null,c.l),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
@@ -34,6 +34,30 @@ window.SMPchart=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
     LB+='<text x="'+lx+'" y="'+ly+'" text-anchor="'+anc+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+lab+'</text>'});
   s+=LB;
   return s+'<text x="'+ML+'" y="'+(Hh-6)+'" font-size="11" fill="#888">'+c.t[0]+'</text><text x="'+(W-MR)+'" y="'+(Hh-6)+'" font-size="11" text-anchor="end" fill="#888">'+c.t[n-1]+'</text></svg>'};
+/* + / − zoom on every chart (PC and phone).
+   Candle charts: + shows fewer candles, bigger; − shows more; ◀ ▶ move back and forward in time; Reset shows the whole day.
+   The zoom is remembered for each chart, so the 1-minute auto refresh keeps it; when you are at the newest candle, new candles keep coming in. */
+window.SMPZ={};window.SMPZS={};window.SMPZN=0;
+function zbar(){return '<div class="zbar"><button type="button" data-zz="in" title="Zoom in">+</button><button type="button" data-zz="out" title="Zoom out">−</button><button type="button" data-zz="l" title="Earlier">◀</button><button type="button" data-zz="r" title="Later">▶</button><button type="button" data-zz="0">Reset</button></div>'}
+function zdraw(k){var A=SMPZ[k],c=A.c,N=c.t.length,st=SMPZS[k];if(!st||st.n>=N)return SMPchartRaw(c,A.lv,A.marks);
+  var n=Math.max(8,st.n),e=st.live?N:Math.min(N,Math.max(n,st.e)),b=e-n,cs={};
+  Object.keys(c).forEach(function(x){cs[x]=Array.isArray(c[x])&&c[x].length===N?c[x].slice(b,e):c[x]});
+  var mk=(A.marks||[]).filter(function(m){var i=SMPmarkIdx(c.t,m.t);return i>=b&&i<e});
+  return SMPchartRaw(cs,A.lv,mk)}
+window.SMPchart=function(c,lv,marks,key){if(!c||!c.t||!c.t.length)return'';key=key||('z'+(SMPZN++));SMPZ[key]={c:c,lv:lv,marks:marks};
+  return '<div class="zc" data-zk="'+key+'">'+zbar()+'<div class="zcs">'+zdraw(key)+'</div></div>'};
+/* other charts (Fibonacci trade chart, portfolio line): + / − make the picture bigger or smaller; slide sideways to see the rest */
+window.SMPmag=function(svg,key){var z=(SMPZS['m:'+key]||{}).z||1;return '<div class="zm" data-zm="'+key+'"><div class="zbar"><button type="button" data-zz="in">+</button><button type="button" data-zz="out">−</button><button type="button" data-zz="0">Reset</button></div><div class="zms"><div class="zmi" style="width:'+(z*100)+'%">'+svg+'</div></div></div>'};
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-zz]');if(!b)return;var a=b.dataset.zz,w=b.closest('.zc');
+  if(w){var k=w.dataset.zk,A=SMPZ[k];if(!A)return;var N=A.c.t.length,st=SMPZS[k]||{n:N,e:N,live:true};
+    if(a==='in')st.n=Math.max(8,Math.round(st.n*0.6));else if(a==='out')st.n=Math.min(N,Math.round(st.n*1.6));
+    else if(a==='l'){st.e=Math.max(st.n,(st.live?N:st.e)-Math.max(1,Math.round(st.n/3)));st.live=false}
+    else if(a==='r'){st.e=(st.live?N:st.e)+Math.max(1,Math.round(st.n/3));if(st.e>=N){st.e=N;st.live=true}}
+    else st={n:N,e:N,live:true};
+    if(st.live)st.e=N;SMPZS[k]=st;w.querySelector('.zcs').innerHTML=zdraw(k);return}
+  var m=b.closest('.zm');if(!m)return;var key='m:'+m.dataset.zm,z=(SMPZS[key]||{}).z||1;
+  z=a==='in'?Math.min(4,z*1.5):a==='out'?Math.max(1,z/1.5):1;SMPZS[key]={z:z};var inr=m.querySelector('.zmi'),sc=m.querySelector('.zms'),f=sc.scrollLeft/(sc.scrollWidth||1);
+  inr.style.width=(z*100)+'%';sc.scrollLeft=f*sc.scrollWidth});
 window.SMPdeliver=function(png,name,title){
   // the picture is shared and saved as JPEG (WhatsApp's usual photo format); the clipboard copy stays PNG (the only picture type browsers allow there)
   var mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),jname=String(name).replace(/\.png$/i,'')+'.jpg';

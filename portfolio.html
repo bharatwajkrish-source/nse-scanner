@@ -21,7 +21,7 @@ button{cursor:pointer;padding:6px 12px;border-radius:8px;border:1px solid var(--
 #nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}
 .bar{height:6px;border-radius:3px;background:var(--bd);margin-top:3px;min-width:60px}.bar i{display:block;height:100%;border-radius:3px;background:var(--up)}
 .del{color:var(--dn);border-color:var(--dn);padding:3px 9px}
-</style><link rel="stylesheet" href="smp.css?v=20261214d"><script src="smp.js?v=20261214d" defer></script></head><body>
+</style><link rel="stylesheet" href="smp.css?v=20261214e"><script src="smp.js?v=20261214e" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Prices can be late or wrong. Check everything yourself.</div>
 <h1>Portfolio: last month's best stocks</h1><div id="up">Loading…</div>
 <div id="nav"><button data-go="sum">Summary</button><button data-go="top">Top 10 list</button><button data-go="hold">My portfolio</button><button data-go="chart">Chart</button><button data-go="how">How it works</button></div>
@@ -83,8 +83,8 @@ function chart(H,last){const el=$('chart'),B=H.filter(h=>h.pick&&h.pick.closes&&
   const P=ds.map(d=>{let v=0;B.forEach(h=>{const c=lastOnOrBefore(h.pick.closes,d);v+=h.qty*(c==null?h.buy:c)});return(v/inv-1)*100}),N=ds.map(d=>{const c=lastOnOrBefore(bc,d);return c==null?0:(c/bc[0][1]-1)*100});
   const W=640,Hh=200,ML=44,MR=10,MT=10,MB=22,all=[...P,...N,0],mx=Math.max(...all),mn=Math.min(...all),pad=(mx-mn)*.1||1,hi=mx+pad,lo=mn-pad,n=ds.length,X=i=>ML+(n<2?0:i/(n-1))*(W-ML-MR),Y=v=>MT+(hi-v)/(hi-lo)*(Hh-MT-MB);
   const pl=a=>a.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
-  el.innerHTML=`<h2>Chart: change since ${PF.asof}</h2><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto"><line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--bd)"/><text x="4" y="${Y(0)+4}" font-size="11" fill="var(--mut)">0%</text><text x="4" y="${Y(mx)+4}" font-size="11" fill="var(--mut)">${sg(mx,1)}%</text><text x="4" y="${Y(mn)+4}" font-size="11" fill="var(--mut)">${sg(mn,1)}%</text>
-  <polyline fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 4" points="${pl(N)}"/><polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pl(P)}"/><text x="${ML}" y="${Hh-6}" font-size="11" fill="var(--mut)">${ds[0]}</text><text x="${W-MR}" y="${Hh-6}" font-size="11" text-anchor="end" fill="var(--mut)">${ds[n-1]}</text></svg>
+  el.innerHTML=`<h2>Chart: change since ${PF.asof}</h2>${SMPmag(`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto"><line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--bd)"/><text x="4" y="${Y(0)+4}" font-size="11" fill="var(--mut)">0%</text><text x="4" y="${Y(mx)+4}" font-size="11" fill="var(--mut)">${sg(mx,1)}%</text><text x="4" y="${Y(mn)+4}" font-size="11" fill="var(--mut)">${sg(mn,1)}%</text>
+  <polyline fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 4" points="${pl(N)}"/><polyline fill="none" stroke="#2563eb" stroke-width="2.5" points="${pl(P)}"/><text x="${ML}" y="${Hh-6}" font-size="11" fill="var(--mut)">${ds[0]}</text><text x="${W-MR}" y="${Hh-6}" font-size="11" text-anchor="end" fill="var(--mut)">${ds[n-1]}</text></svg>`,'pf')}
   <div class="mut"><span style="color:#2563eb"><b>━</b></span> your holdings (stocks with saved prices) <b class="${cl(P[n-1])}">${sg(P[n-1])}%</b> &nbsp; <b>╍</b> Nifty 50 <b class="${cl(N[n-1])}">${sg(N[n-1])}%</b>. Stocks you added yourself are not in the chart.</div>`}
 document.addEventListener('click',e=>{const t=e.target.closest('button')||e.target;
   if(t.dataset&&t.dataset.go){const el=$(t.dataset.go);if(el)el.scrollIntoView({behavior:'smooth'});return}
