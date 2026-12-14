@@ -1,21 +1,11 @@
-# NSE Scanner (Netlify + GitHub Actions + optional live Dhan mode)
+# SMP SCANNERS (NSE + MCX scanner, paper trading only)
 
-Upload ALL files/folders here to your GitHub repo (replace existing ones), including the
-netlify/ folder and package.json. Put the text of scan-workflow.yml into .github/workflows/scan.yml.
+The app: **https://bharatwajkrish-source.github.io/nse-scanner/** (GitHub Pages, built from the main branch).
+Scans run in GitHub Actions with the Fyers API (secrets FYERS_APP_ID, FYERS_TOKEN) and send Telegram alerts
+(TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID). No orders are ever sent: every trade in the app is a paper trade.
 
-Live mode setup (Netlify):
-1. Site configuration > Environment variables > add APP_PASSWORD (any strong password). Do this BEFORE deploying.
-2. After the GitHub upload, Netlify redeploys. Deploys > Functions should list "live" and "token".
-3. GitHub > Actions > NSE scan > Run workflow (creates base.json).
-4. Open the app > Live mode box: enter the app password, open "Save / renew Dhan token",
-   enter Dhan Client ID + access token, Save, then choose Data = Live (Dhan).
-Renew the Dhan token on the page whenever it expires - no redeploy needed.
-
-## Live mode with Fyers (free)
-1. Netlify site must be linked to the GitHub repo (functions folder: netlify/functions) and have the env var APP_PASSWORD.
-2. In the page: Live box -> choose "Live (Fyers)", type the app password, open "Save / renew token", enter the
-   Fyers App ID + today's access token (from fyers_token.py), tap Save token.
-3. Prices refresh about every 20-30 s for the 600 most liquid stocks (Fyers free limit: 50 requests/minute).
+Live mode (Dhan / Fyers prices through Netlify functions) was removed on 14 Dec 2026; the files token.mjs, live.mjs
+and package.json are gone. The old Netlify site is no longer used.
 
 ## Daily routine (Fyers + GitHub)
 1. ~9:20 AM: get a new Fyers token (Colab) and update the GitHub secret `FYERS_TOKEN`.
