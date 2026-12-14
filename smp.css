@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 /* SMP SCANNERS - shared look for all pages (loaded after each page's own styles) */
 :root{--bg:#f4f6fb;--fg:#0f172a;--mut:#64748b;--card:#ffffff;--bd:#e2e8f0;--up:#0b8f5b;--dn:#d92d20;--pri:#1d4ed8;--bar1:#0b1f4d;--bar2:#1d4ed8;--sh:0 1px 2px rgba(15,23,42,.06),0 6px 18px rgba(15,23,42,.06)}
 @media (prefers-color-scheme:dark){:root{--bg:#0a1020;--fg:#e6edf7;--mut:#93a4bf;--card:#111a2e;--bd:#223049;--up:#34d399;--dn:#f87171;--pri:#3b82f6;--bar1:#0a1633;--bar2:#17306b;--sh:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35)}}
@@ -44,3 +45,59 @@ a{color:var(--pri)}
 #nav button small{display:block;font-size:11px;font-weight:700}
 #nav{position:sticky;top:0;z-index:20;background:var(--bg)}.card{scroll-margin-top:150px}
 #nav button{background:var(--card);border:1px solid var(--bd);color:var(--fg);font-family:inherit;cursor:pointer}
+
+/* ===================== Polished light look (v2) =====================
+   Cool paper background, white cards, navy ink; IBM Plex Sans with equal-width digits so prices line up.
+   One strong element per instrument: the summary box with a big price and a green/red edge for the direction. */
+:root{--bg:#f2f4f8;--fg:#13203b;--mut:#5e6b82;--card:#ffffff;--bd:#e1e6ef;--soft:#f6f8fc;--line:#edf0f5;--up:#0a8a50;--dn:#cf2f2b;--pri:#1e4fd6;--pri-soft:#eaf0ff}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1222;--fg:#e7edf7;--mut:#95a3bb;--card:#121b2f;--bd:#24324b;--soft:#16213a;--line:#1c2840;--up:#34d399;--dn:#f87171;--pri:#5b8cff;--pri-soft:#1a2747}}
+body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;font-size:15px;line-height:1.5;color:var(--fg);background:var(--bg)}
+h1{font-size:22px;font-weight:700;letter-spacing:-.015em;margin:6px 0 2px}
+h2{font-size:18px;font-weight:600;letter-spacing:-.01em}
+b,strong{font-weight:600}
+a{color:var(--pri);text-underline-offset:2px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;box-shadow:0 1px 2px rgba(19,32,59,.04);padding:14px 16px}
+table,.grid,.sumbox h2,.badge,#mv,.smp-bar{font-variant-numeric:tabular-nums}
+.grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr)) !important}
+/* tables: readable headers, light row lines, pinned first column on white */
+table{font-size:14px}
+th{text-transform:none !important;letter-spacing:0 !important;font-size:12.5px !important;font-weight:600 !important;color:var(--mut) !important;background:var(--soft);border-bottom:1px solid var(--bd) !important}
+td{border-bottom:1px solid var(--line) !important}
+th:first-child,td:first-child{background:var(--card)}
+thead th:first-child{background:var(--soft)}
+tbody tr:hover td{background:var(--pri-soft)}
+/* buttons: one quiet style everywhere */
+button{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px !important;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;box-shadow:none}
+button:hover{border-color:#c9d3e4;background:var(--soft)}
+@media (min-width:820px){button{min-height:36px}input,select{min-height:38px !important;font-size:15px !important}}
+/* "Share image" buttons: small, on the right, out of the way */
+.smp-img{display:flex !important;justify-content:flex-end;margin:6px 0 2px;border:0 !important;padding:0 !important;background:none !important}
+.smp-img button,#mvimg,#mvan,.sumbox button{flex:0 0 auto !important;width:auto !important;min-height:30px !important;padding:4px 12px !important;font-size:13px !important;color:var(--pri) !important;background:var(--pri-soft) !important;border:1px solid transparent !important;border-radius:999px !important}
+.smp-img button:hover,#mvimg:hover,#mvan:hover,.sumbox button:hover{border-color:var(--pri) !important}
+/* inputs */
+input,select{background:var(--card) !important;border:1px solid #d6deea !important;color:var(--fg)}
+input:focus,select:focus{border-color:var(--pri) !important;outline:3px solid var(--pri-soft) !important;outline-offset:0}
+/* number boxes (opening range, VWAP, ...) */
+.grid div{background:var(--soft) !important;border:1px solid var(--line) !important;border-radius:10px !important;padding:8px 10px !important;color:var(--mut);font-size:13px}
+.grid b{color:var(--fg);font-size:16px !important;font-weight:600;margin-top:1px}
+/* badges */
+.badge{padding:4px 12px !important;font-weight:700 !important;letter-spacing:.01em;font-size:13px !important}
+/* the one bold element: each instrument's summary, with a coloured edge for the direction */
+.sumbox{background:var(--card) !important;border:1px solid var(--bd) !important;border-left-width:5px !important;padding:12px 14px !important}
+.sumbox:has(.badge.ce),.sumbox:has(.badge.b){border-left-color:var(--up) !important}
+.sumbox:has(.badge.pe),.sumbox:has(.badge.s){border-left-color:var(--dn) !important}
+.sumbox h2{font-size:23px;font-weight:700;letter-spacing:-.02em}
+.sumbox h2 span{font-size:17px;font-weight:600}
+/* section menus */
+#nav button{background:var(--card) !important;border:1px solid var(--bd) !important;color:var(--fg) !important;font-weight:600 !important}
+#nav button:hover{background:var(--pri-soft) !important;border-color:#c9d6f5 !important;color:var(--pri) !important}
+#nav{background:var(--bg) !important}
+/* notes */
+.smp-note{border-radius:12px}
+/* alarm buttons: smaller, and on phones above the bottom menu instead of over it */
+#smpal button{font-size:12px !important;padding:6px 12px !important;min-height:0 !important;box-shadow:0 2px 10px rgba(19,32,59,.12)}
+@media (max-width:819px){#smpal{bottom:calc(74px + env(safe-area-inset-bottom)) !important;right:8px !important}#smpal .tst{display:none}#smpal button{font-size:11px !important;padding:5px 10px !important}}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+/* Morning view rows: group name in a column on wide screens, on its own short line on phones */
+.mvl{min-width:92px}.mvc{padding:1px 6px;background:var(--card)}
+@media (max-width:560px){.mvr{display:grid !important;grid-template-columns:1fr 1fr;gap:3px !important}.mvl{min-width:0;grid-column:1/-1;margin-top:4px}.mvc{font-size:12px;padding:3px 6px;white-space:normal !important;line-height:1.3}}
