@@ -2,14 +2,20 @@
 /* Deliver a picture made by a "Share image" button.
    Phone: the share menu (WhatsApp etc.).  PC: copy the picture (paste in WhatsApp with Ctrl+V) and also save it to Downloads,
    because the Windows share window only lists WhatsApp when the Store app is installed. */
-window.SMPdeliver=function(bl,name,title){
-  var mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),f=null;
-  try{f=new File([bl],name,{type:'image/png'})}catch(e){}
-  if(mob&&f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:title||'SMP SCANNERS'}).catch(function(){});return}
+window.SMPdeliver=function(png,name,title){
+  // the picture is shared and saved as JPEG (WhatsApp's usual photo format); the clipboard copy stays PNG (the only picture type browsers allow there)
+  var mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),jname=String(name).replace(/\.png$/i,'')+'.jpg';
   function toast(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font:14px system-ui,sans-serif;z-index:99999;max-width:90%;box-shadow:0 4px 16px #0005';document.body.appendChild(d);setTimeout(function(){d.remove()},4500)}
-  function save(){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},2000)}
-  if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'image/png':bl})]).then(function(){save();toast('Picture copied. Open WhatsApp and press Ctrl+V. (Also saved to Downloads.)')},function(){save();toast('Picture saved to Downloads. Attach it in WhatsApp with the paperclip.')})}
-  else{save();toast('Picture saved to Downloads. Attach it in WhatsApp with the paperclip.')}
+  function jpeg(cb){try{var u=URL.createObjectURL(png),im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);URL.revokeObjectURL(u);c.toBlob(function(j){cb(j||png,j?jname:name)},'image/jpeg',0.92)};im.onerror=function(){cb(png,name)};im.src=u}catch(e){cb(png,name)}}
+  function save(bl,nm){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},2000)}
+  if(mob){jpeg(function(bl,nm){var f=null;try{f=new File([bl],nm,{type:bl.type||'image/jpeg'})}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError'){save(bl,nm);toast('Sharing failed, so the picture was saved. Attach it in WhatsApp from your photos/downloads.')}});
+    else{save(bl,nm);toast('Picture saved. Attach it in WhatsApp from your photos/downloads.')}});return}
+  var copied=null;
+  if(navigator.clipboard&&window.ClipboardItem){try{copied=navigator.clipboard.write([new ClipboardItem({'image/png':png})])}catch(e){copied=null}}
+  jpeg(function(bl,nm){save(bl,nm);
+    if(copied)copied.then(function(){toast('Picture copied. Open WhatsApp and press Ctrl+V. (Also saved to Downloads as JPEG.)')},function(){toast('Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')});
+    else toast('Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')})
 };
 (function(){
   var f=(location.pathname.split('/').pop()||'index.html').toLowerCase(),
