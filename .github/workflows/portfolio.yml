@@ -30,19 +30,12 @@ jobs:
           ASOF: ${{ github.event.inputs.asof || '2026-12-01' }}
           REBUILD: ${{ github.event.inputs.rebuild }}
         run: |
+          git config user.name "scanner-bot"
+          git config user.email "bot@users.noreply.github.com"
+          # portfolio.json is kept on the "data" branch (one force-pushed commit), not on main: see .github/scripts/data.sh
+          . .github/scripts/data.sh
+          data_pull portfolio.json
           ARGS="--out portfolio.json --asof $ASOF"
           [ "$REBUILD" = "true" ] && ARGS="$ARGS --rebuild"
           python portfolio_scan.py $ARGS
-          git config user.name "scanner-bot"
-          git config user.email "bot@users.noreply.github.com"
-          cp portfolio.json /tmp/portfolio.json
-          for i in 1 2 3 4; do
-            git fetch origin main
-            git reset --hard origin/main
-            cp /tmp/portfolio.json portfolio.json
-            git add portfolio.json
-            git diff --staged --quiet && break
-            git commit -m "Update portfolio [skip ci]"
-            git push && break
-            sleep 6
-          done
+          data_push "Update portfolio" portfolio.json
