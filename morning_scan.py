@@ -304,15 +304,21 @@ def main():
     except Exception as e:
         warn.append(f"Fyers items failed: {str(e)[:80]}")
         items = []
-    if not any(i.get("label") == "GIFT Nifty" for i in items):      # Fyers never carries GIFT Nifty: read it from NSE's website
-        g = nse_gift(warn)
-        if g:
-            items.append(g)
-            warn[:] = [w for w in warn if not w.startswith("GIFT Nifty: none")]
     try:
         oldj = json.load(open(a.json))
     except Exception:
         oldj = {}
+    if not any(i.get("label") == "GIFT Nifty" for i in items):      # Fyers never carries GIFT Nifty: read it from NSE's website
+        g = nse_gift(warn)
+        if not g:
+            # between GIFT Nifty's two sessions (about 3:40-4:35 pm) and at other quiet times NSE's site gives no price:
+            # keep the last price we had, which the page shows as "closed · last <time>"
+            g = next((dict(i) for i in (oldj.get("items") or []) if i.get("label") == "GIFT Nifty"), None) or oldj.get("gift_last")
+            if g:
+                warn[:] = [w for w in warn if not w.startswith("GIFT Nifty (NSE site): price not found")]
+        if g:
+            items.append(g)
+            warn[:] = [w for w in warn if not w.startswith("GIFT Nifty: none")]
     now0 = datetime.now(IST)
     items += nse_indices(warn, now0)
     fii = nse_fii(warn, oldj.get("fii"))
@@ -331,7 +337,8 @@ def main():
         print("ERROR: nothing received - nothing saved")
         raise SystemExit(1)
     json.dump(dict(updated=now.isoformat(timespec="seconds"), now_ist=now.strftime("%d/%m/%Y, %H:%M:%S"), items=items, warnings=warn,
-                   fii=fii, preopen=pre, events=events(now)),
+                   fii=fii, preopen=pre, events=events(now),
+                   gift_last=next((i for i in items if i.get("label") == "GIFT Nifty"), oldj.get("gift_last"))),
               open(a.json, "w"), indent=1)
     print(f"Morning view: {len(items)} items saved. " + ("; ".join(warn) if warn else ""))
 
