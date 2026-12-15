@@ -45,6 +45,12 @@ def update(old, state, now, price=None, opt=None):
             o[nm + "h"] = v if o.get(nm + "h") is None else max(o[nm + "h"], v)
             o[nm + "l"] = v if o.get(nm + "l") is None else min(o[nm + "l"], v)
 
+    if h["pts"] and opt and opt.get("atm") is not None:
+        last = h["pts"][-1]
+        while len(last) < 5:
+            last.append(None)
+        if not (len(last) > 5 and isinstance(last[5], dict)):
+            last[5:] = [{"k": opt["atm"], "from": hm}]      # a state that began before option prices were kept: follow it from now
     if h["pts"]:
         touch(h["pts"][-1])          # the state that is ending (or going on): its option prices up to now
     if not h["pts"] or h["pts"][-1][1] != state:
