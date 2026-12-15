@@ -592,3 +592,18 @@ window.SMPibTxt=function(c,mkt){var I=SMPib(c,mkt);if(!I)return 'starts at '+(mk
 
 document.addEventListener('change',function(e){if(!e.target.matches||!e.target.matches('input[data-slweak]'))return;try{localStorage.setItem('smp-slweak',e.target.checked?'1':'0')}catch(x){}
   if(window.SMPslogRedraw)SMPslogRedraw()});
+
+/* one-line analysis for a card: signal, IB, VWAP, yesterday's value area, sideways, and how the current state has moved */
+window.SMPline=function(a){var f=function(v){return v==null?'-':Math.round(v).toLocaleString('en-IN')},P=[],px=a.px;
+  var sg=a.sig==='CE'||a.sig==='BUY'?a.up:a.sig==='PE'||a.sig==='SELL'?a.dn:'WAIT',strong=/strong/.test(a.str||''),
+    col=sg===a.up?'#0a7a3d':sg===a.dn?'#c0392b':'#9a4f00';
+  P.push('<b style="color:'+col+'">'+sg+(sg!=='WAIT'?(strong?' strong':' weak'):'')+'</b>');
+  var I=a.c&&window.SMPib?SMPib(a.c,a.mkt):null;
+  if(I&&px!=null){if(!I.done)P.push('IB forming');else P.push(px>I.h?'<span class="up">above IB high '+f(I.h)+'</span>':px<I.l?'<span class="dn">below IB low '+f(I.l)+'</span>':'inside IB '+f(I.l)+'–'+f(I.h))}
+  if(a.vwap&&px!=null)P.push(px>=a.vwap?'above VWAP':'below VWAP');
+  var m=a.mp||{};if(m.y_vah&&m.y_val&&px!=null)P.push(px>m.y_vah?'above yesterday\'s value':px<m.y_val?'below yesterday\'s value':'inside yesterday\'s value');
+  if(a.side)P.push('<span class="dn">sideways</span>');
+  var h=a.sh;if(h&&h.pts&&h.pts.length){var L=h.pts[h.pts.length-1],d=(h.lp!=null&&L[2]!=null)?h.lp-L[2]:null;
+    P.push(L[1]+' since '+L[0]+(d!=null?' (<span class="'+(d>=0?'up':'dn')+'">'+(d>=0?'+':'')+f(d)+' pts</span>)':''))}
+  var adv=sg==='WAIT'?'no trade now':!I||!I.done?'first hour: keep size small':((sg===a.up&&px>I.h)||(sg===a.dn&&px<I.l))?(strong?'trend with the break: good setup':'with the break, but weak'):((sg===a.up&&px<I.l)||(sg===a.dn&&px>I.h))?'against the IB break: avoid':'inside IB: range trade, small size';
+  return '<div style="margin:2px 0 8px;padding:6px 10px;background:#f6f8fc;border:1px solid var(--bd);border-radius:10px;font-size:13px;line-height:1.5"><b>In one line:</b> '+P.join(' · ')+' → <b>'+adv+'</b></div>'};
