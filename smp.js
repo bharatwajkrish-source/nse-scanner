@@ -539,3 +539,17 @@ document.addEventListener('click',function(e){var svg=e.target.closest&&e.target
 window.SMPmktOpen=function(mkt){var n=new Date(),i=new Date(n.getTime()+(330+n.getTimezoneOffset())*60000),d=i.getDay(),m=i.getMonth(),t=i.getHours()*60+i.getMinutes();
   if(d===0||d===6)return false;if(mkt==='MCX')return t>=540&&t<=((m>=10||m<=2)?1435:1410);return t>=555&&t<=930};
 window.SMPclosedTxt=function(last){return 'MARKET CLOSED'+(last?'<br><span style="font-weight:500;opacity:.8">last: '+last.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()+'</span>':'')};
+
+/* Signal log: how many times the top box showed each state today, for how long, and at what times */
+window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
+  var ST=[upW+' strong',upW+' weak',dnW+' strong',dnW+' weak','WAIT'],
+    COL={};COL[upW+' strong']=['#0a7a3d','#fff'];COL[upW+' weak']=['#d7f3e1','#0a5c2f'];COL[dnW+' strong']=['#c0392b','#fff'];COL[dnW+' weak']=['#fde2df','#9b2c20'];COL.WAIT=['#fff1dc','#9a4f00'];
+  var mn=function(a){var p=String(a).split(':');return (+p[0])*60+(+p[1])},du=function(m){return m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min'},
+    chip=function(st,txt){var c=COL[st]||['#eee','#333'];return '<span style="display:inline-block;padding:2px 7px;border-radius:6px;background:'+c[0]+';color:'+c[1]+';font-weight:600;font-size:12px;white-space:nowrap">'+txt+'</span>'};
+  var h='',any=false;
+  keys.forEach(function(kl){var x=H&&H[kl[0]];if(!x||!x.pts||!x.pts.length)return;any=true;var P=x.pts,cnt={},tm={};
+    P.forEach(function(p,i){var e=i+1<P.length?mn(P[i+1][0]):mn(x.last||p[0]);cnt[p[1]]=(cnt[p[1]]||0)+1;tm[p[1]]=(tm[p[1]]||0)+Math.max(0,e-mn(p[0]))});
+    h+='<div style="margin:8px 0 10px"><b>'+kl[1]+'</b> <span class="mut" style="font-size:11px">'+P[0][0]+' to '+(x.last||'')+' · '+P.length+' change'+(P.length>1?'s':'')+'</span>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:5px 0">'+ST.map(function(st){return '<span style="display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:8px;padding:2px 6px;font-size:12px">'+chip(st,st)+' <b>'+(cnt[st]||0)+'×</b>'+(tm[st]?' <span class="mut">'+du(tm[st])+'</span>':'')+'</span>'}).join('')+'</div>'+
+      '<div style="font-size:12px;line-height:2">'+P.map(function(p){return '<span class="mut">'+p[0]+'</span> '+chip(p[1],p[1])}).join(' → ')+'</div></div>'});
+  return '<b>Signal log today</b> <span class="mut" style="font-size:12px">· every change of the top box, with its time; × = how many times it came, then how long it lasted in total</span>'+(any?h:'<div class="mut" style="margin-top:6px">Nothing yet today. The log starts with the first scan in market hours.</div>')};

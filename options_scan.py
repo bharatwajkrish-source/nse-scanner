@@ -732,8 +732,9 @@ def main():
         oldal = oj.get("alertstate") or {}
         prem = oj.get("prem") or {}
         sth_old = oj.get("buyers_hist") or {}
+        sgh_old = oj.get("sig_hist") or {}
     except Exception:
-        sth_old = {}
+        sth_old, sgh_old = {}, {}
         old, dopen, old2, old3, old4, old5, old6, old7, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
         oldat, oldal = {}, {}
         out["history2"] = {}
@@ -754,9 +755,18 @@ def main():
     except Exception as e:
         print(f"NOTE: buyers vs sellers skipped ({e})")
         strength, brd = None, None
+    out["sig_hist"] = dict(sgh_old)
     for key, cfg in INDICES.items():
         try:
             out["indices"].append(run_index(key, cfg, app_id, token, now))
+            try:      # signal history for the day (top box state), market hours only
+                import sighist
+                r0 = out["indices"][-1]
+                if sighist.market_open(now, "NSE"):
+                    bad = r0.get("error") or r0.get("stale")
+                    out["sig_hist"][key] = sighist.update(sgh_old.get(key), sighist.cat("WAIT" if bad else r0.get("direction"), "" if bad else r0.get("strength")), now)
+            except Exception as e:
+                print(f"NOTE: signal history for {key}: {e}")
             r = out["indices"][-1]
             if strength:
                 try:      # buyers vs sellers for this index (each measure is optional)
