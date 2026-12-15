@@ -147,8 +147,13 @@ window.SMPoptStrengthHtml=function(R,type,sold,undName){if(!R)return'';var col={
 window.SMPOPT={d:null,sel:{},args:{},saved:(function(){try{return JSON.parse(localStorage.getItem('smp-optsel')||'{}')||{}}catch(e){return {}}})()};
 function optSave(){try{localStorage.setItem('smp-optsel',JSON.stringify(SMPOPT.saved))}catch(e){}}
 window.SMPoptFetch=function(){return fetch('https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/live/optlive.json?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(!SMPOPT.d||String(j.asof)>=String(SMPOPT.d.asof)))SMPOPT.d=j}).catch(function(){})};
-function optAge(a){a=String(a||'');var t=Date.parse(a),mn=isFinite(t)?Math.floor((Date.now()-t)/60000):null,hm=a.slice(11,19);
-  if(mn==null)return 'updated '+hm;var old=mn>=3&&mn<600;return '<span style="'+(old?'color:#b45309;font-weight:600':'')+'">price as of '+hm+(mn<1?' (just now)':mn<600?' ('+mn+' min ago)':'')+'</span>'}
+function optAge(a){a=String(a||'');return '<span class="optclk" style="display:block;font-size:13px;color:var(--fg);margin:2px 0" data-asof="'+a+'">'+optClk(a)+'</span>'}
+function optClk(a){var t=Date.parse(a),now=new Date(),ist=new Date(now.getTime()+(330+now.getTimezoneOffset())*60000),p2=function(n){return (n<10?'0':'')+n},
+  nowS=p2(ist.getHours())+':'+p2(ist.getMinutes())+':'+p2(ist.getSeconds()),hm=a.slice(11,19);
+  if(!isFinite(t))return '🕒 Now '+nowS;var sec=Math.max(0,Math.round((now.getTime()-t)/1000)),late=sec>=180&&sec<36000,
+  lag=sec<60?sec+' s':sec<3600?Math.floor(sec/60)+' min '+(sec%60)+' s':'';
+  return '🕒 Now <b>'+nowS+'</b> · price as of <b>'+hm+'</b>'+(lag?' · <span style="'+(late?'color:#b45309;font-weight:700':'color:#0a7a3d;font-weight:600')+'">'+lag+' behind</span>':'')}
+setInterval(function(){if(document.hidden)return;document.querySelectorAll('.optclk').forEach(function(e){e.innerHTML=optClk(e.dataset.asof)})},1000);
 function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta[key];
   if(!m||!m.strikes||!m.strikes.length)return '<div class="mut">Option chart appears once the Live charts job is running'+(A.mkt==='MCX'?' (MCX hours)':' (market hours)')+'.</div>';
   var SV=SMPOPT.saved[key]||null,S=SMPOPT.sel[key]||SV||{},st=S.k&&m.strikes.indexOf(S.k)>-1?S.k:(m.strikes.indexOf(m.atm)>-1?m.atm:m.strikes[Math.floor(m.strikes.length/2)]),ty=S.t||A.def||'CE',c=D.c[key+'|'+ty+'|'+st];
