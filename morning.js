@@ -4,7 +4,7 @@
   var FOR=window.MV_FOR||'opt';
   function f(x,d){return x==null?'-':Number(x).toLocaleString('en-IN',{maximumFractionDigits:d==null?2:d})}
   var OPT='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/options.json',NC=null,NI=null,
-      COMJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json',CM=null,CMH=null,NIH=null;
+      COMJ='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/data/commodities.json',CM=null,CMH=null,NIH=null,NIA=null;
   function today(){var d=new Date(Date.now()+19800000);return d.toISOString().slice(0,10)}
   function gget(){try{var o=JSON.parse(localStorage.getItem('giftman')||'{}');return o.d===today()?o:null}catch(e){return null}}
   function gset(v){try{localStorage.setItem('giftman',JSON.stringify({d:today(),v:v,t:new Date(Date.now()+19800000).toISOString().slice(11,16)}))}catch(e){}}
@@ -152,7 +152,24 @@
       else if(sc-lo[1]>=20)L.push('Buyer strength rose from '+lo[1]+' ('+lo[0]+') to '+sc+': **buyers are stepping in.**');
       else L.push('Buyer strength has stayed between '+lo[1]+' and '+hi[1]+' today: **no big shift.**')}
     return L}
-  function anHtml(it,j){return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Analysis</b><button type="button" id="mvanimg" class="mvan-share">📷 Share image</button></div>'+analyse(it,j).map(function(x){return '<div style="margin-top:4px">• '+x.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</div>'}).join('')+'<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
+  /* short Analysis: the signal line first, then only the key points; everything else under "All details" */
+  function sigLine(){var o=[];
+    if(FOR==='opt')(NIA||[]).forEach(function(r){if(r.error||!r.key)return;var d=r.direction,t=d==='CE'?'CALL':d==='PE'?'PUT':'WAIT',side=d==='CE'||d==='PE';
+      o.push((r.key==='NIFTY'?'Nifty':'Sensex')+' **'+t+(side&&r.strength?' '+r.strength:'')+'** ('+(side?(d==='CE'?r.bull:r.bear)+'/5':r.bull+'↑ '+r.bear+'↓')+(r.sideways?', sideways':'')+')'+(r.stale?' [closed]':''))});
+    else (CM||[]).filter(function(x){return (PAGE==='mcx'?['GOLD','GOLDM','SILVER','SILVERM']:['GOLD','SILVER','CRUDEOIL','NATURALGAS']).indexOf(x.key)>-1}).forEach(function(x){var g=x.signal||'WAIT',side=g!=='WAIT';
+      o.push(x.label+' **'+g+(side&&x.strength?' '+x.strength:'')+'** ('+(side?(g==='BUY'?x.bull:x.bear)+'/5':(x.bull||0)+'↑ '+(x.bear||0)+'↓')+(x.sideways?', sideways':'')+')'+(x.stale?' [closed]':''))});
+    return o.length?'**Signal now:** '+o.join(' · ')+'.':''}
+  function isKey(x){var t=String(x).replace(/\*\*/g,'');
+    return /^(Nifty|Gold|Silver|Crude|Gold mini|Silver mini|Crude oil)[^:]{0,20}: (buyers are|sellers are|neither|the signs)/.test(t)||/^What would change it/.test(t)||/^Buyers vs sellers:/.test(t)||/^Fall risk:/.test(t)||
+      /opening is likely/.test(t)||/suggests a typical Nifty move/.test(t)||/plan:/.test(t)||/^Live read/.test(t)||/^Events:/.test(t)||/^Expected MCX move/.test(t)}
+  function keyLines(all){var s0=sigLine(),k=all.filter(isKey),live=NI&&!NI.stale&&FOR==='opt';
+    if(live)k=k.filter(function(x){return !/opening is likely/.test(String(x).replace(/\*\*/g,''))});      // after the open the gap guess is old news
+    return (s0?[s0]:[]).concat(k)}
+  window.__mvd=window.__mvd||false;
+  function anHtml(it,j){var all=analyse(it,j),k=keyLines(all),rest=all.filter(function(x){return !isKey(x)}),li=function(x){return '<div style="margin-top:4px">• '+x.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</div>'};
+    return '<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>Analysis · key points</b><button type="button" id="mvanimg" class="mvan-share">📷 Share image</button></div>'+k.map(li).join('')+
+      (rest.length?'<details style="margin-top:6px"'+(window.__mvd?' open':'')+' ontoggle="window.__mvd=this.open"><summary style="cursor:pointer;color:var(--pri)">All details ('+rest.length+' more)</summary>'+rest.map(li).join('')+'</details>':'')+
+      '<div class="mut" style="margin-top:6px;font-size:11px">Rule-based summary of the figures above. Not advice.</div></div>'}
   // rich text for the share images: **bold** parts are drawn in bold; returns lines of [word, bold] pairs
   function rwrap(ctx,t,w,font,bfont){var words=[],b=false,ps=true;String(t).split(/(\*\*)/).forEach(function(p){if(p==='**'){b=!b;return}if(p==='')return;p.split(' ').forEach(function(x,i){if(x==='')return;words.push([x,b,i===0&&words.length>0&&!ps])});ps=/ $/.test(p)});   // [text, bold, glued to the word before (no space)]
     var lines=[],cur=[],cw=0,sp=function(){ctx.font=font;return ctx.measureText(' ').width}();
@@ -161,7 +178,7 @@
   function plain(t){return String(t).replace(/\*\*/g,'')}
   function wrap(ctx,t,w){var o=[],ln='';t.split(' ').forEach(function(wd){var x=ln?ln+' '+wd:wd;if(ctx.measureText(x).width>w&&ln){o.push(ln);ln=wd}else ln=x});if(ln)o.push(ln);return o}
   function shareImg(j,it,groups,order,mood){var W=900,P=24,cols=3,cw=(W-2*P-(cols-1)*10)/cols,ch=64,cv=document.createElement('canvas'),c=cv.getContext('2d');
-    var an=analyse(it,j),F1='20px sans-serif',F2='bold 20px sans-serif';var lines=[];an.forEach(function(x){rwrap(c,'• '+x,W-2*P,F1,F2).forEach(function(l){lines.push(l)})});
+    var an=keyLines(analyse(it,j)),F1='20px sans-serif',F2='bold 20px sans-serif';var lines=[];an.forEach(function(x){rwrap(c,'• '+x,W-2*P,F1,F2).forEach(function(l){lines.push(l)})});
     var H=P+60+(mood?34:0);order.forEach(function(g){H+=30+Math.ceil(groups[g].length/cols)*(ch+8)});H+=40+lines.length*28+50;
     cv.width=W;cv.height=H;c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#111';c.font='bold 30px sans-serif';c.fillText('SMP Morning view',P,P+30);
     c.font='18px sans-serif';c.fillStyle='#666';c.fillText('Updated '+(j.now_ist||''),P,P+56);var y=P+60;
@@ -170,7 +187,7 @@
     y+=30;c.fillStyle='#111';c.font='bold 22px sans-serif';c.fillText('Analysis',P,y);lines.forEach(function(l){y+=28;rdraw(c,l,P,y,F1,F2)});
     y+=34;c.fillStyle='#888';c.font='15px sans-serif';c.fillText('Rule-based summary of the figures. Not advice. bharatwajkrish-source.github.io/nse-scanner',P,y);
     cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver){SMPdeliver(b,'morning-view.png','Morning view');return}var fl=new File([b],'morning-view.png',{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[fl]})){navigator.share({files:[fl],title:'Morning view'}).catch(function(){})}else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='morning-view.png';document.body.appendChild(a);a.click();a.remove()}})}
-  function shareAn(){if(!LAST)return;var j=LAST.j,an=analyse(LAST.it,LAST.j),W=900,P=28,cv=document.createElement('canvas'),c=cv.getContext('2d');
+  function shareAn(){if(!LAST)return;var j=LAST.j,an=keyLines(analyse(LAST.it,LAST.j)),W=900,P=28,cv=document.createElement('canvas'),c=cv.getContext('2d');
     var title=PAGE==='mcx'?'SMP MCX options · Analysis':PAGE==='com'?'SMP Commodities · Analysis':PAGE==='stk'?'SMP Stocks · Analysis':'SMP Options · Analysis';
     var F1='21px sans-serif',F2='bold 21px sans-serif';var lines=[];an.forEach(function(x){var w=rwrap(c,'• '+x,W-2*P-20,F1,F2);w.forEach(function(l,i){lines.push({l:l,ind:i?18:0,rn:/^RIGHT NOW/.test(plain(x))})});lines.push(null)});
     var ml=LAST.mood?(c.font='bold 20px sans-serif',wrap(c,LAST.mood,W-2*P)):[];
@@ -183,7 +200,7 @@
     y+=40;c.fillStyle='#8a94a6';c.font='15px sans-serif';c.fillText('Rule-based summary of market figures. Not advice. SMP SCANNERS',P,y);
     cv.toBlob(function(b){if(!b)return;if(window.SMPdeliver)SMPdeliver(b,'smp-analysis.png','Analysis');else{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='smp-analysis.png';document.body.appendChild(a);a.click();a.remove()}},'image/png')}
   function load(){var el=document.getElementById('mv');if(!el)return;
-    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NIH=(o.buyers_hist||{}).NIFTY||null;NC=n.stale?n.spot:n.prev}).catch(function(){}):fetch(COMJ+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){CM=o.items||null;CMH=o.buyers_hist||null}).catch(function(){});
+    var pn=FOR==='opt'?fetch(OPT+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){var n=(o.indices||[]).filter(function(x){return x.key==='NIFTY'})[0];if(n)NI=n;NIA=o.indices||null;NIH=(o.buyers_hist||{}).NIFTY||null;NC=n.stale?n.spot:n.prev}).catch(function(){}):fetch(COMJ+'?t='+Date.now()).then(function(r){return r.json()}).then(function(o){CM=o.items||null;CMH=o.buyers_hist||null}).catch(function(){});
     pn.then(function(){return fetch(RAW+'?t='+Date.now())}).then(function(r){return r.json()}).then(function(j){draw(el,j)}).catch(function(){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow once.</div>'})}
   document.addEventListener('DOMContentLoaded',function(){var app=document.getElementById('app')||document.getElementById('br');if(app&&!document.getElementById('mv')){var d=document.createElement('div');d.className='card';d.id='mv';app.parentNode.insertBefore(d,app)}load();setInterval(load,60000)});
 })();

@@ -156,7 +156,10 @@ def analyse(df, quote, now, pct=PLAN_PCT):
     else:
         add("Opening range", "neutral", "not ready (first 30 minutes of the session)")
     add("VWAP", "bull" if lp > vwap else "bear", f"{'above' if lp > vwap else 'below'} {vwap:.2f}")
-    add(f"{CANDLE_MIN}-min trend", "bull" if ema9 > ema20 else "bear", f"EMA9 {'above' if ema9 > ema20 else 'below'} EMA20")
+    if ema20 and abs(ema9 - ema20) / ema20 < 0.0003:      # lines under 0.03% apart = flat market, not a trend (15 Dec 2026)
+        add(f"{CANDLE_MIN}-min trend", "neutral", "EMA9 and EMA20 almost equal: flat")
+    else:
+        add(f"{CANDLE_MIN}-min trend", "bull" if ema9 > ema20 else "bear", f"EMA9 {'above' if ema9 > ema20 else 'below'} EMA20")
     if rsi is not None:
         add(f"RSI ({CANDLE_MIN}-min)", "bull" if rsi > 55 else "bear" if rsi < 45 else "neutral", f"{rsi:.0f}")
     else:
