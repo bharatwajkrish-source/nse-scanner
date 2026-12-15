@@ -1,4 +1,4 @@
-"""Low-risk option buying strategy (paper), from the user's script of 16 Dec 2026, with the user's changes:
+"""SPM strategy: low-risk option buying (paper), from the user's script of 16 Dec 2026, with the user's changes:
 risk Rs 1,500 per trade, Rs 3,000 maximum loss per day, reward:risk 1:2 with three targets T1/T2/T3 and a trailing stop.
 
 Signal on the last COMPLETED 3-minute index candle (nothing repaints):
