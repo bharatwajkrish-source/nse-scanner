@@ -549,7 +549,7 @@ window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
   var h='',any=false;
   keys.forEach(function(kl){var x=H&&H[kl[0]];if(!x||!x.pts||!x.pts.length)return;any=true;var P=x.pts,cnt={},tm={};
     P.forEach(function(p,i){var e=i+1<P.length?mn(P[i+1][0]):mn(x.last||p[0]);cnt[p[1]]=(cnt[p[1]]||0)+1;tm[p[1]]=(tm[p[1]]||0)+Math.max(0,e-mn(p[0]))});
-    h+='<div style="margin:8px 0 10px"><b>'+kl[1]+'</b> <span class="mut" style="font-size:11px">'+P[0][0]+' to '+(x.last||'')+' · '+P.length+' change'+(P.length>1?'s':'')+'</span>'+
+    h+='<div style="margin:8px 0 10px"><b>'+kl[1]+'</b> <span class="mut" style="font-size:11px">'+P[0][0]+' to '+(x.last||'')+' · '+((P.length-1)?(P.length-1)+' change'+(P.length>2?'s':''):'no change yet')+'</span>'+
       '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:5px 0">'+ST.map(function(st){return '<span style="display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:8px;padding:2px 6px;font-size:12px">'+chip(st,st)+' <b>'+(cnt[st]||0)+'×</b>'+(tm[st]?' <span class="mut">'+du(tm[st])+'</span>':'')+'</span>'}).join('')+'</div>'+
       '<div style="font-size:12px;margin-top:4px">'+P.map(function(p,i){var nx=P[i+1],en=nx?nx[0]:(x.last||''),a=p[2],b=nx?nx[2]:x.lp,mv='';
         if(a!=null&&b!=null){var d=b-a;mv=' <b>'+fx(a)+' → '+fx(b)+'</b> <span style="color:'+(d>=0?'#0a7a3d':'#c0392b')+';font-weight:700">('+(d>=0?'+':'')+fx(d)+' pts)</span>'+(p[3]!=null&&p[4]!=null&&p[3]!==p[4]?' <span class="mut">high '+fx(p[3])+' · low '+fx(p[4])+'</span>':'')}
