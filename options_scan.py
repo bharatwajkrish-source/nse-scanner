@@ -169,7 +169,8 @@ def decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now):
         f"Above the opening-range high ({orh})", f"Below the opening-range low ({orl})")
     add(vwap is not None and spot > vwap, vwap is not None and spot < vwap,
         f"Above VWAP ({vwap})", f"Below VWAP ({vwap})")
-    add(e9 is not None and e9 > e20, e9 is not None and e9 < e20,
+    flat = e9 is not None and e20 and abs(e9 - e20) / e20 < 0.0003      # lines under 0.03% apart = flat market, not a trend (15 Dec 2026)
+    add(e9 is not None and e9 > e20 and not flat, e9 is not None and e9 < e20 and not flat,
         f"{CANDLE_MIN}-minute trend up (EMA9 above EMA20)", f"{CANDLE_MIN}-minute trend down (EMA9 below EMA20)")
     add(rsi is not None and rsi >= 55, rsi is not None and rsi <= 45,
         f"RSI strong ({rsi})", f"RSI weak ({rsi})")
@@ -622,7 +623,12 @@ def run_index(key, cfg, app_id, token, now):
         prev = round(float(iq["prev_close_price"]), 2)
     vwap, vsrc = None, ""
     if fq.get("atp"):
-        vwap, vsrc = round(float(fq["atp"]), 2), "futures average price"
+        # the futures trade above the index (the premium); compare like with like: futures VWAP minus that premium (fixed 15 Dec 2026)
+        fp = float(fq["lp"]) - spot if fq.get("lp") else None
+        if fp is not None and abs(fp) < spot * 0.03:
+            vwap, vsrc = round(float(fq["atp"]) - fp, 2), f"futures average price at index level (premium {fp:+.0f})"
+        else:
+            vwap, vsrc = round(float(fq["atp"]), 2), "futures average price"
     else:
         tp = (day["High"] + day["Low"] + day["Close"]) / 3
         vwap, vsrc = round(float(tp.mean()), 2), "average of candle prices (no volume for indices)"

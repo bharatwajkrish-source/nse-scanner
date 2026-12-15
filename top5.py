@@ -325,7 +325,7 @@ def update_top5(path, df, bars, signal_label, now=None):
     rounds = day["rounds"]
     if now.weekday() < 5:
         for rid, a, b in ROUNDS:
-            if rid not in rounds and a <= hm <= b:
+            if (rid not in rounds or not rounds[rid].get("trades")) and a <= hm <= b:     # nothing picked yet: try again on every scan until the window closes
                 stats = {}
                 picks = pick_top5(df, bars, signal_label, stats, need_renko=(rid != "0930"))
                 rounds[rid] = {"time": hm, "trades": _trades(picks, hm), **stats}
