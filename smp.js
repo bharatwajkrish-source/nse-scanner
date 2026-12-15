@@ -161,6 +161,8 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   var lv=[{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}];
   return h+SMPchart(c,lv,[],'opt:'+key+ty+st)}
 window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
+// every 30 seconds: fresh option candles, redrawn in place (the rest of the page keeps its own 1-minute refresh)
+setInterval(function(){if(document.hidden||!document.querySelector('.optbox'))return;SMPoptFetch().then(function(){document.querySelectorAll('.optbox').forEach(function(b){var k=b.id.replace('optbox-','');if(SMPOPT.args[k])b.innerHTML=optInner(k)})})},30000);
 document.addEventListener('change',function(e){var k=e.target&&e.target.dataset&&e.target.dataset.optk;if(!k||e.target.tagName!=='SELECT')return;e.stopPropagation();SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{k:+e.target.value});var b=document.getElementById('optbox-'+k);if(b)b.innerHTML=optInner(k)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optt]');if(!b)return;var k=b.dataset.optk;SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{t:b.dataset.optt});var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';

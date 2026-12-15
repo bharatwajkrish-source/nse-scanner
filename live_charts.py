@@ -66,6 +66,7 @@ def main():
                     print(f"WARNING: live candles for {it.get('key')}: {type(e).__name__}")
     with open(a.json, "w") as f:
         json.dump(out, f, separators=(",", ":"))
+    a.opt = a.opt or "/tmp/optlive.json"      # option charts every round (about every 45-60 s), agreed 15 Dec 2026
     if a.opt and app_id and token:
         try:
             option_charts(a.opt, app_id, token, now, items)

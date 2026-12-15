@@ -34,8 +34,8 @@ jobs:
             # the contract list comes from the latest commodities.json on the "data" branch (falls back to main's copy)
             code_update
             data_pull commodities.json; cp -f commodities.json /tmp/commodities.json 2>/dev/null || true
-            # option charts (strike dropdowns) every other round, about every 2 minutes, to stay well inside Fyers' limits
-            OPTARG=""; [ $((N % 2)) -eq 0 ] && OPTARG="--opt /tmp/optlive.json"
+            # option charts (strike dropdowns) every round, about every 45-60 seconds
+            OPTARG="--opt /tmp/optlive.json"
             N=$((N + 1))
             python live_charts.py --json /tmp/livecharts.json --commodities /tmp/commodities.json $OPTARG || return 0
             # The file goes to its own branch "live" as a single commit (force-pushed), so it never fills the history of the main branch.
