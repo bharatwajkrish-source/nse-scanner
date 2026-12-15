@@ -295,6 +295,8 @@ def events(now):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="morning.json")
+    ap.add_argument("--quick", action="store_true",
+                    help="refresh only the fast sources (GIFT Nifty, NSE, Fyers); keep the overseas Yahoo prices from the last full run")
     a = ap.parse_args()
     warn = []
     try:
@@ -315,10 +317,15 @@ def main():
     items += nse_indices(warn, now0)
     fii = nse_fii(warn, oldj.get("fii"))
     pre = nse_preopen(warn, now0, oldj.get("preopen"))
-    rows = list(YAHOO)
-    if not any(i.get("label") == "India VIX" for i in items):      # Fyers token expired or symbol missing: Yahoo's India VIX instead
-        rows.append(("India VIX", "^INDIAVIX", "India", ["opt"]))
-    items += yahoo_items(warn, rows)
+    have = {i.get("label") for i in items}
+    if a.quick and oldj.get("items"):          # every minute: keep the slower overseas prices (refreshed every 5 minutes)
+        items += [i for i in oldj["items"] if i.get("label") not in have and i.get("symbol") not in ("NSE website",) and not str(i.get("symbol", "")).startswith("NSE website")]
+        warn += [w for w in (oldj.get("warnings") or []) if not w.startswith(("Fyers", "GIFT", "Nifty", "Pre-open", "FII"))]
+    else:
+        rows = list(YAHOO)
+        if "India VIX" not in have:      # Fyers token expired or symbol missing: Yahoo's India VIX instead
+            rows.append(("India VIX", "^INDIAVIX", "India", ["opt"]))
+        items += yahoo_items(warn, rows)
     now = datetime.now(IST)
     if not items:
         print("ERROR: nothing received - nothing saved")

@@ -36,17 +36,21 @@ jobs:
           run_once() {
             code_update
             data_pull morning.json
-            python morning_scan.py --json morning.json || return 0
+            python morning_scan.py --json morning.json $QUICK || return 0
             data_push "Update morning view" morning.json || true
           }
           if [ "$LOOP" = "true" ]; then
             END=$(( $(date +%s) + 18000 ))              # 5 hours, under GitHub's job limit
             MID=$(date -u -d "18:30" +%s)               # 00:00 IST
             [ "$MID" -gt "$(date +%s)" ] && [ "$MID" -lt "$END" ] && END=$MID
+            # every minute: GIFT Nifty, NSE and Fyers prices; every 5th round also the overseas (Yahoo) prices
+            N=0
             while true; do
+              if [ $((N % 5)) -eq 0 ]; then QUICK=""; else QUICK="--quick"; fi
               run_once
+              N=$((N + 1))
               [ "$(date +%s)" -ge "$END" ] && break
-              sleep 300
+              sleep 45
               [ "$(date +%s)" -ge "$END" ] && break
             done
           else
