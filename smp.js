@@ -141,9 +141,30 @@ window.SMPoptStrengthHtml=function(R,type,sold,undName){if(!R)return'';var col={
   if(pt)h+='<div class="mut" style="margin-top:2px">'+(pt.dist>=0?'+':'')+pt.dist.toFixed(1)+'% from EMA 89 · structure '+pt.structure+'/30'+(pt.squeeze?' (EMAs squeezed, crossover not counted)':'')+' · bricks '+pt.bricks+'/25 · EMA 89 slope '+pt.slope+'/15 · '+(undName||'underlying')+' '+pt.underlying+'/15'+(pt.part!=null?' · volume/OI '+pt.part+'/15':' · no volume/OI, so rescaled to 100')+(pt.five?' · 5-minute candles':' · today\'s scan prices only (EMAs less reliable)')+'</div>';
   if(sold)h+='<div class="mut">You sold this option: a Weak premium is good for you.</div>';
   return h+'<div class="mut" style="font-size:11px">Current trend of this option\'s price only. Not a buy or sell call.</div></div>'};
+/* Option chart with a strike dropdown (Options page: Nifty / Sensex, 10 strikes at 100-point steps; MCX options page:
+   Gold / Silver). Data: optlive.json on the "live" branch, refreshed by the Live charts job about every 2 minutes. */
+window.SMPOPT={d:null,sel:{},args:{}};
+window.SMPoptFetch=function(){return fetch('https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/live/optlive.json?'+Date.now()).then(function(r){return r.ok?r.json():null}).then(function(j){if(j)SMPOPT.d=j}).catch(function(){})};
+function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta[key];
+  if(!m||!m.strikes||!m.strikes.length)return '<div class="mut">Option chart appears once the Live charts job is running'+(A.mkt==='MCX'?' (MCX hours)':' (market hours)')+'.</div>';
+  var S=SMPOPT.sel[key]||{},st=S.k&&m.strikes.indexOf(S.k)>-1?S.k:(m.strikes.indexOf(m.atm)>-1?m.atm:m.strikes[Math.floor(m.strikes.length/2)]),ty=S.t||A.def||'CE',c=D.c[key+'|'+ty+'|'+st];
+  SMPOPT.sel[key]={k:st,t:ty};
+  var fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})},
+    opts=m.strikes.map(function(k){return '<option value="'+k+'"'+(k===st?' selected':'')+'>'+fm(k)+(k===m.atm?' (ATM)':'')+'</option>'}).join(''),
+    btn=function(t){return '<button type="button" data-optt="'+t+'" data-optk="'+key+'" style="padding:3px 12px;border-radius:8px;border:1.5px solid '+(t==='CE'?'#0a7a3d':'#c0392b')+';background:'+(ty===t?(t==='CE'?'#e3f6ea':'#fde8e7'):'#fff')+';font-weight:'+(ty===t?'700':'500')+'">'+(t==='CE'?'Call (CE)':'Put (PE)')+'</button>'};
+  var h='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>'+(A.name||key)+' option chart</b><select data-optk="'+key+'" style="padding:3px 6px">'+opts+'</select>'+btn('CE')+btn('PE')+'<span class="mut" style="font-size:11px">3-minute candles · updated '+String(D.asof||'').slice(11,16)+(m.expiry?' · expiry '+m.expiry:'')+'</span></div>';
+  if(!c||!c.t||c.t.length<2)return h+'<div class="mut" style="margin-top:6px">No trades in this option yet today.</div>';
+  var lt=c.c[c.c.length-1],o0=c.o[0],ch=(lt/o0-1)*100;
+  h+='<div style="margin-top:4px;font-size:13px">LTP <b>'+fm(lt)+'</b> <span class="'+(ch>=0?'up':'dn')+'">'+(ch>=0?'+':'')+ch.toFixed(1)+'% since open</span> · high '+fm(Math.max.apply(null,c.h))+' · low '+fm(Math.min.apply(null,c.l))+'</div>';
+  if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+=SMPoptStrengthHtml(R,ty,false,A.undName)}
+  var lv=[{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}];
+  return h+SMPchart(c,lv,[],'opt:'+key+ty+st)}
+window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
+document.addEventListener('change',function(e){var k=e.target&&e.target.dataset&&e.target.dataset.optk;if(!k||e.target.tagName!=='SELECT')return;e.stopPropagation();SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{k:+e.target.value});var b=document.getElementById('optbox-'+k);if(b)b.innerHTML=optInner(k)},true);
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optt]');if(!b)return;var k=b.dataset.optk;SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{t:b.dataset.optt});var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
-  var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
+  var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(window.SMPCOMPACT?(nar?330:250):(nar?460:330),NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
   var HH=c.h.filter(function(v){return v!=null}),LL=c.l.filter(function(v){return v!=null});if(!HH.length)return'';var cmx=Math.max.apply(null,HH),cmn=Math.min.apply(null,LL),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
   var mx=Math.max.apply(null,[cmx].concat(near)),mn=Math.min.apply(null,[cmn].concat(near)),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
   var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto">';

@@ -25,6 +25,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="livecharts.json")
     ap.add_argument("--commodities", default="commodities.json")
+    ap.add_argument("--opt", default="", help="also write option candles for the option-chart dropdowns to this file")
     a = ap.parse_args()
     now = datetime.now(IST)
     clean = lambda k: re.sub(r"[^A-Za-z0-9._-]", "", os.environ.get(k, ""))
@@ -65,7 +66,96 @@ def main():
                     print(f"WARNING: live candles for {it.get('key')}: {type(e).__name__}")
     with open(a.json, "w") as f:
         json.dump(out, f, separators=(",", ":"))
+    if a.opt and app_id and token:
+        try:
+            option_charts(a.opt, app_id, token, now, items)
+        except Exception as e:
+            print(f"WARNING: option charts skipped: {type(e).__name__}: {str(e)[:120]}")
     print("live charts:", ", ".join(f"{k} {len(v['t'])}" for k, v in out["candles"].items()) or "none")
+
+
+def opt_candles(sym, hdr, now, res="3"):
+    """Today's 3-minute candles of one option (the last one still forming), with volume."""
+    import requests
+    import pandas as pd
+    j = requests.get("https://api-t1.fyers.in/data/history", headers=hdr, timeout=20, params={
+        "symbol": sym, "resolution": res, "date_format": "1", "cont_flag": "1",
+        "range_from": now.strftime("%Y-%m-%d"), "range_to": now.strftime("%Y-%m-%d")}).json()
+    c = j.get("candles") or []
+    if j.get("s") != "ok" or not c:
+        return None
+    t = pd.to_datetime([x[0] for x in c], unit="s", utc=True).tz_convert("Asia/Kolkata")
+    return {"t": [x.strftime("%H:%M") for x in t], "o": [round(float(x[1]), 2) for x in c], "h": [round(float(x[2]), 2) for x in c],
+            "l": [round(float(x[3]), 2) for x in c], "c": [round(float(x[4]), 2) for x in c], "v": [int(x[5] or 0) for x in c]}
+
+
+def option_charts(path, app_id, token, now, items):
+    """Option charts for the strike dropdowns: Nifty and Sensex, 10 strikes at 100-point steps around the money, Calls and
+    Puts (nearest expiry); MCX Gold and Silver, 10 strikes on their own strike grid. Refreshed with the live charts (about every minute)."""
+    hdr = {"Authorization": f"{app_id}:{token}"}
+    out = {"asof": now.isoformat(timespec="seconds"), "meta": {}, "c": {}}
+    try:      # keep the last charts of a market that is closed now (e.g. Nifty / Sensex in the evening)
+        old = json.load(open(path))
+        if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
+            out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
+    except Exception:
+        pass
+    hm = now.strftime("%H:%M")
+    nse_open = now.weekday() < 5 and "09:10" <= hm <= "15:40"
+    mcx_open = now.weekday() < 5 and "08:55" <= hm <= "23:59"
+    if nse_open:
+        for key, cfg in O.INDICES.items():
+            try:
+                rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=14)
+                for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
+                    del out["c"][k0]
+                spot = O.fy_quotes([cfg["fy_index"]], app_id, token).get(cfg["fy_index"], {}).get("lp")
+                if not rows or not spot:
+                    continue
+                atm = int(round(float(spot) / 100.0) * 100)
+                strikes = [atm + 100 * i for i in range(-5, 5)]
+                sym = {(r["type"], int(r["strike"])): r["symbol"] for r in rows if r.get("symbol")}
+                got = []
+                for k in strikes:
+                    for t in ("CE", "PE"):
+                        if (t, k) in sym:
+                            cd3 = opt_candles(sym[(t, k)], hdr, now)
+                            if cd3:
+                                out["c"][f"{key}|{t}|{k}"] = cd3
+                                got.append(k)
+                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None}
+            except Exception as e:
+                print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
+    if mcx_open:
+        try:
+            opt = json.load(open(os.environ.get("COMJSON", "/tmp/commodities.json"))).get("opt") or {}
+        except Exception:
+            opt = {}
+        for key in ("GOLD", "SILVER"):
+            o = opt.get(key) or {}
+            try:
+                r0 = ((o.get("rows") or {}).get("CE") or [None])[0]
+                grid, ref = o.get("grid"), o.get("ref")
+                if not (r0 and r0.get("symbol") and grid and ref):
+                    continue
+                pre = r0["symbol"][: -len(str(int(r0["strike"]))) - 2]          # e.g. MCX:GOLD26DEC
+                for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
+                    del out["c"][k0]
+                atm = int(round(float(ref) / grid) * grid)
+                strikes = [atm + int(grid) * i for i in range(-5, 5)]
+                got = []
+                for k in strikes:
+                    for t in ("CE", "PE"):
+                        cd3 = opt_candles(f"{pre}{k}{t}", hdr, now)
+                        if cd3:
+                            out["c"][f"{key}|{t}|{k}"] = cd3
+                            got.append(k)
+                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry")}
+            except Exception as e:
+                print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
+    with open(path, "w") as f:
+        json.dump(out, f, separators=(",", ":"))
+    print("option charts:", len(out["c"]), "series")
 
 
 if __name__ == "__main__":
