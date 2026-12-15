@@ -234,11 +234,17 @@ window.SMPdeliver=function(png,name,title){
   if(mob){jpeg(function(bl,nm){var f=null;try{f=new File([bl],nm,{type:bl.type||'image/jpeg'})}catch(e){}
     if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError'){save(bl,nm);toast('Sharing failed, so the picture was saved. Attach it in WhatsApp from your photos/downloads.')}});
     else{save(bl,nm);toast('Picture saved. Attach it in WhatsApp from your photos/downloads.')}});return}
+  // PC: open the Windows / Mac share window first (WhatsApp, Telegram... receive it as a picture); if the PC has none, copy + save as before
+  if(navigator.canShare){jpeg(function(bl,nm){var f=null;try{f=new File([bl],nm,{type:'image/jpeg'})}catch(e){}
+    if(f&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:title||'SMP SCANNERS'}).catch(function(e){if(e&&e.name!=='AbortError')pcFallback()})}else pcFallback()});return}
+  pcFallback();
+  function pcFallback(){
   var copied=null;
   if(navigator.clipboard&&window.ClipboardItem){try{copied=navigator.clipboard.write([new ClipboardItem({'image/png':png})]).then(function(){return true},function(){return false})}catch(e){copied=null}}
   jpeg(function(bl,nm){save(bl,nm);
     if(copied)copied.then(function(ok){toast(ok?'Picture copied. Open WhatsApp and press Ctrl+V. (Also saved to Downloads as JPEG.)':'Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')});
     else toast('Picture saved to Downloads (JPEG). Attach it in WhatsApp with the paperclip.')})
+  }
 };
 (function(){
   var f=(location.pathname.split('/').pop()||'index.html').toLowerCase(),
