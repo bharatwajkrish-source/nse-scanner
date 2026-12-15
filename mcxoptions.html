@@ -22,7 +22,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
 .chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
 .card{scroll-margin-top:56px}#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}#nav .sb{color:var(--up);border-color:var(--up)}#nav .ss{color:var(--dn);border-color:var(--dn)}.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
-</style><link rel="stylesheet" href="smp.css?v=202612152008"><script src="smp.js?v=202612152008" defer></script><script>window.MV_FOR='com';window.MV_PAGE='mcx'</script><script src="morning.js?v=202612152008" defer></script></head><body>
+</style><link rel="stylesheet" href="smp.css?v=202612152240"><script src="smp.js?v=202612152240" defer></script><script>window.MV_FOR='com';window.MV_PAGE='mcx'</script><script src="morning.js?v=202612152240" defer></script></head><body>
 </head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>Commodity Options (MCX): Gold and Silver</h1><div id="up">Loading…</div>
@@ -43,7 +43,7 @@ function csv(name,hd,L){const a=document.createElement('a');a.href=URL.createObj
 const KEYS=['GOLD','GOLDM','SILVER','SILVERM'];let D=null,CH=null,RCH=null,ROWS=[],PAC=null,HIDE={};
 (()=>{const st=document.createElement('style');st.textContent='.cu{fill:var(--up);stroke:var(--up)}.cd{fill:var(--dn);stroke:var(--dn)}.ln{stroke-width:1.5;stroke-dasharray:6 4;fill:none}';document.head.appendChild(st)})();
 const OT=Object.assign({k:'ALL',w:'otrack',m:'buy',side:'ALL',sn:'ALL',lots:1},rd('otf')),OP=Object.assign({sl:'',t1:'',t2:'',t3:'',t4:'',be:''},rd('opct')),OMG=rd('omg');
-const OTN={otrack:'Signal tracker',otrack2:'Trend-break tracker',otrack3:'Renko tracker (experimental)',otrack4:'Renko, exit 3 bricks back (experimental)',otrack5:'Weak-signal tracker (2 of 5 checks)',otrack6:'Price-action tracker',otrack7:'Fibonacci tracker',otrack8:'Market-profile tracker'};
+const OTN={otrack:'Signal tracker',otrack2:'Trend-break tracker',otrack3:'Renko tracker (experimental)',otrack4:'Renko, exit 3 bricks back (experimental)',otrack5:'Weak-signal tracker (2 of 5 checks)',otrack6:'Price-action tracker',otrack7:'Fibonacci tracker',otrack8:'Market-profile tracker',otrack9:'Strong-only tracker'};
 const OMN={buy:'Buy the option',same:'Sell (write) the same option',opp:'Sell (write) the opposite option'};
 const DEF={sl:15,t1:15,t2:22.5,t3:30,t4:45,be:7.5},oCustom=()=>['sl','t1','t2','t3','t4','be'].some(k=>OP[k]!==''&&OP[k]!=null);
 const cDone=g=>g.exit_price!=null||/^(Stop hit|T4 hit|Closed)/.test(g.status||'')||(g.status==='T3 hit'&&g.t4==null),cAt=g=>g.exit_at||g.t4_at||g.t3_at||g.stop_at||'';

@@ -766,6 +766,7 @@ def main():
         old6 = oj.get("track6") or {}
         old7 = oj.get("track7") or {}
         old8 = oj.get("track8") or {}
+        old9 = oj.get("track9") or {}
         oldat = oj.get("autotrade") or {}
         oldal = oj.get("alertstate") or {}
         prem = oj.get("prem") or {}
@@ -773,12 +774,12 @@ def main():
         sgh_old = oj.get("sig_hist") or {}
     except Exception:
         sth_old, sgh_old = {}, {}
-        old, dopen, old2, old3, old4, old5, old6, old7, old8, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+        old, dopen, old2, old3, old4, old5, old6, old7, old8, old9, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
         oldat, oldal = {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
-    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"], out["track6"], out["track7"], out["track8"] = tbs, {}, {}, {}, {}, {}, {}, {}
+    out["tbstate"], out["track2"], out["track3"], out["track4"], out["track5"], out["track6"], out["track7"], out["track8"], out["track9"] = tbs, {}, {}, {}, {}, {}, {}, {}, {}
     if dopen.get("date") != today0:
         dopen = {"date": today0}          # premiums seen first today, per strike (reset every day)
     out["dayopen"] = dopen
@@ -955,6 +956,15 @@ def main():
             except Exception as e:
                 print(f"WARNING: Fibonacci tracker for {key}: {e}")
                 out["track7"][key] = old7.get(key) or []
+            try:      # strong-only tracker: trades only a STRONG Call/Put signal that is not sideways (no weak, no sideways);
+                      # exits at the signal's index exit level (same as the signal tracker) or the premium ladder
+                ev9 = r.get("direction") if r.get("direction") in ("CE", "PE") and r.get("strength") == "strong" and not r.get("sideways") and not r.get("stale") else None
+                ex9 = ((r.get("rows") or {}).get(ev9) or [{}])[0].get("plan", {}).get("spot_exit") if ev9 else None
+                out["track9"][key] = update_track(old9.get(key), r, now, tb=True, ev=ev9, exit_lvl=ex9, close_exit=True, exit_label="Exit (level lost)",
+                                                  label="strong only")
+            except Exception as e:
+                print(f"WARNING: strong-only tracker for {key}: {e}")
+                out["track9"][key] = old9.get(key) or []
             try:      # market-profile tracker: 80% rule, value-area edge rejection, acceptance outside value (see mpstrat.py);
                       # one trade at a time, at most 3 a day, 15-minute wait, 9:30 to 2:45; closed at the profile target or when the stop level is lost
                 hm, ev, ex, nm, tg = now.strftime("%H:%M"), None, None, None, None
@@ -986,7 +996,7 @@ def main():
             print(f"WARNING: {key} failed: {e}")
             out["indices"].append(dict(key=key, name=cfg["name"], error=str(e)[:200]))
             # keep this index's trades from the last good scan, so one failed scan does not wipe them for the day
-            for tk, ov in (("track", old), ("track2", old2), ("track3", old3), ("track4", old4), ("track5", old5), ("track6", old6), ("track7", old7), ("track8", old8)):
+            for tk, ov in (("track", old), ("track2", old2), ("track3", old3), ("track4", old4), ("track5", old5), ("track6", old6), ("track7", old7), ("track8", old8), ("track9", old9)):
                 if key not in out[tk] and ov.get(key):
                     out[tk][key] = ov[key]
     try:      # remember each shown contract's premium at every scan: the page draws it as the trade chart
@@ -996,7 +1006,7 @@ def main():
                 continue
             ltp = {(t, int(k)): v for t, k, v, *_ in r["chain"] if v}
             want = {(side, int(x["strike"])) for side in ("CE", "PE") for x in (r.get("rows") or {}).get(side, []) if x.get("strike") is not None}
-            for tr in ("track", "track2", "track3", "track4", "track5", "track6", "track7", "track8"):
+            for tr in ("track", "track2", "track3", "track4", "track5", "track6", "track7", "track8", "track9"):
                 for sg in out[tr].get(r["key"]) or []:
                     for g in sg.get("legs", []):
                         want.add((sg["side"], int(g["strike"])))
@@ -1020,7 +1030,7 @@ def main():
                 continue
             sym = {(x.get("type"), int(x["strike"])): x.get("symbol") for x in (ALL_ROWS.get(r["key"]) or []) if x.get("symbol") and x.get("strike") is not None}
             want = []
-            for tr in ("track", "track2", "track3", "track4", "track5", "track6", "track7", "track8"):
+            for tr in ("track", "track2", "track3", "track4", "track5", "track6", "track7", "track8", "track9"):
                 for sg in out[tr].get(r["key"]) or []:
                     if sg.get("date") == now.strftime("%Y-%m-%d"):
                         want += [(sg["side"], int(g["strike"])) for g in sg.get("legs", [])[:1]]

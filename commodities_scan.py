@@ -639,6 +639,9 @@ def run_trackers(out, tbs, key, r, df, now):
             ev8, ex8, nm8, tg8 = ("BUY" if d_ == "UP" else "SELL"), x_, n_, t_
             break
     evs["8"] = (ev8, ex8, nm8, tg8, fired8)
+    # 9) strong-only tracker (options only): a STRONG BUY/SELL signal that is not sideways; exit when the futures go back through VWAP
+    sg9 = r["signal"] if r["signal"] in ("BUY", "SELL") and r.get("strength") == "strong" and not r.get("sideways") and live else None
+    evs["9"] = (sg9, r.get("vwap") if sg9 else None, "strong only")
     return evs
 
 
@@ -706,7 +709,7 @@ def run_options(oc, name, r, evs, hdr, now):
     ref = ref or r["lp"]
     picks = {side: opt_strikes(ref, grid, side) for side in ("CE", "PE")}
     tracked = {}
-    for t in ("1", "2", "3", "4", "5", "6", "7", "8"):
+    for t in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
         for sg in oc["tr"][t].get(name) or []:
             if sg.get("date") != today:
                 continue
@@ -739,8 +742,8 @@ def run_options(oc, name, r, evs, hdr, now):
             del ser[:-700]
     # trackers
     LBL = None
-    for t in ("1", "2", "3", "4", "5", "6", "7", "8"):
-        LBL = "Exit (level lost)" if t in ("6", "7", "8") else "Exit (bricks back)"
+    for t in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
+        LBL = "Exit (level lost)" if t in ("6", "7", "8", "9") else "Exit (bricks back)"
         sigs = [x for x in (oc["tr"][t].get(name) or []) if x.get("date") == today]
         for sg in sigs:
             for g in sg["legs"]:
@@ -756,7 +759,7 @@ def run_options(oc, name, r, evs, hdr, now):
             e = sg.get("exit")
             if e and not sg.get("exit_hit") and ((sg["side"] == "CE" and ref < e) or (sg["side"] == "PE" and ref > e)):
                 sg["exit_hit"], sg["exit_time"] = True, hm
-                if t in ("4", "6", "7", "8"):
+                if t in ("4", "6", "7", "8", "9"):
                     sg["exit_close"] = True
             if sg.get("tgt") is not None and not sg.get("exit_close") and ((sg["side"] == "CE" and ref >= sg["tgt"]) or (sg["side"] == "PE" and ref <= sg["tgt"])):
                 sg["exit_close"], sg["tgt_hit"] = True, hm      # market-profile tracker: the futures reached the profile target
@@ -777,13 +780,13 @@ def run_options(oc, name, r, evs, hdr, now):
             side = None          # market profile: one trade at a time, at most 3 a day (the setup stays unused and can still fire later)
         if t == "8" and side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not cooled(sigs, now):
             evs["8"][4].append(next(x[4] for x in r["pa"]["mpc"] if x[0] == pn[0]))      # the setup is used up once a trade is taken
-        if side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not oside_open(sigs, side, today) and not (t in ("2", "3", "5", "6", "7", "8") and cooled(sigs, now)) and not (t == "7" and len(sigs) >= 2):
+        if side and not r.get("stale") and hm <= OPT_LAST_ENTRY and not oside_open(sigs, side, today) and not (t in ("2", "3", "5", "6", "7", "8", "9") and cooled(sigs, now)) and not (t == "7" and len(sigs) >= 2):
             other = "PE" if side == "CE" else "CE"
             tbp = OPT_TRAIL_BACK if t in ("3", "4") else None
             legs = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp), **mk_leg("BUY", x["ltp"], OPT_PCT, True, tbp)) for x in rows[side] if x.get("ltp")]
             opp = [dict(strike=x["strike"], symbol=x["symbol"], sh=mk_leg("SELL", x["ltp"], OPT_PCT, True, tbp)) for x in rows[other] if x.get("ltp")]
             if legs:
-                sigs.append(dict(date=today, time=hm, side=side, ref=round(ref, 2), exit=round(ex, 2) if ex else None, exit_hit=False, sw=bool(r.get("sideways")), legs=legs, opp=opp, **({"pa": pn[0]} if t in ("6", "7", "8") and pn and pn[0] else {}), **({"tgt": tg8} if tg8 is not None else {})))
+                sigs.append(dict(date=today, time=hm, side=side, ref=round(ref, 2), exit=round(ex, 2) if ex else None, exit_hit=False, sw=bool(r.get("sideways")), legs=legs, opp=opp, **({"pa": pn[0]} if t in ("6", "7", "8") and pn and pn[0] else {}), **({"strength": "strong only"} if t == "9" else {}), **({"tgt": tg8} if tg8 is not None else {})))
         oc["tr"][t][name] = sigs
 
 
@@ -828,7 +831,7 @@ def main():
     if pxs.get("date") != now.strftime("%Y-%m-%d"):
         pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
     pxs.setdefault("s", {})
-    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5", "6", "7", "8")},
+    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5", "6", "7", "8", "9")},
           "prem": old_all.get("oprem") or {}}
     if oc["prem"].get("date") != now.strftime("%Y-%m-%d"):
         oc["prem"] = {"date": now.strftime("%Y-%m-%d"), "s": {}}
@@ -917,7 +920,7 @@ def main():
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
-           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "otrack7": oc["tr"]["7"], "otrack8": oc["tr"]["8"], "oprem": oc["prem"],
+           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "otrack7": oc["tr"]["7"], "otrack8": oc["tr"]["8"], "otrack9": oc["tr"]["9"], "oprem": oc["prem"],
            "buyers_hist": sth, "sig_hist": sgh}
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
