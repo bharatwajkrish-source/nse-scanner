@@ -542,7 +542,14 @@ window.SMPclosedTxt=function(last){return 'MARKET CLOSED'+(last?'<br><span style
 
 /* Signal log: how many times the top box showed each state today, for how long, and at what times */
 window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
-  var ST=[upW+' strong',upW+' weak',dnW+' strong',dnW+' weak','WAIT'],
+  var SW=false;try{SW=localStorage.getItem('smp-slweak')==='1'}catch(e){}
+  /* strong only (default): weak states count as WAIT, and back-to-back WAIT lines are joined into one */
+  var strongOnly=function(x){if(SW||!x||!x.pts)return x;var P=[];x.pts.forEach(function(p){var st=/strong$/.test(p[1])?p[1]:'WAIT',L=P[P.length-1];
+      if(L&&L[1]===st){if(p[3]!=null)L[3]=L[3]==null?p[3]:Math.max(L[3],p[3]);if(p[4]!=null)L[4]=L[4]==null?p[4]:Math.min(L[4],p[4]);
+        var a=L[5],b=p[5];if(a&&b&&a.k===b.k){['c','p'].forEach(function(q){if(b[q+'1']!=null)a[q+'1']=b[q+'1'];if(b[q+'h']!=null)a[q+'h']=Math.max(a[q+'h']==null?-1e18:a[q+'h'],b[q+'h']);if(b[q+'l']!=null)a[q+'l']=Math.min(a[q+'l']==null?1e18:a[q+'l'],b[q+'l']);if(a[q+'0']==null&&b[q+'0']!=null)a[q+'0']=b[q+'0']})}else if(!a&&b)L[5]=JSON.parse(JSON.stringify(b));}
+      else{var c=JSON.parse(JSON.stringify(p));c[1]=st;P.push(c)}});return {date:x.date,pts:P,last:x.last,lp:x.lp}};
+  H=H||{};var H2={};Object.keys(H).forEach(function(k){H2[k]=strongOnly(H[k])});H=H2;
+  var ST=SW?[upW+' strong',upW+' weak',dnW+' strong',dnW+' weak','WAIT']:[upW+' strong',dnW+' strong','WAIT'],
     COL={};COL[upW+' strong']=['#0a7a3d','#fff'];COL[upW+' weak']=['#d7f3e1','#0a5c2f'];COL[dnW+' strong']=['#c0392b','#fff'];COL[dnW+' weak']=['#fde2df','#9b2c20'];COL.WAIT=['#fff1dc','#9a4f00'];
   var mn=function(a){var p=String(a).split(':');return (+p[0])*60+(+p[1])},du=function(m){return m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min'},
     fx=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:Math.abs(v)>=1000?1:2})},chip=function(st,txt){var c=COL[st]||['#eee','#333'];return '<span style="display:inline-block;padding:2px 7px;border-radius:6px;background:'+c[0]+';color:'+c[1]+';font-weight:600;font-size:12px;white-space:nowrap">'+txt+'</span>'};
@@ -557,7 +564,7 @@ window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
           ol=sides.map(function(q){var a0=O[q+'0'],a1=O[q+'1'];if(a0==null||a1==null)return '';var dd=a1-a0;
             return '<div style="margin-left:14px;font-size:12px">↳ option '+fx(O.k)+' '+(q==='c'?'CE':'PE')+(O.from?' <span class="mut">(from '+O.from+')</span>':'')+': <b>'+fx(a0)+' → '+fx(a1)+'</b> <span style="color:'+(dd>=0?'#0a7a3d':'#c0392b')+';font-weight:700">('+(dd>=0?'+':'')+fx(dd)+(a0?', '+(dd>=0?'+':'')+(dd/a0*100).toFixed(0)+'%':'')+')</span>'+(O[q+'h']!=null&&O[q+'h']!==O[q+'l']?' <span class="mut">high '+fx(O[q+'h'])+' · low '+fx(O[q+'l'])+'</span>':'')+'</div>'}).join('')}
         return '<div style="padding:4px 0;border-top:1px dashed var(--bd)"><span class="mut" style="display:inline-block;min-width:92px">'+p[0]+' – '+en+'</span> '+chip(p[1],p[1])+mv+ol+'</div>'}).join('')+'</div></div>'});
-  return '<b>Signal log today</b> <span class="mut" style="font-size:12px">· every change of the top box: × = how many times it came and how long in total; each line shows the time, and where the index (or futures, for MCX) was when that state started → when it ended</span>'+(any?h:'<div class="mut" style="margin-top:6px">Nothing yet today. The log starts with the first scan in market hours.</div>')};
+  return '<label style="float:right;font-size:12px;cursor:pointer"><input type="checkbox" style="width:16px;height:16px;min-height:0;padding:0;margin:0 4px 0 0;vertical-align:middle" data-slweak'+(SW?' checked':'')+'> show weak too</label><b>Signal log today</b>'+(SW?'':' <span class="mut" style="font-size:12px">(strong only: weak counts as WAIT)</span>')+' <span class="mut" style="font-size:12px">· every change of the top box: × = how many times it came and how long in total; each line shows the time, and where the index (or futures, for MCX) was when that state started → when it ended</span>'+(any?h:'<div class="mut" style="margin-top:6px">Nothing yet today. The log starts with the first scan in market hours.</div>')};
 
 /* Initial Balance (IB): the high and low of the first hour (NSE 9:15-10:15, MCX 9:00-10:00).
    After the first hour: inside = range-bound; a break above/below often runs to 1.5x and 2x the IB size. */
@@ -576,3 +583,6 @@ window.SMPibTxt=function(c,mkt){var I=SMPib(c,mkt);if(!I)return 'starts at '+(mk
     '<b>inside IB</b>'+(I.up&&I.dn?' — broke both sides, back inside (choppy)':I.up?' — broke above at '+I.up+' but came back (failed break)':I.dn?' — broke below at '+I.dn+' but came back (failed break)':' — range-bound so far');
   var out=I.last>I.h||I.last<I.l,ty=I.dr<=I.r*1.15?'range day so far':I.dr>=I.r*2?(out?'trend day':'wide swings on both sides'):'';
   return s+' · now '+w+(I.up&&I.last>I.h?' (broke at '+I.up+')':'')+(I.dn&&I.last<I.l?' (broke at '+I.dn+')':'')+(ty?' · '+ty:'')};
+
+document.addEventListener('change',function(e){if(!e.target.matches||!e.target.matches('input[data-slweak]'))return;try{localStorage.setItem('smp-slweak',e.target.checked?'1':'0')}catch(x){}
+  if(window.SMPslogRedraw)SMPslogRedraw()});
