@@ -707,6 +707,17 @@ def run_index(key, cfg, app_id, token, now):
     return res
 
 
+def _chain_px(r):
+    """{strike: {"CE": ltp, "PE": ltp}} from the scan's option chain rows ([type, strike, ltp, ...])."""
+    d = {}
+    for x in r.get("chain") or []:
+        try:
+            d.setdefault(int(float(x[1])), {})[str(x[0])] = x[2]
+        except Exception:
+            pass
+    return d
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="options.json")
@@ -764,7 +775,8 @@ def main():
                 r0 = out["indices"][-1]
                 if sighist.market_open(now, "NSE"):
                     bad = r0.get("error") or r0.get("stale")
-                    out["sig_hist"][key] = sighist.update(sgh_old.get(key), sighist.cat("WAIT" if bad else r0.get("direction"), "" if bad else r0.get("strength")), now, r0.get("spot"))
+                    out["sig_hist"][key] = sighist.update(sgh_old.get(key), sighist.cat("WAIT" if bad else r0.get("direction"), "" if bad else r0.get("strength")), now, r0.get("spot"),
+                        {"atm": r0.get("atm"), "px": {k: (v.get("CE"), v.get("PE")) for k, v in _chain_px(r0).items()}})
             except Exception as e:
                 print(f"NOTE: signal history for {key}: {e}")
             r = out["indices"][-1]

@@ -752,6 +752,19 @@ def run_options(oc, name, r, evs, hdr, now):
         oc["tr"][t][name] = sigs
 
 
+def _opt_px(o):
+    """the at-the-money strike of an MCX option card and {strike: (CE ltp, PE ltp)} from its rows"""
+    d = {}
+    for t in ("CE", "PE"):
+        for x in (o.get("rows") or {}).get(t) or []:
+            try:
+                d.setdefault(int(float(x["strike"])), [None, None])[0 if t == "CE" else 1] = x.get("ltp")
+            except Exception:
+                pass
+    ce = ((o.get("rows") or {}).get("CE") or [{}])[0].get("strike")
+    return {"atm": int(float(ce)) if ce is not None else None, "px": {k: tuple(v) for k, v in d.items()}}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="commodities.json")
@@ -862,7 +875,7 @@ def main():
         if sighist.market_open(now, "MCX"):
             for k, o in (oc["rows"] or {}).items():
                 it = next((x for x in items if x.get("key") == k), {})
-                sgh[k] = sighist.update(sgh.get(k), sighist.cat(o.get("signal"), o.get("strength") or it.get("strength"), "BUY", "SELL"), now, o.get("ref") or it.get("lp"))
+                sgh[k] = sighist.update(sgh.get(k), sighist.cat(o.get("signal"), o.get("strength") or it.get("strength"), "BUY", "SELL"), now, o.get("ref") or it.get("lp"), _opt_px(o))
     except Exception as e:
         print(f"NOTE: signal history: {e}")
     sig = ", ".join(f"{i['label']} {i['signal']}" for i in items if i["signal"] != "WAIT") or "none"
