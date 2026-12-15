@@ -534,3 +534,8 @@ document.addEventListener('click',function(e){var svg=e.target.closest&&e.target
     if(D.m==='h'){var d=Math.abs(X.v)>=1000?0:Math.abs(X.v)>=100?1:2;ud.h.push({v:+X.v.toFixed(d),t:X.t});if(ud.h.length>6)ud.h.shift()}else{if(ud.v.indexOf(X.t)<0)ud.v.push(X.t);if(ud.v.length>6)ud.v.shift()}
     udSave(k,ud);w.querySelector('.zcs').innerHTML=zdraw(k);return}
   xDraw(svg,X)});
+
+/* market open? NSE 9:15 am-3:30 pm, MCX 9:00 am-11:30 pm (11:55 pm Nov-Mar), Monday-Friday, India time */
+window.SMPmktOpen=function(mkt){var n=new Date(),i=new Date(n.getTime()+(330+n.getTimezoneOffset())*60000),d=i.getDay(),m=i.getMonth(),t=i.getHours()*60+i.getMinutes();
+  if(d===0||d===6)return false;if(mkt==='MCX')return t>=540&&t<=((m>=10||m<=2)?1435:1410);return t>=555&&t<=930};
+window.SMPclosedTxt=function(last){return 'MARKET CLOSED'+(last?'<br><span style="font-weight:500;opacity:.8">last: '+last.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()+'</span>':'')};

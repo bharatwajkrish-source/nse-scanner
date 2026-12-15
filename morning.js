@@ -13,7 +13,12 @@
     var MO={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11},ns=String(j.now_ist||'').match(/(\d+)\/(\d+)\/(\d+), (\d+):(\d+)/),nowM=ns?Date.UTC(+ns[3],+ns[2]-1,+ns[1],+ns[4],+ns[5]):null;
     function tl(x){var t=x.time||'';if(x.group==='India'&&/ 05:30$/.test(t))return ut>='09:15'&&ut<='15:30'?'live, read '+ut:'close';
       var q=t.match(/^(\d+) (\w+) (\d+):(\d+)$/);if(!q||nowM==null||MO[q[2]]==null)return t;
-      var tm=Date.UTC(+ns[3],MO[q[2]],+q[1],+q[3],+q[4]),d=(nowM-tm)/60000;if(d<0)d+=0;return d<=45?'live · '+q[3]+':'+q[4]:'closed · last '+t}
+      var tm=Date.UTC(+ns[3],MO[q[2]],+q[1],+q[3],+q[4]),d=(nowM-tm)/60000,wd=new Date(nowM).getUTCDay(),wk=wd>0&&wd<6,hm=q[3]+':'+q[4];
+      // Nifty / Bank Nifty from NSE's site: the reading time is when we asked, so go by NSE's trading hours (9:15-3:30 pm, Monday-Friday)
+      if(x.group==='India'&&x.label!=='GIFT Nifty'&&/^NSE website$/.test(x.symbol||''))return wk&&ut>='09:15'&&ut<='15:30'?'live · '+hm:'closed · market shut at 3:30 pm'+(wk&&ut>'15:30'?'':' (opens 9:15 am)');
+      // GIFT Nifty: live only while its price keeps changing (NSE's site lags 5-10 min); closed in its 3:40-4:35 pm break and 2:45-6:30 am
+      if(x.label==='GIFT Nifty'){var brk=(ut>='15:40'&&ut<'16:35')||(ut>='02:45'&&ut<'06:30');return !brk&&d<=20?'live · '+hm:'closed · last '+t}
+      return d<=45?'live · '+hm:'closed · last '+t}
     var it=(j.items||[]).filter(function(x){return (x.use||[]).indexOf(FOR)>-1});
     if(!it.length){el.innerHTML='<b>Morning view</b><div class="mut">No data yet. Run the "Morning view" workflow.</div>';return}
     var groups={},order=[];it.forEach(function(x){if(!groups[x.group]){groups[x.group]=[];order.push(x.group)}groups[x.group].push(x)});
