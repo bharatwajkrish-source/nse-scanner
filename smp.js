@@ -558,3 +558,21 @@ window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
             return '<div style="margin-left:14px;font-size:12px">↳ option '+fx(O.k)+' '+(q==='c'?'CE':'PE')+(O.from?' <span class="mut">(from '+O.from+')</span>':'')+': <b>'+fx(a0)+' → '+fx(a1)+'</b> <span style="color:'+(dd>=0?'#0a7a3d':'#c0392b')+';font-weight:700">('+(dd>=0?'+':'')+fx(dd)+(a0?', '+(dd>=0?'+':'')+(dd/a0*100).toFixed(0)+'%':'')+')</span>'+(O[q+'h']!=null&&O[q+'h']!==O[q+'l']?' <span class="mut">high '+fx(O[q+'h'])+' · low '+fx(O[q+'l'])+'</span>':'')+'</div>'}).join('')}
         return '<div style="padding:4px 0;border-top:1px dashed var(--bd)"><span class="mut" style="display:inline-block;min-width:92px">'+p[0]+' – '+en+'</span> '+chip(p[1],p[1])+mv+ol+'</div>'}).join('')+'</div></div>'});
   return '<b>Signal log today</b> <span class="mut" style="font-size:12px">· every change of the top box: × = how many times it came and how long in total; each line shows the time, and where the index (or futures, for MCX) was when that state started → when it ended</span>'+(any?h:'<div class="mut" style="margin-top:6px">Nothing yet today. The log starts with the first scan in market hours.</div>')};
+
+/* Initial Balance (IB): the high and low of the first hour (NSE 9:15-10:15, MCX 9:00-10:00).
+   After the first hour: inside = range-bound; a break above/below often runs to 1.5x and 2x the IB size. */
+window.SMPib=function(c,mkt){if(!c||!c.t||!c.t.length)return null;var a=mkt==='MCX'?'09:00':'09:15',b=mkt==='MCX'?'10:00':'10:15',h=-Infinity,l=Infinity,n=0;
+  for(var i=0;i<c.t.length;i++){var t=c.t[i];if(t>=a&&t<b&&c.h[i]!=null){h=Math.max(h,c.h[i]);l=Math.min(l,c.l[i]);n++}}
+  if(!n)return null;var last=null,lt='';for(var j=c.t.length-1;j>=0;j--)if(c.c[j]!=null){last=c.c[j];lt=c.t[j];break}
+  var done=lt>=b,r=h-l,up=null,dn=null;for(var k=0;k<c.t.length;k++){if(c.t[k]<b||c.c[k]==null)continue;if(up==null&&c.h[k]>h)up=c.t[k];if(dn==null&&c.l[k]<l)dn=c.t[k]}
+  var dh=Math.max.apply(null,c.h.filter(function(v){return v!=null})),dl=Math.min.apply(null,c.l.filter(function(v){return v!=null})),dr=dh-dl;
+  return {h:h,l:l,r:r,done:done,last:last,up:up,dn:dn,a:a,b:b,dr:dr,x15h:h+r*0.5,x15l:l-r*0.5,x2h:h+r,x2l:l-r}};
+window.SMPibLines=function(c,mkt){var I=SMPib(c,mkt);if(!I)return [];var L=[{y:I.h,n:'IB high',col:'#0369a1'},{y:I.l,n:'IB low',col:'#0369a1'}];
+  if(I.done&&I.last!=null){if(I.last>I.h||I.up)L.push({y:I.x15h,n:'IB 1.5x up',col:'#0ea5e9'},{y:I.x2h,n:'IB 2x up',col:'#0ea5e9'});if(I.last<I.l||I.dn)L.push({y:I.x15l,n:'IB 1.5x down',col:'#0ea5e9'},{y:I.x2l,n:'IB 2x down',col:'#0ea5e9'})}return L};
+window.SMPibTxt=function(c,mkt){var I=SMPib(c,mkt);if(!I)return 'starts at '+(mkt==='MCX'?'9:00':'9:15');var f=function(v){return Math.round(v).toLocaleString('en-IN')},
+  s=f(I.l)+' – '+f(I.h)+' ('+f(I.r)+' pts'+(I.done?'':', still forming till '+I.b)+')';if(!I.done)return s;
+  var w=I.last>I.h?'<b style="color:#0a7a3d">above IB high</b> — buyers in control'+(I.last>=I.x2h?', past 2x':I.last>=I.x15h?', past 1.5x (next 2x '+f(I.x2h)+')':' (next 1.5x '+f(I.x15h)+')'):
+    I.last<I.l?'<b style="color:#c0392b">below IB low</b> — sellers in control'+(I.last<=I.x2l?', past 2x':I.last<=I.x15l?', past 1.5x (next 2x '+f(I.x2l)+')':' (next 1.5x '+f(I.x15l)+')'):
+    '<b>inside IB</b>'+(I.up&&I.dn?' — broke both sides, back inside (choppy)':I.up?' — broke above at '+I.up+' but came back (failed break)':I.dn?' — broke below at '+I.dn+' but came back (failed break)':' — range-bound so far');
+  var out=I.last>I.h||I.last<I.l,ty=I.dr<=I.r*1.15?'range day so far':I.dr>=I.r*2?(out?'trend day':'wide swings on both sides'):'';
+  return s+' · now '+w+(I.up&&I.last>I.h?' (broke at '+I.up+')':'')+(I.dn&&I.last<I.l?' (broke at '+I.dn+')':'')+(ty?' · '+ty:'')};
