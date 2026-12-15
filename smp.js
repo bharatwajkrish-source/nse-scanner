@@ -1,3 +1,4 @@
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.SMPinstEv=e});
 /* SMP SCANNERS - app bar + bottom menu, shared by all pages */
 /* Deliver a picture made by a "Share image" button.
    Phone: the share menu (WhatsApp etc.).  PC: copy the picture (paste in WhatsApp with Ctrl+V) and also save it to Downloads,
@@ -241,6 +242,18 @@ window.SMPdeliver=function(png,name,title){
       P.map(function(p){return '<a href="'+p[0]+'"'+(p[0]===fp?' class="on"':'')+'>'+p[1]+'</a>'}).join('')+'</nav>'+(fp==='portfolio.html'?'':'<a class="smp-pf" href="portfolio.html">Portfolio</a>')+'<button type="button" class="smp-rf" title="Reload the whole page now (it also refreshes by itself every minute)">⟳ Refresh</button>';
     if(!document.getElementById('smp-pf-css')){var st=document.createElement('style');st.id='smp-pf-css';st.textContent='.smp-rf{flex:0 0 auto;width:auto;color:#fff;font-weight:700;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.2);border:0;cursor:pointer;white-space:nowrap;margin-left:6px}.smp-rf:active{background:rgba(255,255,255,.35)}.smp-pf{color:#fff;text-decoration:none;font-weight:700;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.2);white-space:nowrap}@media (min-width:820px){.smp-pf{display:none}}';document.head.appendChild(st)}
     document.body.insertBefore(bar,document.body.firstChild);
+    // "Install app" strip under the top bar (not shown inside the installed app, or for 7 days after ✕)
+    (function(){var inApp=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;var hid=0;try{hid=+localStorage.getItem('smp-inst-hide')||0}catch(e){}
+      if(inApp||Date.now()-hid<7*864e5)return;
+      var d=document.createElement('div');d.className='smp-inst';d.innerHTML='<span>📲 Install <b>SMP SCANNERS</b> as an app on this device</span><button type="button" class="ib">Install app</button><button type="button" class="ix" title="Hide for 7 days">✕</button>';
+      var st=document.createElement('style');st.textContent='.smp-inst{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 12px 0;padding:8px 12px;border-radius:12px;background:#e8f0fe;border:1px solid #bcd0f7;font-size:13px}.smp-inst span{flex:1 1 200px}.smp-inst .ib{background:#1e4fd6;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;width:auto}.smp-inst .ix{background:none;border:0;font-size:16px;cursor:pointer;color:#5e6b82;width:auto;padding:4px 6px}.smp-inst .help{flex-basis:100%;color:#13203b}';document.head.appendChild(st);
+      bar.parentNode.insertBefore(d,bar.nextSibling);
+      d.querySelector('.ix').onclick=function(){try{localStorage.setItem('smp-inst-hide',Date.now())}catch(e){}d.remove()};
+      d.querySelector('.ib').onclick=function(){var ev=window.SMPinstEv;
+        if(ev){ev.prompt();(ev.userChoice||Promise.resolve()).then(function(r){if(r&&r.outcome==='accepted')d.remove()});window.SMPinstEv=null;return}
+        var ios=/iphone|ipad|ipod/i.test(navigator.userAgent),h=d.querySelector('.help')||d.appendChild(document.createElement('div'));h.className='help';
+        h.innerHTML=ios?'On iPhone / iPad (Safari): tap the <b>Share</b> button ⬆ at the bottom, then <b>Add to Home Screen</b>.':'In Chrome: tap the <b>⋮ menu</b> (top right) → <b>Install app</b> or <b>Add to Home screen</b> → <b>Install</b>. On a PC: click the install icon ⊕ at the right end of the address bar.'};
+      window.addEventListener('appinstalled',function(){d.remove()})})();
     var rf=bar.querySelector('.smp-rf');if(rf)rf.onclick=function(){rf.textContent='⟳ …';   // fetch the newest app files first (phones keep copies for a while), then reload
       var u=[location.href,'smp.js','smp.css','morning.js'],sw=navigator.serviceWorker;
       Promise.all(u.map(function(x){return fetch(x,{cache:'reload'}).catch(function(){})})).then(function(){return sw&&sw.getRegistration?sw.getRegistration().then(function(r){return r&&r.update()}):null}).catch(function(){}).then(function(){location.reload()})};
