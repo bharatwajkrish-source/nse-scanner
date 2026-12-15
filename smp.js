@@ -161,13 +161,18 @@ function optClk(a){var t=Date.parse(a),now=new Date(),ist=new Date(now.getTime()
 setInterval(function(){if(document.hidden)return;document.querySelectorAll('.optclk').forEach(function(e){e.innerHTML=optClk(e.dataset.asof)})},1000);
 function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta[key];
   if(!m||!m.strikes||!m.strikes.length)return '<div class="mut">Option chart appears once the Live charts job is running'+(A.mkt==='MCX'?' (MCX hours)':' (market hours)')+'.</div>';
-  var SV=SMPOPT.saved[key]||null,S=SMPOPT.sel[key]||SV||{},st=S.k&&m.strikes.indexOf(S.k)>-1?S.k:(m.strikes.indexOf(m.atm)>-1?m.atm:m.strikes[Math.floor(m.strikes.length/2)]),ty=S.t||A.def||'CE',c=D.c[key+'|'+ty+'|'+st];
+  var vol=function(t,k){var x=D.c[key+'|'+t+'|'+k];return x&&x.v?x.v.reduce(function(a,b){return a+(+b||0)},0):0};
+  var SV=SMPOPT.saved[key]||null,S=SMPOPT.sel[key]||SV||{},ty=S.t||A.def||'CE',
+    busiest=function(){var b=null,bv=0;m.strikes.forEach(function(k){var v=vol(ty,k);if(v>bv){bv=v;b=k}});return b},
+    st=S.k&&m.strikes.indexOf(S.k)>-1?S.k:(A.mkt==='MCX'&&vol(ty,m.atm)<100&&busiest())||(m.strikes.indexOf(m.atm)>-1?m.atm:m.strikes[Math.floor(m.strikes.length/2)]),c=D.c[key+'|'+ty+'|'+st];
   SMPOPT.sel[key]={k:st,t:ty};var miss=SV&&SV.k&&m.strikes.indexOf(SV.k)<0,isSv=SV&&SV.k===st&&SV.t===ty;
   var fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})},
-    opts=m.strikes.map(function(k){return '<option value="'+k+'"'+(k===st?' selected':'')+'>'+fm(k)+(k===m.atm?' (ATM)':'')+'</option>'}).join(''),
+    opts=m.strikes.map(function(k){var v=A.mkt==='MCX'?vol(ty,k):null;return '<option value="'+k+'"'+(k===st?' selected':'')+'>'+fm(k)+(k===m.atm?' (ATM)':'')+(v!=null?' · '+v.toLocaleString('en-IN')+' traded':'')+'</option>'}).join(''),
     btn=function(t){return '<button type="button" data-optt="'+t+'" data-optk="'+key+'" style="padding:3px 12px;border-radius:8px;border:1.5px solid '+(t==='CE'?'#0a7a3d':'#c0392b')+';background:'+(ty===t?(t==='CE'?'#e3f6ea':'#fde8e7'):'#fff')+';font-weight:'+(ty===t?'700':'500')+'">'+(t==='CE'?'Call (CE)':'Put (PE)')+'</button>'};
   var h='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>'+(A.name||key)+' option chart</b><select data-optk="'+key+'" style="padding:3px 6px">'+opts+'</select>'+btn('CE')+btn('PE')+(SV?'<span style="font-size:12px;color:#0a7a3d;font-weight:600">📌 Saved: '+Number(SV.k).toLocaleString('en-IN')+' '+SV.t+'</span><button type="button" data-optclr="'+key+'" style="padding:3px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:12px">Clear</button>':'')+(miss?'<span style="font-size:11px;color:#b45309">(saved strike is outside today\'s 10 strikes, showing nearest to price)</span>':'')+'<span class="mut" style="font-size:11px">3-minute candles · '+optAge(D.asof)+(m.expiry?' · expiry '+m.expiry:'')+'</span></div>';
   if(!c||!c.t||c.t.length<2)return h+'<div class="mut" style="margin-top:6px">No trades in this option yet today.</div>';
+  var tv=vol(ty,st),nm=0;for(var i=1;i<c.c.length;i++)if(c.c[i]!==c.c[i-1])nm++;
+  if(A.mkt==='MCX'&&(tv<50||nm<10))h+='<div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:#fff7e6;border:1px solid #f5c26b;font-size:12px;color:#8a4b00"><b>Thin trading:</b> only '+tv.toLocaleString('en-IN')+' contracts traded today and the price changed '+nm+' times, so this chart is mostly flat lines. Pick a strike with more "traded" in the list, or follow the futures chart above, which moves every minute.</div>';
   var lt=c.c[c.c.length-1],o0=c.o[0],ch=(lt/o0-1)*100;
   h+='<div style="margin-top:4px;font-size:13px">LTP <b>'+fm(lt)+'</b> <span class="'+(ch>=0?'up':'dn')+'">'+(ch>=0?'+':'')+ch.toFixed(1)+'% since open</span> · high '+fm(Math.max.apply(null,c.h))+' · low '+fm(Math.min.apply(null,c.l))+'</div>';
   if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+=SMPoptStrengthHtml(R,ty,false,A.undName)}
