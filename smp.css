@@ -72,8 +72,8 @@ button:hover{border-color:#c9d3e4;background:var(--soft)}
 @media (min-width:820px){button{min-height:36px}input,select{min-height:38px !important;font-size:15px !important}}
 /* "Share image" buttons: small, on the right, out of the way */
 .smp-img{display:flex !important;justify-content:flex-end;margin:6px 0 2px;border:0 !important;padding:0 !important;background:none !important}
-.smp-img button,#mvimg,#mvan,#mvanimg,.sumbox button{flex:0 0 auto !important;width:auto !important;min-height:30px !important;padding:4px 12px !important;font-size:13px !important;color:var(--pri) !important;background:var(--pri-soft) !important;border:1px solid transparent !important;border-radius:999px !important}
-.smp-img button:hover,#mvimg:hover,#mvan:hover,.sumbox button:hover{border-color:var(--pri) !important}
+.smp-img button,.buyers .smp-share,#mvimg,#mvan,#mvanimg,.sumbox button{flex:0 0 auto !important;width:auto !important;min-height:30px !important;padding:4px 12px !important;font-size:13px !important;color:var(--pri) !important;background:var(--pri-soft) !important;border:1px solid transparent !important;border-radius:999px !important}
+.smp-img button:hover,.buyers .smp-share:hover,#mvimg:hover,#mvan:hover,.sumbox button:hover{border-color:var(--pri) !important}
 /* inputs */
 input,select{background:var(--card) !important;border:1px solid #d6deea !important;color:var(--fg)}
 input:focus,select:focus{border-color:var(--pri) !important;outline:3px solid var(--pri-soft) !important;outline-offset:0}

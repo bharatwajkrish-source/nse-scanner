@@ -744,7 +744,7 @@ def main():
     out["buyers_hist"] = {}
     try:      # buyers vs sellers: Nifty 50 breadth and heavyweights, read once for both indices
         import strength
-        brd = strength.nse_breadth()
+        brd = strength.nse_breadth({"Authorization": f"{app_id}:{token}"} if app_id and token else None)
     except Exception as e:
         print(f"NOTE: buyers vs sellers skipped ({e})")
         strength, brd = None, None
@@ -756,7 +756,7 @@ def main():
                 try:      # buyers vs sellers for this index (each measure is optional)
                     hdr, fut = {"Authorization": f"{app_id}:{token}"}, front_future(cfg, now)
                     parts = dict(vol=strength.vol_futures(fut, hdr, now), oi=strength.oi_read(ALL_ROWS.get(key) or [], r.get("spot")),
-                                 book=strength.book(fut, hdr), breadth=brd and {k: brd[k] for k in ("up", "down", "pct")},
+                                 book=strength.book(fut, hdr), breadth=brd and brd.get("pct") is not None and {k: brd[k] for k in ("up", "down", "pct")} or None,
                                  heavy=brd and brd.get("heavy"))
                     r["buyers"], out["buyers_hist"][key] = strength.build(parts, sth_old.get(key), now)
                     print(f"{key}: buyer strength {r['buyers'].get('score')} ({r['buyers'].get('label')})")

@@ -43,6 +43,20 @@ window.SMPpad=function(c,s0,s1){if(!c||!c.t||c.t.length<2||!/^\d\d:\d\d$/.test(c
   Object.keys(c).forEach(function(k){if(!(k in out))out[k]=c[k]});return out};
 /* "Buyers vs sellers" box (Options page for Nifty / Sensex, MCX options page for gold / silver).
    B = the scan's block {score, label, time, vol, breadth, oi, heavy, book}; H = today's history {pts:[[time, score]]}. */
+window.SMPBY={};
+/* share image of one Buyers vs sellers box */
+window.SMPbuyersShare=function(k){var A=SMPBY[k];if(!A)return;var B=A.B,s=B.score,W=900,P=36,cv=document.createElement('canvas'),c=cv.getContext('2d'),col=s>=55?'#0a7a3d':s<=45?'#c0392b':'#b7791f';
+  var tmp=document.createElement('div');tmp.innerHTML=A.html;var lines=[...tmp.querySelectorAll('.byl')].map(function(e){return e.textContent.replace(/^• /,'')}),read=(tmp.querySelector('.byr')||{}).textContent||'';
+  c.font='20px sans-serif';var wrap=function(t,w){var o=[],cur='';t.split(' ').forEach(function(x){var tr=cur?cur+' '+x:x;if(c.measureText(tr).width>w&&cur){o.push(cur);cur=x}else cur=tr});if(cur)o.push(cur);return o};
+  c.font='bold 21px sans-serif';var rl=wrap(read,W-2*P);c.font='19px sans-serif';var ll=[];lines.forEach(function(t){wrap('• '+t,W-2*P).forEach(function(z){ll.push(z)})});
+  var H=P+60+46+rl.length*28+12+ll.length*27+(A.H&&A.H.pts&&A.H.pts.length>1?120:0)+50;cv.width=W;cv.height=H;c.fillStyle='#fff';c.fillRect(0,0,W,H);c.fillStyle='#1e4fd6';c.fillRect(0,0,W,6);
+  c.fillStyle='#13203b';c.font='bold 28px sans-serif';c.fillText('Buyers vs sellers'+(A.name?' · '+A.name:''),P,P+24);c.fillStyle='#5e6b82';c.font='16px sans-serif';c.fillText('Updated '+(B.time||'')+' · SMP SCANNERS',P,P+50);
+  var y=P+72,bw=W-2*P-260,g=c.createLinearGradient(P,0,P+bw,0);g.addColorStop(0,'#f3c1bc');g.addColorStop(.5,'#f5e6b8');g.addColorStop(1,'#bfe5cc');c.fillStyle=g;c.fillRect(P,y,bw,16);c.fillStyle=col;c.fillRect(P+bw*s/100-3,y-5,6,26);
+  c.font='bold 24px sans-serif';c.fillText(s+' · '+B.label,P+bw+16,y+16);y+=46;
+  c.fillStyle='#13203b';c.font='bold 21px sans-serif';rl.forEach(function(t){c.fillText(t,P,y);y+=28});y+=12;c.font='19px sans-serif';ll.forEach(function(t){c.fillText(t,P,y);y+=27});
+  var pts=A.H&&A.H.pts||[];if(pts.length>1){var gh=90,gw=W-2*P,X=function(i){return P+i/(pts.length-1)*gw},Y=function(v){return y+gh-v/100*gh};c.strokeStyle='#bbb';c.setLineDash([4,4]);c.beginPath();c.moveTo(P,Y(50));c.lineTo(P+gw,Y(50));c.stroke();c.setLineDash([]);c.strokeStyle=col;c.lineWidth=3;c.beginPath();pts.forEach(function(p,i){i?c.lineTo(X(i),Y(p[1])):c.moveTo(X(i),Y(p[1]))});c.stroke();c.fillStyle='#888';c.font='14px sans-serif';c.fillText(pts[0][0],P,y+gh+18);c.textAlign='right';c.fillText(pts[pts.length-1][0],P+gw,y+gh+18);c.textAlign='left';y+=gh+30}
+  c.fillStyle='#888';c.font='14px sans-serif';c.fillText('0 = sellers in full control, 100 = buyers in full control. Not advice.',P,H-18);
+  cv.toBlob(function(b){if(b&&window.SMPdeliver)SMPdeliver(b,'smp-buyers.png','Buyers vs sellers')},'image/png')};
 window.SMPbuyers=function(B,H,name){if(!B||B.score==null)return'';var s=B.score,col=s>=55?'#0a7a3d':s<=45?'#c0392b':'#b7791f',
   fm=function(v,d){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d==null?0:d})},L=[];
   if(B.vol)L.push('<b>Volume</b> (last 30 min): buying '+B.vol.pct+'% / selling '+fm(100-B.vol.pct,1)+'%'+(B.vol.day!=null?' · whole day '+B.vol.day+'% buying':''));
@@ -55,10 +69,12 @@ window.SMPbuyers=function(B,H,name){if(!B||B.score==null)return'';var s=B.score,
     var W=300,Hh=70,n=pts.length,X=function(i){return n<2?0:i/(n-1)*W},Y=function(v){return Hh-v/100*Hh};
     sp='<svg viewBox="0 0 '+W+' '+(Hh+12)+'" style="width:100%;max-width:420px;height:auto;display:block;margin-top:4px"><line x1="0" x2="'+W+'" y1="'+Y(50)+'" y2="'+Y(50)+'" stroke="#8884" stroke-dasharray="3 3"/><polyline fill="none" stroke="'+col+'" stroke-width="2" points="'+pts.map(function(p,i){return X(i).toFixed(1)+','+Y(p[1]).toFixed(1)}).join(' ')+'"/><text x="0" y="'+(Hh+11)+'" font-size="9" fill="#888">'+pts[0][0]+'</text><text x="'+W+'" y="'+(Hh+11)+'" font-size="9" fill="#888" text-anchor="end">'+pts[n-1][0]+'</text></svg>'}
   var read=s>=65?'Buyers are clearly stronger'+trend+': dips are likely to be bought, so rising candles are more likely while this holds.':s>=55?'Buyers have a small edge'+trend+': a gentle up-move is more likely, but it can turn quickly.':s>45?'Buyers and sellers are balanced'+trend+': expect sideways candles; wait for a clear side.':s>35?'Sellers have a small edge'+trend+': rallies may fade.':'Sellers are clearly stronger'+trend+': rises are likely to be sold, so falling candles are more likely while this holds.';
-  return '<div class="buyers" style="margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap"><b>Buyers vs sellers'+(name?' · '+name:'')+'</b><span class="mut" style="font-size:11px">updated '+(B.time||'')+'</span></div>'+
+  var key='b'+String(name||'').replace(/\W/g,'');
+  var out='<div class="buyers" style="margin:8px 0;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>Buyers vs sellers'+(name?' · '+name:'')+'</b><span style="display:flex;align-items:center;gap:8px"><span class="mut" style="font-size:11px">updated '+(B.time||'')+'</span><button type="button" class="smp-share" onclick="SMPbuyersShare(\''+key+'\')">📷 Share image</button></span></div>'+
     '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><div style="flex:1;height:12px;border-radius:6px;background:linear-gradient(90deg,#f3c1bc,#f5e6b8,#bfe5cc);position:relative"><div style="position:absolute;left:calc('+s+'% - 2px);top:-3px;width:4px;height:18px;border-radius:2px;background:'+col+'"></div></div><b style="color:'+col+';white-space:nowrap">'+s+' · '+B.label+'</b></div>'+
-    '<div style="margin-top:6px;font-weight:600">'+read+'</div>'+L.map(function(x){return '<div style="margin-top:3px">• '+x+'</div>'}).join('')+sp+
-    '<div class="mut" style="font-size:11px;margin-top:4px">0 = sellers in full control, 100 = buyers in full control, 50 = balanced. Shows who is pushing now, not a promise of the next candle.</div></div>'};
+    '<div class="byr" style="margin-top:6px;font-weight:600">'+read+'</div>'+L.map(function(x){return '<div class="byl" style="margin-top:3px">• '+x+'</div>'}).join('')+sp+
+    '<div class="mut" style="font-size:11px;margin-top:4px">0 = sellers in full control, 100 = buyers in full control, 50 = balanced. Shows who is pushing now, not a promise of the next candle.</div></div>';
+  SMPBY[key]={B:B,H:H,name:name,html:out};return out};
 /* colour class for a top box: sideways wins (brown), then BUY / CE green, SELL / PE red, otherwise WAIT orange */
 window.SMPsig=function(sig,side){sig=String(sig||'WAIT').toUpperCase();return side?'sg-side':sig==='BUY'||sig==='CE'?'sg-buy':sig==='SELL'||sig==='PE'?'sg-sell':'sg-wait'};
 /* words in a top box: the call, its strength and how many of the 5 checks agree; sideways on its own line */

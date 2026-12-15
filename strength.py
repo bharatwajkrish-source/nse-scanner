@@ -110,8 +110,40 @@ def oi_read(rows, spot):
         return None
 
 
-def nse_breadth():
-    """Nifty 50 advances / declines and the 10 heavyweights, from NSE's public website."""
+def _breadth_fallback(ss, hdr):
+    """When NSE's stock list is refused: advances / declines from NSE's index list, heavyweights from Fyers quotes."""
+    out = {}
+    try:
+        j = ss.get("https://www.nseindia.com/api/allIndices", headers=NSE_HD, timeout=20).json()
+        r = next((x for x in (j.get("data") or []) if str(x.get("index", "")).upper() == "NIFTY 50"), None)
+        if r and r.get("advances") not in (None, "") and r.get("declines") not in (None, ""):
+            up, dn = int(float(r["advances"])), int(float(r["declines"]))
+            if up + dn:
+                out.update(up=up, down=dn, pct=round(up / (up + dn) * 100, 1))
+    except Exception as e:
+        print(f"NOTE: NSE index list not read ({str(e)[:80]})")
+    if hdr:
+        try:
+            q = requests.get(f"{FY}/quotes", headers=hdr, timeout=20,
+                             params={"symbols": ",".join(f"NSE:{s}-EQ" for s in HEAVY)}).json()
+            hv = []
+            for d in q.get("d") or []:
+                v = d.get("v") or {}
+                sym = str(d.get("n", "")).replace("NSE:", "").replace("-EQ", "")
+                if v.get("chp") is not None:
+                    hv.append((sym, round(float(v["chp"]), 2)))
+            if hv:
+                hu = sum(1 for _, v in hv if v > 0)
+                out["heavy"] = dict(up=hu, down=sum(1 for _, v in hv if v < 0), n=len(hv), list=hv,
+                                    pct=round(hu / len(hv) * 100, 1), avg=round(sum(v for _, v in hv) / len(hv), 2))
+        except Exception as e:
+            print(f"NOTE: heavyweight quotes not read ({str(e)[:80]})")
+    return out or None
+
+
+def nse_breadth(hdr=None):
+    """Nifty 50 advances / declines and the 10 heavyweights, from NSE's public website (Fyers quotes as a fallback)."""
+    ss = None
     try:
         ss = requests.Session()
         ss.get(NSE_HOME, headers=NSE_HD, timeout=20)
@@ -127,10 +159,18 @@ def nse_breadth():
             hu = sum(1 for _, v in hv if v > 0)
             out["heavy"] = dict(up=hu, down=sum(1 for _, v in hv if v < 0), n=len(hv), list=hv,
                                 pct=round(hu / len(hv) * 100, 1), avg=round(sum(v for _, v in hv) / len(hv), 2))
-        return out if out["pct"] is not None else None
+        if out["pct"] is not None:
+            return out
     except Exception as e:
-        print(f"NOTE: Nifty breadth not read from NSE ({str(e)[:80]})")
-        return None
+        print(f"NOTE: Nifty breadth not read from NSE stock list ({str(e)[:80]})")
+    try:
+        if ss is None:
+            ss = requests.Session()
+            ss.get(NSE_HOME, headers=NSE_HD, timeout=20)
+        return _breadth_fallback(ss, hdr)
+    except Exception as e:
+        print(f"NOTE: breadth fallback failed ({str(e)[:80]})")
+        return _breadth_fallback(requests.Session(), hdr) if hdr else None
 
 
 def score(parts):
