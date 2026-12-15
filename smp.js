@@ -171,7 +171,7 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   var lt=c.c[c.c.length-1],o0=c.o[0],ch=(lt/o0-1)*100;
   h+='<div style="margin-top:4px;font-size:13px">LTP <b>'+fm(lt)+'</b> <span class="'+(ch>=0?'up':'dn')+'">'+(ch>=0?'+':'')+ch.toFixed(1)+'% since open</span> · high '+fm(Math.max.apply(null,c.h))+' · low '+fm(Math.min.apply(null,c.l))+'</div>';
   if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+=SMPoptStrengthHtml(R,ty,false,A.undName)}
-  var lv=[{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}];
+  var lv=[{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}];
   return h+SMPchart(c,lv,[],'opt:'+key+ty+st)}
 window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
 // every 30 seconds: fresh option candles, redrawn in place (the rest of the page keeps its own 1-minute refresh)
@@ -180,7 +180,7 @@ document.addEventListener('change',function(e){var k=e.target&&e.target.dataset&
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optt]');if(!b)return;var k=b.dataset.optk;SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{t:b.dataset.optt});SMPOPT.saved[k]=Object.assign({},SMPOPT.sel[k]);optSave();var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
-  var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,wide=(window.innerWidth||800)>=1100,W=nar?400:wide?980:640,Hh=Math.max(window.SMPCOMPACT?(nar?330:wide?340:250):(nar?460:wide?430:330),NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
+  var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,wide=(window.innerWidth||800)>=1100,W=nar?400:wide?980:640,Hh=Math.max(window.SMPCOMPACT?(nar?330:wide?340:250):(nar?460:wide?430:330),NL*GAP+44),ML=4,MR=(nar?146:136)+(LV.some(function(l){return l.sfx})?(nar?52:46):0),MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
   var HH=c.h.filter(function(v){return v!=null}),LL=c.l.filter(function(v){return v!=null});if(!HH.length)return'';var cmx=Math.max.apply(null,HH),cmn=Math.min.apply(null,LL),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
   var mx=Math.max.apply(null,[cmx].concat(near)),mn=Math.min.apply(null,[cmn].concat(near)),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
   var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto">';
@@ -188,9 +188,9 @@ window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var step=Math.max(1,Math.round(n/(nar?4:6)));c.t.forEach(function(t,i){var x=ML+i*pw+pw/2;if(i%step===0&&i>0&&i<n-step/2)s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#8882" stroke-width="0.5"/><text x="'+x+'" y="'+(Hh-6)+'" font-size="11" text-anchor="middle" fill="#888">'+t+'</text>'});
   c.t.forEach(function(t,i){if(c.c[i]==null||c.o[i]==null||c.h[i]==null||c.l[i]==null)return;var x=ML+i*pw+pw/2,cl=c.c[i]>=c.o[i]?'cu':'cd';
     s+='<line x1="'+x+'" x2="'+x+'" y1="'+Y(c.h[i])+'" y2="'+Y(c.l[i])+'" class="'+cl+'"/><rect x="'+(x-pw*0.35)+'" width="'+(pw*0.7)+'" y="'+Y(Math.max(c.o[i],c.c[i]))+'" height="'+Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))+'" class="'+cl+'"/>'});
-  var L=LV.map(function(l){return {n:l.n,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
+  var L=LV.map(function(l){return {n:l.n,sfx:l.sfx,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
   SMPspread(L,MT+6,Hh-MB-2,GAP);
-  L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+'</text>'});
+  L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+(l.sfx||'')+'</text>'});
   // trade symbols: yellow ▲ buy / call, red ▼ sell / put, purple ◆ exit, each with its words beside it
   var mi=[];(marks||[]).forEach(function(m){var i=SMPmarkIdx(c.t,m.t);if(i<0)return;var x=ML+i*pw+pw/2;mi.push({x:x,y:m.k==='buy'?Y(c.l[i]):m.k==='sell'?Y(c.h[i]):Y(c.c[i]),k:m.k,l:m.l||''})});
   s+=SMPmarkSvg(mi,FS,2,W-MR-2,MT,Hh-MB);
