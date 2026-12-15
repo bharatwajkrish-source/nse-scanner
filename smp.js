@@ -559,7 +559,7 @@ window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
       if(L&&L[1]===st){if(p[3]!=null)L[3]=L[3]==null?p[3]:Math.max(L[3],p[3]);if(p[4]!=null)L[4]=L[4]==null?p[4]:Math.min(L[4],p[4]);
         var a=L[5],b=p[5];if(a&&b&&a.k===b.k){['c','p'].forEach(function(q){if(b[q+'1']!=null)a[q+'1']=b[q+'1'];if(b[q+'h']!=null)a[q+'h']=Math.max(a[q+'h']==null?-1e18:a[q+'h'],b[q+'h']);if(b[q+'l']!=null)a[q+'l']=Math.min(a[q+'l']==null?1e18:a[q+'l'],b[q+'l']);if(a[q+'0']==null&&b[q+'0']!=null)a[q+'0']=b[q+'0']})}else if(!a&&b)L[5]=JSON.parse(JSON.stringify(b));}
       else{var c=JSON.parse(JSON.stringify(p));c[1]=st;P.push(c)}});return {date:x.date,pts:P,last:x.last,lp:x.lp}};
-  H=H||{};var H2={};Object.keys(H).forEach(function(k){H2[k]=strongOnly(H[k])});H=H2;
+  H=H||{};var H0=H,H2={};Object.keys(H).forEach(function(k){H2[k]=strongOnly(H[k])});H=H2;
   var ST=SW?[upW+' strong',upW+' weak',dnW+' strong',dnW+' weak','WAIT']:[upW+' strong',dnW+' strong','WAIT'],
     COL={};COL[upW+' strong']=['#0a7a3d','#fff'];COL[upW+' weak']=['#d7f3e1','#0a5c2f'];COL[dnW+' strong']=['#c0392b','#fff'];COL[dnW+' weak']=['#fde2df','#9b2c20'];COL.WAIT=['#fff1dc','#9a4f00'];
   var mn=function(a){var p=String(a).split(':');return (+p[0])*60+(+p[1])},du=function(m){return m>=60?Math.floor(m/60)+' h'+(m%60?' '+(m%60)+' min':''):m+' min'},
@@ -575,7 +575,11 @@ window.SMPsigLogHtml=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';
           ol=sides.map(function(q){var a0=O[q+'0'],a1=O[q+'1'];if(a0==null||a1==null)return '';var dd=a1-a0;
             return '<div style="margin-left:14px;font-size:12px">↳ option '+fx(O.k)+' '+(q==='c'?'CE':'PE')+(O.from?' <span class="mut">(from '+O.from+')</span>':'')+': <b>'+fx(a0)+' → '+fx(a1)+'</b> <span style="color:'+(dd>=0?'#0a7a3d':'#c0392b')+';font-weight:700">('+(dd>=0?'+':'')+fx(dd)+(a0?', '+(dd>=0?'+':'')+(dd/a0*100).toFixed(0)+'%':'')+')</span>'+(O[q+'h']!=null&&O[q+'h']!==O[q+'l']?' <span class="mut">high '+fx(O[q+'h'])+' · low '+fx(O[q+'l'])+'</span>':'')+'</div>'}).join('')}
         return '<div style="padding:4px 0;border-top:1px dashed var(--bd)"><span class="mut" style="display:inline-block;min-width:92px">'+p[0]+' – '+en+'</span> '+chip(p[1],p[1])+mv+ol+'</div>'}).join('')+'</div></div>'});
-  return '<label style="float:right;font-size:12px;cursor:pointer"><input type="checkbox" style="width:16px;height:16px;min-height:0;padding:0;margin:0 4px 0 0;vertical-align:middle" data-slweak'+(SW?' checked':'')+'> show weak too</label><b>Signal log today</b>'+(SW?'':' <span class="mut" style="font-size:12px">(strong only: weak counts as WAIT)</span>')+' <span class="mut" style="font-size:12px">· every change of the top box: × = how many times it came and how long in total; each line shows the time, and where the index (or futures, for MCX) was when that state started → when it ended</span>'+(any?h:'<div class="mut" style="margin-top:6px">Nothing yet today. The log starts with the first scan in market hours.</div>')};
+  var TBL=window.SMPsigTable?SMPsigTable(H0,keys,upW,dnW):'';
+  return '<b>Signal log today</b> <span class="mut" style="font-size:12px">· every CALL/BUY and PUT/SELL period (strong and weak), with the option strike, points moved and the high–low while it lasted</span>'+TBL+
+    '<details style="margin-top:8px"'+(window.__sltl?' open':'')+' ontoggle="window.__sltl=this.open"><summary style="cursor:pointer;font-weight:600">Full timeline with WAIT periods and counts</summary>'+
+    '<label style="display:block;font-size:12px;cursor:pointer;margin:6px 0"><input type="checkbox" style="width:16px;height:16px;min-height:0;padding:0;margin:0 4px 0 0;vertical-align:middle" data-slweak'+(SW?' checked':'')+'> show weak too'+(SW?'':' (now: strong only, weak counts as WAIT)')+'</label>'+
+    (any?h:'<div class="mut" style="margin-top:6px">Nothing yet today. The log starts with the first scan in market hours.</div>')+'</details>'};
 
 /* Initial Balance (IB): the high and low of the first hour (NSE 9:15-10:15, MCX 9:00-10:00).
    After the first hour: inside = range-bound; a break above/below often runs to 1.5x and 2x the IB size. */
@@ -612,3 +616,23 @@ window.SMPline=function(a){var f=function(v){return v==null?'-':Math.round(v).to
     P.push(L[1]+' since '+L[0]+(d!=null?' (<span class="'+(d>=0?'up':'dn')+'">'+(d>=0?'+':'')+f(d)+' pts</span>)':''))}
   var adv=sg==='WAIT'?'no trade now':!I||!I.done?'first hour: keep size small':((sg===a.up&&px>I.h)||(sg===a.dn&&px<I.l))?(strong?'trend with the break: good setup':'with the break, but weak'):((sg===a.up&&px<I.l)||(sg===a.dn&&px>I.h))?'against the IB break: avoid':'inside IB: range trade, small size';
   return '<div style="margin:2px 0 8px;padding:6px 10px;background:#f6f8fc;border:1px solid var(--bd);border-radius:10px;font-size:13px;line-height:1.5"><b>In one line:</b> '+P.join(' · ')+' → <b>'+adv+'</b></div>'};
+
+/* Signal log as one table (for sharing): every CALL/BUY and PUT/SELL period of today, strong and weak, WAIT left out */
+window.SMPsigTable=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';H=H||{};
+  var fx=function(v){return v==null?'-':Number(v).toLocaleString('en-IN',{maximumFractionDigits:Math.abs(v)>=1000?0:1})},
+    sg=function(d){return d==null?'':'<b class="'+(d>=0?'up':'dn')+'">'+(d>=0?'+':'')+fx(d)+'</b>'},
+    mn=function(a){var p=String(a).split(':');return (+p[0])*60+(+p[1])},
+    COL={};COL[upW+' strong']=['#0a7a3d','#fff'];COL[upW+' weak']=['#d7f3e1','#0a5c2f'];COL[dnW+' strong']=['#c0392b','#fff'];COL[dnW+' weak']=['#fde2df','#9b2c20'],
+    rows=[],tot={};
+  keys.forEach(function(kl){var x=H[kl[0]];if(!x||!x.pts)return;var P=x.pts;
+    P.forEach(function(p,i){if(p[1]==='WAIT')return;var nx=P[i+1],en=nx?nx[0]:(x.last||''),a=p[2],b=nx?nx[2]:x.lp,d=(a!=null&&b!=null)?b-a:null,
+      up=/^(CALL|BUY)/.test(p[1]),O=p[5],q=up?'c':'p',o0=O&&O[q+'0'],o1=O&&O[q+'1'],od=(o0!=null&&o1!=null)?o1-o0:null,c=COL[p[1]]||['#eee','#333'],dur=Math.max(0,mn(en)-mn(p[0]));
+      var t=tot[p[1]]=tot[p[1]]||{n:0,pts:0,opt:0};t.n++;if(d!=null)t.pts+=up?d:-d;if(od!=null)t.opt+=od;
+      rows.push('<tr><td style="text-align:left"><b>'+kl[1]+'</b></td><td><span style="display:inline-block;padding:1px 6px;border-radius:5px;background:'+c[0]+';color:'+c[1]+';font-weight:700;white-space:nowrap">'+p[1]+'</span></td>'+
+        '<td style="white-space:nowrap">'+p[0]+'–'+en+' <span class="mut">('+dur+'m)</span></td>'+
+        '<td style="white-space:nowrap">'+(O&&O.k!=null?fx(O.k)+' '+(up?'CE':'PE')+(o0!=null?'<br><span class="mut">'+fx(o0)+' → '+fx(o1)+'</span>':''):'-')+'</td>'+
+        '<td style="white-space:nowrap">'+(a!=null?fx(a)+' → '+fx(b)+'<br><b class="'+((up?d:-d)>=0?'up':'dn')+'">'+(d>=0?'+':'')+fx(d)+' pts</b>':'-')+(od!=null?'<br><span class="mut">option </span>'+sg(od):'')+'</td>'+
+        '<td style="white-space:nowrap">'+(p[3]!=null?fx(p[3])+' – '+fx(p[4]):'-')+'</td></tr>')})});
+  if(!rows.length)return '<div class="mut" style="margin:6px 0">No CALL/BUY or PUT/SELL period yet today.</div>';
+  var sum=Object.keys(tot).map(function(k){var t=tot[k];return k+': '+t.n+'× · '+(t.pts>=0?'+':'')+fx(t.pts)+' pts in its direction'+(t.opt?' · option '+(t.opt>=0?'+':'')+fx(t.opt):'')}).join(' &nbsp;|&nbsp; ');
+  return '<div class="tw"><table data-share-title="Signal log today ('+new Date().toLocaleDateString('en-IN')+')"><thead><tr><th style="text-align:left">Name</th><th>Signal</th><th>Timing</th><th>Strike (premium)</th><th>Points (start → end)</th><th>High – Low</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div class="mut" style="font-size:12px;margin-top:4px">'+sum+'. Points = price at the start of the signal → price when it changed; "in its direction" counts a fall as a gain for '+dnW+'.</div>'};
