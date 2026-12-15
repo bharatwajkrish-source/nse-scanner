@@ -146,7 +146,12 @@ window.SMPoptStrengthHtml=function(R,type,sold,undName){if(!R)return'';var col={
    Gold / Silver). Data: optlive.json on the "live" branch, refreshed by the Live charts job about every 2 minutes. */
 window.SMPOPT={d:null,sel:{},args:{},saved:(function(){try{return JSON.parse(localStorage.getItem('smp-optsel')||'{}')||{}}catch(e){return {}}})()};
 function optSave(){try{localStorage.setItem('smp-optsel',JSON.stringify(SMPOPT.saved))}catch(e){}}
-window.SMPoptFetch=function(){return fetch('https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/live/optlive.json?'+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(!SMPOPT.d||String(j.asof)>=String(SMPOPT.d.asof)))SMPOPT.d=j}).catch(function(){})};
+/* GitHub's branch file link is cached for up to 5 minutes. Ask GitHub which version is newest (an unchanged answer is free),
+   then read that exact version, which is never stale. Falls back to the branch link if GitHub says no. */
+window.SMPliveURL=(function(){var sha=null,at=0,B='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/';
+  return function(f){var go=Date.now()-at<25000?Promise.resolve(sha):fetch('https://api.github.com/repos/bharatwajkrish-source/nse-scanner/git/ref/heads/live',{cache:'no-cache'}).then(function(r){if(!r.ok){at=Date.now()+300000;sha=null;return null}return r.json()}).then(function(j){if(!j)return null;at=Math.max(at,Date.now());sha=j&&j.object&&j.object.sha||null;return sha}).catch(function(){at=Date.now();sha=null;return null});
+    return go.then(function(h){return h?B+h+'/'+f:B+'live/'+f+'?'+Date.now()})}})();
+window.SMPoptFetch=function(){return SMPliveURL('optlive.json').then(function(u){return fetch(u,{cache:u.indexOf('/live/')>0?'no-store':'default'})}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(!SMPOPT.d||String(j.asof)>=String(SMPOPT.d.asof)))SMPOPT.d=j}).catch(function(){})};
 function optAge(a){a=String(a||'');return '<span class="optclk" style="display:block;font-size:13px;color:var(--fg);margin:2px 0" data-asof="'+a+'">'+optClk(a)+'</span>'}
 function optClk(a){var t=Date.parse(a),now=new Date(),ist=new Date(now.getTime()+(330+now.getTimezoneOffset())*60000),p2=function(n){return (n<10?'0':'')+n},
   nowS=p2(ist.getHours())+':'+p2(ist.getMinutes())+':'+p2(ist.getSeconds()),hm=a.slice(11,19);
