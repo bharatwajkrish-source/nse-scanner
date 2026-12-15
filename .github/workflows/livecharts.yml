@@ -8,6 +8,7 @@ on:
         default: true
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: livecharts
 jobs:
@@ -59,6 +60,11 @@ jobs:
               run_once
               sleep 45
             done
+            # GitHub stops a job after 6 hours: if the day is not over yet, start a fresh run to carry on until 11:30 PM
+            if [ "$(date +%s)" -lt "$(date -u -d "17:55" +%s)" ]; then
+              GH_TOKEN="${{ github.token }}" gh workflow run livecharts.yml --repo "${{ github.repository }}" --ref main -f loop=true \
+                && echo "Started the next Live charts run" || echo "WARNING: could not start the next run"
+            fi
           else
             run_once
           fi
