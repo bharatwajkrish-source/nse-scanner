@@ -1328,9 +1328,22 @@ def main():
             nse_date = datetime.now(IST).strftime("%Y-%m-%d")
     except Exception as e:
         print(f"WARNING: NSE extras skipped ({e})")
+    spaper = None
+    if a.json:
+        try:      # paper trades of the three stock scanners (see stockpaper.py)
+            import stockpaper
+            try:
+                with open(a.json) as f:
+                    old_sp = json.load(f).get("spaper")
+            except Exception:
+                old_sp = None
+            recs = df.astype(object).where(df.notna(), None).to_dict("records")
+            spaper = stockpaper.update(old_sp, recs, datetime.now(IST)) if asof == datetime.now(IST).strftime("%Y-%m-%d") or old_sp is None else old_sp
+        except Exception as e:
+            print(f"WARNING: scanner paper trades not updated ({type(e).__name__}: {e})")
     if a.json:
         with open(a.json, "w") as f:
-            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "nse_date": nse_date, "feed": feed, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
+            json.dump({"updated": datetime.now(timezone.utc).isoformat(), "asof": asof, "nse_date": nse_date, "feed": feed, "spaper": spaper, "rows": df.astype(object).where(df.notna(), None).to_dict("records")}, f)
         print(f"Wrote {len(df)} rows to {a.json}")
 
     if a.history and hist:
