@@ -1,6 +1,8 @@
 # SMP SCANNERS (NSE + MCX scanner, paper trading only)
 
-The app: **https://bharatwajkrish-source.github.io/nse-scanner/** (GitHub Pages, built from the main branch).
+The app: **https://smpscanners.in** (GitHub Pages custom domain, built from the main branch; the old address
+https://bharatwajkrish-source.github.io/nse-scanner/ forwards there). Domain from GoDaddy, DNS: 4 A records to GitHub Pages
+and www CNAME to bharatwajkrish-source.github.io; the CNAME file in this repo holds the domain - do not delete it.
 Scans run in GitHub Actions with the Fyers API (secrets FYERS_APP_ID, FYERS_TOKEN) and send Telegram alerts
 (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID). No orders are ever sent: every trade in the app is a paper trade.
 
