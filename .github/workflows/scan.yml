@@ -30,7 +30,9 @@ jobs:
         env:
           FYERS_APP_ID: ${{ secrets.FYERS_APP_ID }}
           FYERS_TOKEN: ${{ secrets.FYERS_TOKEN }}
-          LOOP: ${{ github.event.inputs.loop }}
+          # scheduled runs loop too, so a started loop that ends at its 5.5-hour limit is followed by one that covers the
+          # afternoon (swing picks are made between 3:00 and 3:45 PM, the day's history after 4:10 PM)
+          LOOP: ${{ github.event.inputs.loop || (github.event_name == 'schedule' && 'true') || 'false' }}
           FULL: ${{ github.event.inputs.full }}
         run: |
           git config user.name "scanner-bot"

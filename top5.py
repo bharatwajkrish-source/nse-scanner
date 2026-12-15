@@ -88,7 +88,9 @@ def renko(closes, brick):
     return d, n
 
 
-def pick_top5(df, bars, signal_label, stats=None):
+def pick_top5(df, bars, signal_label, stats=None, need_renko=True):
+    """need_renko=False (the 09:30 round, agreed 15 Dec 2026): Renko is not required, too few candles exist at 09:30;
+    it still adds to the score when it agrees."""
     out = []
     st = stats if stats is not None else {}
     st.update(scanned=0, triggered=0, renko=0)
@@ -119,8 +121,11 @@ def pick_top5(df, bars, signal_label, stats=None):
         cl = [float(x) for x in b["Close"].tolist() if x == x]
         rk = renko(cl, cl[-1] * RENKO_PCT / 100) if len(cl) > 3 else None
         buy = side == "BUY"
-        if not rk or rk[0] != (1 if buy else -1) or rk[1] < 2:
+        rk_ok = bool(rk and rk[0] == (1 if buy else -1) and rk[1] >= 2)
+        if need_renko and not rk_ok:
             continue                                   # Renko bricks must run the same way for at least 2 bricks
+        if not rk_ok:
+            rk = (0, 0)                                # not required (09:30 round): counts as no Renko bricks in the score
         st["renko"] += 1
         sg = signal_label(r.get("rvol"), r.get("delta_%"), r.get("vwap_%"), r.get("flow"))
         vw = r.get("vwap")
@@ -322,7 +327,7 @@ def update_top5(path, df, bars, signal_label, now=None):
         for rid, a, b in ROUNDS:
             if rid not in rounds and a <= hm <= b:
                 stats = {}
-                picks = pick_top5(df, bars, signal_label, stats)
+                picks = pick_top5(df, bars, signal_label, stats, need_renko=(rid != "0930"))
                 rounds[rid] = {"time": hm, "trades": _trades(picks, hm), **stats}
                 print(f"Top 5 paper trades round {rid} picked at {hm}: "
                       f"{', '.join(p['sym'] + ' ' + p['side'] for p in picks) or 'none passed'}")
