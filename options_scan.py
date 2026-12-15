@@ -936,6 +936,29 @@ def main():
                 del ser[:-400]
     except Exception as e:
         print(f"WARNING: premium history not saved ({e})")
+    try:      # 5-minute candles (several days, with OI) of today's traded strikes and the nearest strikes: Premium strength label
+        import strength
+        hdr5, oc5 = {"Authorization": f"{app_id}:{token}"}, {}
+        for r in out["indices"]:
+            if r.get("error") or not r.get("key"):
+                continue
+            sym = {(x.get("type"), int(x["strike"])): x.get("symbol") for x in (ALL_ROWS.get(r["key"]) or []) if x.get("symbol") and x.get("strike") is not None}
+            want = []
+            for tr in ("track", "track2", "track3", "track4", "track5", "track6", "track7"):
+                for sg in out[tr].get(r["key"]) or []:
+                    if sg.get("date") == now.strftime("%Y-%m-%d"):
+                        want += [(sg["side"], int(g["strike"])) for g in sg.get("legs", [])[:1]]
+            for side in ("CE", "PE"):
+                want += [(side, int(x["strike"])) for x in ((r.get("rows") or {}).get(side) or [])[:2] if x.get("strike") is not None]
+            for t, k in list(dict.fromkeys(want))[:10]:
+                if (t, k) in sym:
+                    b = strength.opt_bars(sym[(t, k)], hdr5, now)
+                    if b:
+                        oc5[f'{r["key"]}|{t}|{k}'] = b
+        out["oc5"] = oc5
+        print(f"Premium 5-minute candles saved for {len(oc5)} strikes")
+    except Exception as e:
+        print(f"NOTE: premium 5-minute candles skipped ({e})")
     today = now.strftime("%Y-%m-%d")
     if any(out["track"].values()):
         out["history"][today] = {k: v for k, v in out["track"].items() if v}     # kept, one entry per day

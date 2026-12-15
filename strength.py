@@ -200,3 +200,25 @@ def build(parts, hist_old, now):
         h["pts"].append([hm, s])
         del h["pts"][:-400]
     return dict(score=s, label=label(s), time=hm, **{k: v for k, v in parts.items() if v}), h
+
+
+def opt_bars(sym, hdr, now, days=7, res="5"):
+    """5-minute candles of one option contract over the last few days (Fyers history, with open interest), for the
+    Premium strength label: EMA 89 / 233 need more than one day of 5-minute bars. Returns {t, c, v, oi} or None."""
+    try:
+        j = requests.get(f"{FY}/history", headers=hdr, timeout=25, params={
+            "symbol": sym, "resolution": res, "date_format": "1", "cont_flag": "1", "oi_flag": "1",
+            "range_from": (now - timedelta(days=days)).strftime("%Y-%m-%d"), "range_to": now.strftime("%Y-%m-%d")}).json()
+        c = j.get("candles") or []
+        if j.get("s") != "ok" or len(c) < 5:
+            return None
+        import pandas as pd
+        t = pd.to_datetime([x[0] for x in c], unit="s", utc=True).tz_convert("Asia/Kolkata")
+        step = timedelta(minutes=int(res))
+        keep = [i for i in range(len(c)) if t[i].to_pydatetime() + step <= now] or list(range(len(c) - 1))   # finished bars only
+        keep = keep[-320:]
+        return dict(t=[t[i].strftime("%d %H:%M") for i in keep], c=[round(float(c[i][4]), 2) for i in keep],
+                    v=[int(c[i][5] or 0) for i in keep], oi=[int(c[i][6]) if len(c[i]) > 6 and c[i][6] is not None else None for i in keep])
+    except Exception as e:
+        print(f"NOTE: option candles for {sym} not read ({str(e)[:80]})")
+        return None

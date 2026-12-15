@@ -82,6 +82,65 @@ window.SMPsigTxt=function(sig,side,str,bu,be){sig=String(sig||'WAIT').toUpperCas
   if((up||dn)&&str)t+=' '+str;
   if(bu!=null&&be!=null)t+=' <span style="font-weight:500">'+(up?bu+'/5':dn?be+'/5':bu+'↑ '+be+'↓')+'</span>';
   return t+(side?'<br>SIDEWAYS':'')};
+/* Option Strength Signal (spec "Option Strength Signal - NSE & MCX Options", 15 Dec 2026): a 0-100 score and a label
+   for the option PREMIUM's own trend, from the buyer's side. Display only: it never changes signals or paper trades.
+   P = [[HH:MM, premium], ...] (scan prices, about one every 2-3 minutes), type = 'CE' | 'PE',
+   und = underlying closes (index / MCX future, 3-minute), expiry = 'DD-MM-YYYY', mkt = 'NSE' | 'MCX', key = remembers the last label.
+   No volume / OI history is saved for option premiums, so participation is left out and the other four parts are rescaled. */
+window.SMPOS={};
+window.SMPoptStrength=function(P,type,und,expiry,mkt,key,C5){
+  var mm=function(t){return +String(t).slice(0,2)*60+ +String(t).slice(3,5)},ist=new Date(Date.now()+5.5*36e5),nowM=ist.getUTCHours()*60+ist.getUTCMinutes(),
+      today=('0'+ist.getUTCDate()).slice(-2)+'-'+('0'+(ist.getUTCMonth()+1)).slice(-2)+'-'+ist.getUTCFullYear(),
+      S=mkt==='MCX'?{o:540,c:1410,skip:[[540,555],[1020,1035]],low:0}:{o:555,c:930,skip:[[555,570]],low:20},
+      ns=function(r){return {label:'No signal',score:null,reason:r,parts:null}};
+  // preferred: 5-minute candles of the contract over several days (EMA 89 / 233 need them); otherwise today's scan prices
+  var five=!!(C5&&C5.c&&C5.c.length>=30),V=null,OI=null;
+  if(five){P=C5.t.map(function(t,i){return [String(t).slice(-5),C5.c[i]]});V=C5.v;OI=C5.oi}
+  P=(P||[]).filter(function(p){return p&&p[1]!=null&&isFinite(p[1])});
+  if(P.length<12)return ns('too little premium history yet');
+  var live=ist.getUTCDay()>0&&ist.getUTCDay()<6&&nowM>=S.o&&nowM<=S.c,lastM=mm(P[P.length-1][0]);
+  if(live&&S.skip.some(function(w){return nowM>=w[0]&&nowM<w[1]}))return ns('first 15 minutes of the session');
+  if(live&&nowM-lastM>(five?15:10))return ns('no fresh premium for over 10 minutes');
+  if(five&&live&&V&&V.length>=3&&V.slice(-3).every(function(x){return !x}))return ns('zero volume for 3 bars');
+  var ema=function(a,n){var k=2/(n+1),o=[],e=a[0];a.forEach(function(v,i){e=i?v*k+e*(1-k):v;o.push(e)});return o},
+      cl=P.map(function(p){return +p[1]}),n=cl.length,c=cl[n-1],E1=ema(cl,89),E2=ema(cl,233),e1=E1[n-1],e2=E2[n-1],e1b=E1[Math.max(0,n-4)];
+  // 1. structure (30)
+  var gap=Math.abs(e1-e2)/c,st=(c>e1?12:0)+(c>e2?8:0)+(e1>e2&&gap>=0.005?10:0);
+  // 2. Renko momentum (25): box 1% of the premium, at least Rs 1
+  var box=Math.max(1,c*0.01),br=[],last=cl[0];cl.forEach(function(v){while(v>=last+box){last+=box;br.push(1)}while(v<=last-box){last-=box;br.push(-1)}});
+  var b5=br.slice(-5),mo=5*b5.filter(function(x){return x>0}).length,red2=br.length>=2&&br[br.length-1]<0&&br[br.length-2]<0;
+  // 3. EMA 89 slope over 3 bars (15)
+  var chg=(e1-e1b)/e1b,sl=chg>0.001?15:chg>=-0.001?7:0;
+  // 4. underlying confirmation (15)
+  var u=0,uc=(und||[]).filter(function(v){return v!=null&&isFinite(v)}),want=type==='CE';
+  if(uc.length>=24){var ue=ema(uc,20),a=(uc[uc.length-1]>ue[ue.length-1])===want,b=(uc[uc.length-1]>uc[uc.length-4])===want;u=a&&b?15:a||b?7:0}
+  // 5. participation (15): volume above its 20-bar average 5; open interest against the premium over 3 bars up to 10
+  var pa=null;
+  if(five&&V&&V.length>=21){var vn=V[V.length-1],va=V.slice(-21,-1).reduce(function(a,b){return a+b},0)/20;pa=vn>va?5:0;
+    if(OI&&OI.length>=4&&OI[OI.length-1]!=null&&OI[OI.length-4]!=null){var pu=cl[n-1]>cl[n-4],ou=OI[OI.length-1]>OI[OI.length-4];pa+=pu&&ou?10:pu&&!ou?7:!pu&&!ou?3:0}}
+  var score=pa==null?Math.round((st+mo+sl+u)*100/85):st+mo+sl+u+pa,why=[];
+  // adjustments
+  var exp=expiry&&String(expiry).slice(0,10)===today;
+  if(exp&&(mkt==='MCX'?nowM>=S.c-180:nowM>=780)){score-=10;why.push('expiry-day decay')}
+  if(S.low&&c<S.low){score-=10;why.push('premium under ₹'+S.low)}
+  score=Math.max(0,Math.min(100,score));
+  var B=['Weak','Weakening','Moderate','Strong'],band=function(x){return x>=70?3:x>=55?2:x>=40?1:0},lv=band(score),reason='';
+  // overrides
+  if(c<e1&&red2&&lv>1){lv=1;reason='price below EMA 89, last 2 bricks down'}
+  if(c<e1&&c<e2&&chg<0){lv=0;reason='below both EMAs, EMA 89 falling'}
+  if(exp&&live&&S.c-nowM<=60&&lv>2){lv=2;reason='last hour of expiry day'}
+  // hysteresis: change the label only when the score is 3+ points past the band edge, or the new label holds on the next fresh price
+  var pv=SMPOS[key],tm=P[n-1][0];
+  if(key&&pv&&pv.lv!==lv&&!reason){var edge=lv>pv.lv?[40,55,70][lv-1]:[40,55,70][pv.lv-1],far=Math.abs(score-edge)>=3;
+    if(!far&&!(pv.pend===lv&&pv.pt!==tm)){SMPOS[key]={lv:pv.lv,pend:lv,pt:tm};lv=pv.lv;reason='holding the earlier label until the change is confirmed'}}
+  if(key&&(!SMPOS[key]||SMPOS[key].lv===lv))SMPOS[key]={lv:lv,pend:null,pt:tm};
+  return {label:B[lv],score:score,reason:reason||why.join(', '),
+    parts:{five:five,part:pa,structure:st,bricks:mo,slope:sl,underlying:u,ema89:e1,ema233:e2,dist:(c/e1-1)*100,squeeze:gap<0.005,nb:b5}}};
+window.SMPoptStrengthHtml=function(R,type,sold,undName){if(!R)return'';var col={'Strong':'#0a7a3d','Moderate':'#4d9e3a','Weakening':'#d97706','Weak':'#c0392b','No signal':'#888'}[R.label]||'#888',pt=R.parts;
+  var h='<div style="margin:6px 0;padding:6px 10px;border-left:4px solid '+col+';background:#f8fafc;border-radius:6px;font-size:12.5px"><b>Premium strength ('+(type==='CE'?'Call':'Put')+' buyer view):</b> <b style="color:'+col+'">'+(R.score!=null?R.score+' · ':'')+R.label+'</b>'+(R.reason?' <span class="mut">— '+R.reason+'</span>':'');
+  if(pt)h+='<div class="mut" style="margin-top:2px">'+(pt.dist>=0?'+':'')+pt.dist.toFixed(1)+'% from EMA 89 · structure '+pt.structure+'/30'+(pt.squeeze?' (EMAs squeezed, crossover not counted)':'')+' · bricks '+pt.bricks+'/25 · EMA 89 slope '+pt.slope+'/15 · '+(undName||'underlying')+' '+pt.underlying+'/15'+(pt.part!=null?' · volume/OI '+pt.part+'/15':' · no volume/OI, so rescaled to 100')+(pt.five?' · 5-minute candles':' · today\'s scan prices only (EMAs less reliable)')+'</div>';
+  if(sold)h+='<div class="mut">You sold this option: a Weak premium is good for you.</div>';
+  return h+'<div class="mut" style="font-size:11px">Current trend of this option\'s price only. Not a buy or sell call.</div></div>'};
 window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,W=nar?400:640,Hh=Math.max(nar?460:330,NL*GAP+44),ML=4,MR=nar?146:136,MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
