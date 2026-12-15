@@ -638,8 +638,23 @@ def run_index(key, cfg, app_id, token, now):
     # trend-break state: index above/below its short-candle EMA20 (0.05% buffer) AND on the same side of VWAP
     res["tb_state"] = ("bull" if spot > e20 * 1.0005 and spot > vwap else "bear" if spot < e20 * 0.9995 and spot < vwap else "flat")
     direction, headline, bull, bear, why = decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now)
-    res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why,
-               strength=("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None)
+    strg = ("strong" if max(bull, bear) >= 4 else "weak") if direction in ("CE", "PE") else None
+    try:      # Initial Balance check (first hour high/low): see ibcheck.py
+        import ibcheck
+        tms = [(x.hour, x.minute) for x in day.index]
+        ibh, ibl = ibcheck.levels(tms, [float(x) for x in day["High"]], [float(x) for x in day["Low"]], "NSE")
+        d2, s2, note = ibcheck.apply(direction, strg, spot, ibh, ibl, now, "NSE")
+        if note:
+            why.append(("+" if (d2 == "CE" and spot > (ibh or 0)) or (d2 == "PE" and spot < (ibl or 0)) else "0", note))
+        if d2 != direction:
+            headline = "No trade: " + note
+        elif s2 == "weak" and strg == "strong":
+            headline = headline.split(":")[0] + ", WEAK: price still inside the first-hour range (IB)"
+        direction, strg = d2, (s2 if d2 in ("CE", "PE") else None)
+        res.update(ibh=ibh, ibl=ibl)
+    except Exception as e:
+        print(f"NOTE: IB check {key}: {e}")
+    res.update(direction=direction, headline=headline, bull=bull, bear=bear, why=why, strength=strg)
     try:      # Renko: brick = 0.10% of the index (rounded to 5 points), built from today's closes
         brick = RENKO_BRICK.get(key) or max(5, round(spot * 0.001 / 5) * 5)
         cl_done = day["Close"].iloc[:-1] if len(day) > 10 else day["Close"]      # the last candle is still forming: leave it out, or the bricks repaint at every scan

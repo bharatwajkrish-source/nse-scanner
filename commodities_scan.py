@@ -177,6 +177,15 @@ def analyse(df, quote, now, pct=PLAN_PCT):
             signal, strength = "BUY", "strong" if bull >= 4 else "weak"
         elif bear >= MIN_CHECKS and bull <= 1:
             signal, strength = "SELL", "strong" if bear >= 4 else "weak"
+    try:      # Initial Balance check (first hour high/low): see ibcheck.py
+        import ibcheck
+        ibh, ibl = ibcheck.levels([(x.hour, x.minute) for x in today.index], [float(x) for x in today["High"]], [float(x) for x in today["Low"]], "MCX")
+        sig2, str2, note = ibcheck.apply(signal, strength, lp, ibh, ibl, now, "MCX")
+        if note:
+            add("Initial balance (first hour)", "neutral", note.replace("IB: ", ""))
+        signal, strength = sig2, str2
+    except Exception as e:
+        print(f"NOTE: IB check: {e}")
     plan = None
     if lp:
         u = round(max(lp * pct, 0.01), 2)
