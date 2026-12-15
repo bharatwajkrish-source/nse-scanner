@@ -977,7 +977,7 @@ def main():
                             return float(x["ltp"])
                     return None
                 out.setdefault("lrtrade", {})[key] = lrstrat.update(oldlr.get(key), key, r.get("spot"), r.get("atm"), prem_of,
-                                                                     {"NIFTY": 65, "SENSEX": 20}.get(key, 1), now, r.get("lrsig"), r.get("lrbar"), bool(r.get("stale")))
+                                                                     {"NIFTY": 65, "SENSEX": 20}.get(key, 1), now, None if r.get("sideways") else r.get("lrsig"), r.get("lrbar"), bool(r.get("stale")))
             except Exception as e:
                 print(f"WARNING: low-risk strategy for {key}: {e}")
                 out.setdefault("lrtrade", {})[key] = oldlr.get(key) or []
