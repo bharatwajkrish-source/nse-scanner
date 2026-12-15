@@ -666,6 +666,15 @@ def run_index(key, cfg, app_id, token, now):
                          exit3=(rl - 3 * brick if rd == "up" else rl + 3 * brick) if rd else None)
     except Exception:
         res["rk"] = None
+    try:      # low-risk option buying strategy signal (lrstrat.py): last completed candle, several days of candles for the indicators
+        import lrstrat
+        dc = d.iloc[:-1]
+        res["lrsig"] = lrstrat.signal([float(x) for x in dc["Open"]], [float(x) for x in dc["High"]], [float(x) for x in dc["Low"]],
+                                      [float(x) for x in dc["Close"]], vwap) if len(dc) and dc.index[-1].date() == day.index[-1].date() else None
+        res["lrbar"] = dc.index[-1].strftime("%H:%M") if len(dc) else None
+    except Exception as e:
+        res["lrsig"] = None
+        print(f"NOTE: low-risk strategy signal for {key}: {e}")
     try:      # price action: yesterday's high / low, swing levels, sideways flag and the entry candidates of the last completed candle
         dd = day.iloc[:-1] if len(day) > 4 else day
         py = prev_days[prev_days.index.date == prev_days.index[-1].date()] if len(prev_days) else None
@@ -767,6 +776,7 @@ def main():
         old7 = oj.get("track7") or {}
         old8 = oj.get("track8") or {}
         old9 = oj.get("track9") or {}
+        oldlr = oj.get("lrtrade") or {}
         oldat = oj.get("autotrade") or {}
         oldal = oj.get("alertstate") or {}
         prem = oj.get("prem") or {}
@@ -775,6 +785,7 @@ def main():
     except Exception:
         sth_old, sgh_old = {}, {}
         old, dopen, old2, old3, old4, old5, old6, old7, old8, old9, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+        oldlr = {}
         oldat, oldal = {}, {}
         out["history2"] = {}
     if tbs.get("date") != today0:
@@ -956,6 +967,20 @@ def main():
             except Exception as e:
                 print(f"WARNING: Fibonacci tracker for {key}: {e}")
                 out["track7"][key] = old7.get(key) or []
+            try:      # low-risk option buying strategy (lrstrat.py): Rs 1,500 risk a trade, Rs 3,000 a day, T1/T2/T3 with trailing stop
+                import lrstrat
+                rows_ = ALL_ROWS.get(key) or []
+
+                def prem_of(side, k, rows_=rows_):
+                    for x in rows_:
+                        if x["type"] == side and abs(x["strike"] - k) < 1e-6 and x.get("ltp"):
+                            return float(x["ltp"])
+                    return None
+                out.setdefault("lrtrade", {})[key] = lrstrat.update(oldlr.get(key), key, r.get("spot"), r.get("atm"), prem_of,
+                                                                     {"NIFTY": 65, "SENSEX": 20}.get(key, 1), now, r.get("lrsig"), r.get("lrbar"), bool(r.get("stale")))
+            except Exception as e:
+                print(f"WARNING: low-risk strategy for {key}: {e}")
+                out.setdefault("lrtrade", {})[key] = oldlr.get(key) or []
             try:      # strong-only tracker: trades only a STRONG Call/Put signal that is not sideways (no weak, no sideways);
                       # exits at the signal's index exit level (same as the signal tracker) or the premium ladder
                 ev9 = r.get("direction") if r.get("direction") in ("CE", "PE") and r.get("strength") == "strong" and not r.get("sideways") and not r.get("stale") else None
