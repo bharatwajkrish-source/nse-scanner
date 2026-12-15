@@ -764,7 +764,7 @@ def main():
                 r0 = out["indices"][-1]
                 if sighist.market_open(now, "NSE"):
                     bad = r0.get("error") or r0.get("stale")
-                    out["sig_hist"][key] = sighist.update(sgh_old.get(key), sighist.cat("WAIT" if bad else r0.get("direction"), "" if bad else r0.get("strength")), now)
+                    out["sig_hist"][key] = sighist.update(sgh_old.get(key), sighist.cat("WAIT" if bad else r0.get("direction"), "" if bad else r0.get("strength")), now, r0.get("spot"))
             except Exception as e:
                 print(f"NOTE: signal history for {key}: {e}")
             r = out["indices"][-1]

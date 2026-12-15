@@ -13,14 +13,29 @@ def cat(sig, strength, up="CALL", dn="PUT"):
     return d + (" strong" if "strong" in str(strength or "").lower() else " weak")
 
 
-def update(old, state, now):
-    """old: {"date", "pts": [[start "HH:MM", state], ...], "last": "HH:MM"} or None. Returns the updated history."""
+def update(old, state, now, price=None):
+    """old: {"date", "pts": [[start "HH:MM", state, start price, high, low], ...], "last": "HH:MM", "lp": last price} or None.
+    price = the index / futures price now, so the page can say from which point to which point it moved in each state."""
     day, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
     h = old if isinstance(old, dict) and old.get("date") == day else {"date": day, "pts": []}
     h.setdefault("pts", [])
+    try:
+        px = round(float(price), 2) if price is not None else None
+    except Exception:
+        px = None
     if not h["pts"] or h["pts"][-1][1] != state:
-        h["pts"].append([hm, state])
+        h["pts"].append([hm, state, px, px, px])
+    elif px is not None:
+        p = h["pts"][-1]
+        while len(p) < 5:
+            p.append(None)
+        if p[2] is None:
+            p[2] = px
+        p[3] = px if p[3] is None else max(p[3], px)
+        p[4] = px if p[4] is None else min(p[4], px)
     h["last"] = hm
+    if px is not None:
+        h["lp"] = px
     return h
 
 

@@ -862,7 +862,7 @@ def main():
         if sighist.market_open(now, "MCX"):
             for k, o in (oc["rows"] or {}).items():
                 it = next((x for x in items if x.get("key") == k), {})
-                sgh[k] = sighist.update(sgh.get(k), sighist.cat(o.get("signal"), o.get("strength") or it.get("strength"), "BUY", "SELL"), now)
+                sgh[k] = sighist.update(sgh.get(k), sighist.cat(o.get("signal"), o.get("strength") or it.get("strength"), "BUY", "SELL"), now, o.get("ref") or it.get("lp"))
     except Exception as e:
         print(f"NOTE: signal history: {e}")
     sig = ", ".join(f"{i['label']} {i['signal']}" for i in items if i["signal"] != "WAIT") or "none"
