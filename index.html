@@ -27,10 +27,10 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 .cw{stroke:#e6a700;fill:none}.c20{stroke:#e6a700;fill:none}.c50{stroke:#9b59b6;fill:none}
 .cline{stroke:#1a56db;stroke-width:2;fill:none}.cs{stroke:var(--dn);stroke-dasharray:6 4}.ct{stroke:var(--up);stroke-dasharray:6 4}.cg{stroke:var(--mut);stroke-dasharray:3 4}
 .compact :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(11),:nth-child(12),:nth-child(13),:nth-child(14),:nth-child(16),:nth-child(18),:nth-child(19),:nth-child(21),:nth-child(23),:nth-child(25),:nth-child(26)){display:none}
-#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style><link rel="stylesheet" href="smp.css?v=202612151859"><script src="smp.js?v=202612151859" defer></script><script>window.MV_FOR='opt';window.MV_PAGE='stk'</script><script src="morning.js?v=202612151859" defer></script></head><body>
+#wlc{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--bd);border-radius:14px;background:var(--card);font-size:13px}.chip b{cursor:pointer;color:var(--dn);font-size:15px}#nav button{flex:none;padding:7px 14px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button,#cb button{flex:none;padding:7px 12px;background:var(--card);color:inherit;border:1px solid var(--bd)}#zb button{min-width:44px}#cb button.on{background:#1a56db;color:#fff;border-color:#1a56db}</style><link rel="stylesheet" href="smp.css?v=202612151910"><script src="smp.js?v=202612151910" defer></script><script>window.MV_FOR='opt';window.MV_PAGE='stk'</script><script src="morning.js?v=202612151910" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>NSE Gainer Scanner</h1><div id="up">Loading…</div><div id="feedw" hidden style="margin-top:6px;padding:8px 12px;border-radius:10px;background:#fde8e7;border:1px solid #f3b4ae;color:#a61b12;font-weight:600"></div>
-<style>#nav button{width:auto;min-width:0;padding:7px 2px;font-size:11.5px;line-height:1.2;white-space:normal;text-align:center;word-break:break-word}</style><div id="nav" style="background:var(--bg);display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 0;margin-bottom:6px"><button data-g="bp">Best buy</button><button data-g="bpm">MTF best buy</button><button data-g="t5">Top 5 now</button><button data-g="tp">Top 5 paper trades</button><button data-g="tptrig">Triggered 5</button><button data-g="tpfib">Fib pullback 5</button><button data-g="sw">Swing trades</button><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="sim">Day P&amp;L</button><button data-g="nr">NR4/NR7</button><button data-g="oi">OI build-up</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button><button data-href="portfolio.html"><b>Portfolio</b></button></div>
+<style>#nav button{width:auto;min-width:0;padding:7px 2px;font-size:11.5px;line-height:1.2;white-space:normal;text-align:center;word-break:break-word}</style><div id="nav" style="background:var(--bg);display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:6px 0;margin-bottom:6px"><button data-g="bp">Best buy</button><button data-g="bpm">MTF best buy</button><button data-g="t5">Top 5 now</button><button data-g="tp">Top 5 paper trades</button><button data-g="tptrig">Triggered 5</button><button data-g="tpfib">Fib pullback 5</button><button data-g="sw">Swing trades</button><button data-g="twm">Table</button><button data-g="ip">Intraday</button><button data-g="sim">Day P&amp;L</button><button data-g="nr">NR4/NR7</button><button data-g="oi">OI build-up</button><button data-g="sec">Sectors</button><button data-g="ibk">IB breakout</button><button data-g="gp">Gap + profile</button><button data-g="bk">My trades</button><button data-g="chc">Chart</button><button data-g="dw">Day-wise</button><button data-g="tj">Track record</button><button data-g="up">Top</button><button data-href="portfolio.html"><b>Portfolio</b></button></div>
 <div class="card" id="br"><b>Market breadth</b><span style="color:var(--mut);font-size:12px"> — % of stocks that gained</span><div id="bm" style="font-size:13px;margin-top:4px"></div>
 <div class="row" style="margin-top:8px"><div><label>Count as big gainer if ≥ %</label><input id="bt" type="number" value="10" step="0.5"></div></div>
 <div class="tw"><table><thead><tr><th style="cursor:default">Period</th><th style="cursor:default">Gainers</th><th style="cursor:default">Big gainers</th><th style="cursor:default">Avg %</th></tr></thead><tbody id="bb"></tbody></table></div></div>
@@ -42,6 +42,9 @@ th{color:var(--mut);font-weight:500;cursor:pointer}
 <div class="card" id="cf"></div>
 <div class="card" id="nr"></div>
 <div class="card" id="oi"></div>
+<div class="card" id="sec"></div>
+<div class="card" id="ibk"></div>
+<div class="card" id="gp"></div>
 <div class="card">
 <div id="pre" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button data-pre="buy" style="cursor:pointer;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--up,#0a7d3b);font-weight:600">Best BUY list</button><button data-pre="sell" style="cursor:pointer;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--dn,#c0392b);font-weight:600">Best SELL list</button><button data-pre="reset" style="cursor:pointer;padding:8px 12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)">Reset filters</button></div>
 <div id="pren" class="mut" style="font-size:12px;margin:-2px 0 8px"></div>
@@ -583,7 +586,7 @@ function load(){
       $('up').textContent='Data as of '+(j.asof||mostDate(all))+' · scan updated '+new Date(j.updated).toLocaleString()+' · checked '+new Date().toLocaleTimeString()+' · auto-refresh every 5 min';
       render();
     }
-    breadth();loadJ();try{ipRender()}catch(e){}try{bpRender()}catch(e){}try{nrRender()}catch(e){}try{oiRender()}catch(e){}
+    breadth();loadJ();try{ipRender()}catch(e){}try{bpRender()}catch(e){}try{nrRender()}catch(e){}try{oiRender()}catch(e){}try{secRender()}catch(e){}try{ibkRender()}catch(e){}try{gpRender()}catch(e){}
   }).catch(()=>{if(firstLoad)$('up').textContent='No results.json yet — run the GitHub Action once (see README).'});
 }
 function suggest(inId,boxId){
@@ -947,6 +950,54 @@ $('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   const size=()=>{in_.style.width=t.scrollWidth+'px';top.style.display=t.scrollWidth>m.clientWidth+2?'block':'none'};let lk=false;
   top.addEventListener('scroll',()=>{if(lk){lk=false;return}lk=true;m.scrollLeft=top.scrollLeft});m.addEventListener('scroll',()=>{if(lk){lk=false;return}lk=true;top.scrollLeft=m.scrollLeft});
   if(window.ResizeObserver)new ResizeObserver(size).observe(t);setInterval(size,1500);size()}catch(e){}})();
+
+/* ---- Sector strength + relative strength (vs the average of the Nifty 50 stocks) ---- */
+function secRender(){const el=$('sec');if(!el)return;const R=((typeof scanAll!=='undefined'&&scanAll)||[]).filter(x=>x.close>0&&x['day_%']!=null);
+  const head='<b>Sectors and relative strength</b><span class="mut" style="font-size:12px"> — which sectors are strongest today, and the stocks beating the market inside them. Market = average day % of the Nifty 50 stocks. Not a recommendation.</span>';
+  const n50=R.filter(x=>x.n50),bm=n50.length?n50.reduce((a,x)=>a+x['day_%'],0)/n50.length:0,bw=n50.length?n50.reduce((a,x)=>a+(x['week_%']||0),0)/n50.length:0;
+  const S={};R.forEach(x=>{if(!x.sector)return;(S[x.sector]=S[x.sector]||[]).push(x)});const keys=Object.keys(S).filter(k=>S[k].length>=3);
+  if(!keys.length){el.innerHTML=head+'<div class="mut" style="margin-top:6px">Sector names arrive with the next stock scan.</div>';return}
+  const f2=v=>(v>=0?'+':'')+v.toFixed(2)+'%',cl=v=>v>=0?'up':'dn';
+  const T=keys.map(k=>{const a=S[k],d=a.reduce((s,x)=>s+x['day_%'],0)/a.length,w=a.reduce((s,x)=>s+(x['week_%']||0),0)/a.length,up=a.filter(x=>x['day_%']>0).length;return{k,n:a.length,d,w,up,rs:d-bm}}).sort((a,b)=>b.rs-a.rs);
+  const top=T.slice(0,3).map(x=>x.k),bot=T.slice(-3).map(x=>x.k);
+  const pick=(names,dir)=>R.filter(x=>names.includes(x.sector)&&(x.rvol||0)>=1&&(dir>0?x['day_%']>bm:x['day_%']<bm)).sort((a,b)=>dir*(b['day_%']-a['day_%'])).slice(0,10);
+  const L=pick(top,1),G=pick(bot,-1);
+  const st=(x)=>`<tr><td><b>${x.symbol}</b></td><td style="text-align:left">${x.sector}</td><td class="${cl(x['day_%'])}">${f2(x['day_%'])}</td><td class="${cl(x['day_%']-bm)}">${f2(x['day_%']-bm)}</td><td class="${cl(x['week_%']||0)}">${f2(x['week_%']||0)}</td><td>${x.rvol!=null?x.rvol.toFixed(1)+'x':'-'}</td><td>${x.close.toFixed(2)}</td></tr>`;
+  el.innerHTML=head+`<div style="margin:6px 0;font-size:13px">Market (Nifty 50 average): <b class="${cl(bm)}">${f2(bm)}</b> today · <b class="${cl(bw)}">${f2(bw)}</b> this week</div>
+<div class="tw"><table data-share-title="Sector strength today"><thead><tr><th style="text-align:left">Sector</th><th>Stocks</th><th>Day %</th><th>vs market</th><th>Up / total</th><th>Week %</th></tr></thead><tbody>`+
+  T.map(x=>`<tr><td style="text-align:left"><b>${x.k}</b></td><td>${x.n}</td><td class="${cl(x.d)}">${f2(x.d)}</td><td class="${cl(x.rs)}"><b>${f2(x.rs)}</b></td><td>${x.up} / ${x.n}</td><td class="${cl(x.w)}">${f2(x.w)}</td></tr>`).join('')+`</tbody></table></div>
+<div style="margin-top:10px"><b class="up">Leaders</b> <span class="mut" style="font-size:12px">— stocks beating the market in the 3 strongest sectors (${top.join(', ')}), volume at least normal</span></div>
+<div class="tw"><table data-share-title="Sector leaders today"><thead><tr><th>Symbol</th><th style="text-align:left">Sector</th><th>Day %</th><th>vs market</th><th>Week %</th><th>RVOL</th><th>Price</th></tr></thead><tbody>${L.map(st).join('')||'<tr><td colspan="7" class="mut">None yet</td></tr>'}</tbody></table></div>
+<div style="margin-top:10px"><b class="dn">Laggards</b> <span class="mut" style="font-size:12px">— stocks doing worse than the market in the 3 weakest sectors (${bot.join(', ')}): candidates for the sell side</span></div>
+<div class="tw"><table data-share-title="Sector laggards today"><thead><tr><th>Symbol</th><th style="text-align:left">Sector</th><th>Day %</th><th>vs market</th><th>Week %</th><th>RVOL</th><th>Price</th></tr></thead><tbody>${G.map(st).join('')||'<tr><td colspan="7" class="mut">None yet</td></tr>'}</tbody></table></div>`}
+
+/* ---- IB breakout: stocks closing outside their first-hour range (9:15-10:15) on high volume ---- */
+function ibkRender(){const el=$('ibk');if(!el)return;const R=((typeof scanAll!=='undefined'&&scanAll)||[]).filter(x=>x.ibh!=null&&x.ibl!=null&&x.close>0);
+  const head='<b>IB breakout stocks</b><span class="mut" style="font-size:12px"> — stocks now outside their first-hour range (Initial Balance, 9:15–10:15) with volume above normal (RVOL ≥ 1.5). A break often runs to 1.5x and 2x the IB size. Checked on the stocks that have intraday data (top gainers, most traded, Nifty 50, your watchlist). Not a recommendation.</span>';
+  const now=new Date(Date.now()+(330+new Date().getTimezoneOffset())*60000),hm=now.getHours()*60+now.getMinutes();
+  if(!R.length){el.innerHTML=head+'<div class="mut" style="margin-top:6px">IB levels arrive with the next stock scan after 10:15.</div>';return}
+  const f=v=>v==null?'-':v.toFixed(2),rows=[];
+  R.forEach(x=>{const r=x.ibh-x.ibl;if(!(r>0))return;const up=x.close>x.ibh,dn=x.close<x.ibl;if(!(up||dn)||(x.rvol||0)<1.5)return;
+    const lvl=up?x.ibh+r*0.5:x.ibl-r*0.5,lv2=up?x.ibh+r:x.ibl-r,vw=x.vwap?(x.close>=x.vwap?'above':'below'):'-',ok=up?x.close>=(x.vwap||0):x.close<=(x.vwap||1e12);
+    rows.push({x,up,r,lvl,lv2,vw,ok,at:up?x.ibu:x.ibd,run:(up?(x.close-x.ibh):(x.ibl-x.close))/r})});
+  rows.sort((a,b)=>(b.ok-a.ok)||((b.x.rvol||0)-(a.x.rvol||0)));
+  el.innerHTML=head+(hm<615?'<div class="mut" style="margin:6px 0">The first hour is not over yet (until 10:15); the list below may be from the last trading day.</div>':'')+
+  `<div class="mut" style="margin:6px 0">${rows.length} stock(s) outside their IB with RVOL ≥ 1.5 (of ${R.length} checked). VWAP agreeing is listed first.</div><div class="tw"><table data-share-title="IB breakout stocks"><thead><tr><th>Symbol</th><th>Side</th><th>Broke at</th><th>IB low – high</th><th>IB size</th><th>Now</th><th>Run</th><th>VWAP</th><th>RVOL</th><th>1.5x / 2x target</th></tr></thead><tbody>`+
+  (rows.slice(0,25).map(o=>{const x=o.x;return `<tr><td><b>${x.symbol}</b></td><td class="${o.up?'up':'dn'}"><b>${o.up?'BUY side':'SELL side'}</b></td><td>${o.at||'-'}</td><td>${f(x.ibl)} – ${f(x.ibh)}</td><td>${(o.r/x.close*100).toFixed(2)}%</td><td>${f(x.close)}</td><td>${o.run.toFixed(2)}x IB</td><td class="${o.ok?'up':'dn'}">${o.vw}</td><td>${x.rvol.toFixed(1)}x</td><td>${f(o.lvl)} / ${f(o.lv2)}</td></tr>`}).join('')||'<tr><td colspan="10" class="mut">None right now</td></tr>')+'</tbody></table></div>'}
+
+/* ---- Gap + market profile: gap up/down stocks (holding or filling) and where they opened against yesterday's value area ---- */
+function gpRender(){const el=$('gp');if(!el)return;const R=((typeof scanAll!=='undefined'&&scanAll)||[]).filter(x=>x.close>0&&x.open>0&&x['day_%']!=null&&(x.n500||x.fo));
+  const head='<b>Gap + profile</b><span class="mut" style="font-size:12px"> — Nifty 500 / F&amp;O stocks that opened 1% or more away from yesterday\'s close: is the gap holding or filling? And where did they open against yesterday\'s value area (VAH–VAL, where 70% of yesterday\'s trading happened)? Not a recommendation.</span>';
+  const f=v=>v==null?'-':v.toFixed(2),rows=[];
+  R.forEach(x=>{const pc=x.close/(1+x['day_%']/100),g=(x.open/pc-1)*100;if(Math.abs(g)<1)return;const up=g>0;
+    const st=up?(x.low>pc?(x.close>=x.open?['Holding, going on','up']:['Holding','up']):x.close>pc?['Dipped into the gap, back above','mut']:['Gap filled','dn']):
+               (x.high<pc?(x.close<=x.open?['Holding, going on','dn']:['Holding','dn']):x.close<pc?['Bounced into the gap, back below','mut']:['Gap filled','up']);
+    let pf='-';if(x.yvah&&x.yval){const o=x.open>x.yvah?'above':x.open<x.yval?'below':'inside',n=x.close>x.yvah?'above':x.close<x.yval?'below':'inside';
+      pf=o==='inside'?'opened inside value':(o===n?'opened '+o+' value, still '+n+' (accepted)':n==='inside'?'opened '+o+' value, back inside (80% rule: may cross to the '+(o==='above'?'VAL':'VAH')+')':'opened '+o+', now '+n)}
+    rows.push({x,g,pc,st,pf})});
+  rows.sort((a,b)=>Math.abs(b.g)-Math.abs(a.g));
+  el.innerHTML=head+`<div class="mut" style="margin:6px 0">${rows.filter(r=>r.g>0).length} gap up, ${rows.filter(r=>r.g<0).length} gap down. Showing the biggest 30. Profile needs intraday data, so it shows only for the stocks that have it.</div><div class="tw"><table data-share-title="Gap + profile stocks"><thead><tr><th>Symbol</th><th>Gap</th><th>Prev close</th><th>Open</th><th>Now</th><th>Gap status</th><th style="text-align:left">Yesterday's value area</th><th>RVOL</th></tr></thead><tbody>`+
+  (rows.slice(0,30).map(o=>{const x=o.x;return `<tr><td><b>${x.symbol}</b></td><td class="${o.g>0?'up':'dn'}"><b>${(o.g>0?'+':'')+o.g.toFixed(2)}%</b></td><td>${f(o.pc)}</td><td>${f(x.open)}</td><td>${f(x.close)}</td><td class="${o.st[1]}">${o.st[0]}</td><td style="text-align:left">${o.pf}${x.yvah?'<br><span class="mut">VAL '+f(x.yval)+' · POC '+f(x.ypoc)+' · VAH '+f(x.yvah)+'</span>':''}</td><td>${x.rvol!=null?x.rvol.toFixed(1)+'x':'-'}</td></tr>`}).join('')||'<tr><td colspan="8" class="mut">No 1%+ gaps today</td></tr>')+'</tbody></table></div>'}
 </script>
 <p style="font-size:11px;color:#8a8a8a;margin:16px 0 8px;text-align:center">For learning and paper trading only. Not investment advice. Prices and signals can be late or wrong; markets involve risk of loss.</p>
 </body></html>

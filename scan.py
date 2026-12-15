@@ -163,6 +163,38 @@ def load_mtf(path="mtf_stocks.csv"):
         return None
 
 
+SECTOR = {}                 # symbol -> NSE industry (sector), filled from the Nifty 500 list
+
+
+def _va(hi, lo, vol=None, buckets=50, pct=0.70):
+    """Value area of one day's candles: POC, VAH, VAL (time at price, volume-weighted when volume is given)."""
+    if len(hi) < 6:
+        return None
+    top, bot = max(hi), min(lo)
+    if top <= bot:
+        return None
+    step = (top - bot) / buckets
+    cnt = [0.0] * (buckets + 1)
+    for k, (h, l) in enumerate(zip(hi, lo)):
+        w = float(vol[k]) if vol is not None and vol[k] and vol[k] > 0 else 1.0
+        a, b = int((l - bot) / step), int((h - bot) / step)
+        for i in range(a, b + 1):
+            cnt[min(i, buckets)] += w / (b - a + 1)
+    poc = max(range(len(cnt)), key=lambda i: cnt[i])
+    lo_i = hi_i = poc
+    got, need = cnt[poc], sum(cnt) * pct
+    while got < need and (lo_i > 0 or hi_i < len(cnt) - 1):
+        up = cnt[hi_i + 1] if hi_i < len(cnt) - 1 else -1
+        dn = cnt[lo_i - 1] if lo_i > 0 else -1
+        if up >= dn:
+            hi_i += 1
+            got += cnt[hi_i]
+        else:
+            lo_i -= 1
+            got += cnt[lo_i]
+    return dict(poc=round(bot + (poc + 0.5) * step, 2), vah=round(bot + (hi_i + 1) * step, 2), val=round(bot + lo_i * step, 2))
+
+
 def load_nifty500():
     """Set of Nifty 500 symbols from NSE, or None if the download fails."""
     for url in NIFTY500_URLS:
@@ -173,6 +205,9 @@ def load_nifty500():
             col = [c for c in d.columns if c.strip().lower() == "symbol"][0]
             syms = {str(x).strip().upper() for x in d[col].dropna()}
             if len(syms) >= 400:
+                ic = [c for c in d.columns if c.strip().lower() == "industry"]
+                if ic:      # sector of each stock (NSE's industry name), for the sector scanner
+                    SECTOR.update({str(a).strip().upper(): str(b).strip() for a, b in zip(d[col], d[ic[0]]) if str(b).strip() and str(b) != "nan"})
                 return syms
         except Exception as e:
             print(f"  Nifty 500 list: {url.split('/')[2]} failed ({type(e).__name__}: {str(e)[:80]})")
@@ -185,6 +220,9 @@ def load_nifty500():
                     d = pd.read_csv(io.StringIO(txt))
                     col = [c for c in d.columns if c.strip().lower() == "symbol"][0]
                     syms = {str(x).strip().upper() for x in d[col].dropna()}
+                    ic = [c for c in d.columns if c.strip().lower() == "industry"]
+                    if ic:
+                        SECTOR.update({str(a).strip().upper(): str(b).strip() for a, b in zip(d[col], d[ic[0]]) if str(b).strip() and str(b) != "nan"})
                 else:
                     syms = {x.split("#")[0].strip().upper() for x in txt.splitlines() if x.split("#")[0].strip()}
                 if len(syms) >= 100:
@@ -466,7 +504,28 @@ def intraday_flow(symbols, store=None, store1=None, priority=None):
                 rng = day[mins < 570]   # opening range = 09:15-09:30 IST
                 orh = round(float(rng["High"].max()), 2) if len(rng) else None
                 orl = round(float(rng["Low"].min()), 2) if len(rng) else None
+                ib = day[(mins >= 555) & (mins < 615)]          # Initial Balance: 09:15-10:15 IST
+                ibh = round(float(ib["High"].max()), 2) if len(ib) else None
+                ibl = round(float(ib["Low"].min()), 2) if len(ib) else None
+                ibu = ibd = None
+                if ibh is not None and (mins >= 615).any():
+                    aft = day[mins >= 615]
+                    up_ = aft[aft["Close"] > ibh]
+                    dn_ = aft[aft["Close"] < ibl]
+                    ibu = up_.index[0].strftime("%H:%M") if len(up_) else None
+                    ibd = dn_.index[0].strftime("%H:%M") if len(dn_) else None
+                yva = None
+                try:      # yesterday's value area from the previous session's candles
+                    src = b5 if b5 is not None and len(b5) else bars
+                    dts = sorted(set(src.index.date))
+                    if len(dts) >= 2:
+                        yd = src[src.index.date == dts[-2]]
+                        yva = _va([float(x) for x in yd["High"]], [float(x) for x in yd["Low"]], [float(x) for x in yd["Volume"]])
+                except Exception:
+                    yva = None
                 out[s] = {"orh": orh, "orl": orl, "vwap": round(vwap, 2), "lastbar": day.index[-1].strftime("%H:%M"),
+                          "ibh": ibh, "ibl": ibl, "ibu": ibu, "ibd": ibd,
+                          "yvah": (yva or {}).get("vah"), "yval": (yva or {}).get("val"), "ypoc": (yva or {}).get("poc"),
                           "vwap_%": round((last / vwap - 1) * 100, 2), "delta_%": round(delta, 1),
                           "clv": round((last - lo) / (hi - lo), 2) if hi > lo else 0.5,
                           "orb": bool(last > float(h.iloc[:5 if tf == 3 else 3].max())),
@@ -1173,6 +1232,7 @@ def main():
     print(f"Nifty 50 stocks found in the data: {int(df['n50'].sum())}")
     n500 = load_nifty500()
     df["n500"] = [s in n500 for s in df["symbol"]] if n500 else None
+    df["sector"] = df["symbol"].map(lambda x: SECTOR.get(x)) if SECTOR else None
     if n500:
         print(f"Nifty 500 stocks found in the data: {int(df['n500'].sum())}")
     mtf = load_mtf()
@@ -1228,7 +1288,7 @@ def main():
     except Exception as e:
         print(f"WARNING: order-flow step skipped ({e})")
         fl, lv = {}, {}
-    for col in ("vwap_%", "delta_%", "clv", "orb", "flow", "tf", "trend5", "orh", "orl", "vwap", "lastbar"):
+    for col in ("vwap_%", "delta_%", "clv", "orb", "flow", "tf", "trend5", "orh", "orl", "vwap", "lastbar", "ibh", "ibl", "ibu", "ibd", "yvah", "yval", "ypoc"):
         df[col] = df["symbol"].map(lambda s, c=col: fl.get(s, {}).get(c))
     for col in ("atr", "sl5", "sh20"):
         df[col] = df["symbol"].map(lambda s, c=col: lv.get(s, {}).get(c))
