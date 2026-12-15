@@ -178,12 +178,12 @@ window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optb
 setInterval(function(){if(document.hidden||!document.querySelector('.optbox'))return;SMPoptFetch().then(function(){document.querySelectorAll('.optbox').forEach(function(b){var k=b.id.replace('optbox-','');if(SMPOPT.args[k])b.innerHTML=optInner(k)})})},30000);
 document.addEventListener('change',function(e){var k=e.target&&e.target.dataset&&e.target.dataset.optk;if(!k||e.target.tagName!=='SELECT')return;e.stopPropagation();SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{k:+e.target.value});SMPOPT.saved[k]=Object.assign({},SMPOPT.sel[k]);optSave();var b=document.getElementById('optbox-'+k);if(b)b.innerHTML=optInner(k)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optt]');if(!b)return;var k=b.dataset.optk;SMPOPT.sel[k]=Object.assign({},SMPOPT.sel[k],{t:b.dataset.optt});SMPOPT.saved[k]=Object.assign({},SMPOPT.sel[k]);optSave();var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
-window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
+window.SMPchartRaw=function(c,lv,marks,ud){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
   var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,wide=(window.innerWidth||800)>=1100,W=nar?400:wide?980:640,Hh=Math.max(window.SMPCOMPACT?(nar?330:wide?340:250):(nar?460:wide?430:330),NL*GAP+44),ML=4,MR=(nar?146:136)+(LV.some(function(l){return l.sfx})?(nar?52:46):0),MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
   var HH=c.h.filter(function(v){return v!=null}),LL=c.l.filter(function(v){return v!=null});if(!HH.length)return'';var cmx=Math.max.apply(null,HH),cmn=Math.min.apply(null,LL),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
   var mx=Math.max.apply(null,[cmx].concat(near)),mn=Math.min.apply(null,[cmn].concat(near)),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
-  var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto">';
+  var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg class="smpc" data-g="'+[ML,MR,MT,MB,W,Hh,hi,lo,n].join(',')+'" data-t="'+c.t.join(',')+'" data-ohlc="'+c.t.map(function(t,i){return [c.o[i],c.h[i],c.l[i],c.c[i]].map(function(v){return v==null?'':+(+v).toFixed(2)}).join(' ')}).join(',')+'" viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto;touch-action:pan-y">';
   [0.25,0.5,0.75].forEach(function(q){var v=hi-(hi-lo)*q;s+='<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#8882" stroke-width="0.5"/>'});
   var step=Math.max(1,Math.round(n/(nar?4:6)));c.t.forEach(function(t,i){var x=ML+i*pw+pw/2;if(i%step===0&&i>0&&i<n-step/2)s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#8882" stroke-width="0.5"/><text x="'+x+'" y="'+(Hh-6)+'" font-size="11" text-anchor="middle" fill="#888">'+t+'</text>'});
   c.t.forEach(function(t,i){if(c.c[i]==null||c.o[i]==null||c.h[i]==null||c.l[i]==null)return;var x=ML+i*pw+pw/2,cl=c.c[i]>=c.o[i]?'cu':'cd';
@@ -191,6 +191,9 @@ window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
   var L=LV.map(function(l){return {n:l.n,sfx:l.sfx,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
   SMPspread(L,MT+6,Hh-MB-2,GAP);
   L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+(l.sfx||'')+'</text>'});
+  // lines the user drew: purple, dotted; horizontal at a price, vertical at a candle time
+  if(ud){(ud.h||[]).forEach(function(v){if(v<lo||v>hi)return;var y=Y(v);s+='<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+y+'" y2="'+y+'" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="2 3"/><text x="'+(ML+4)+'" y="'+(y-4)+'" font-size="'+FS+'" font-weight="700" fill="#7c3aed">✎ '+fm(v)+'</text>'});
+    (ud.v||[]).forEach(function(tm){var i=c.t.indexOf(tm);if(i<0)return;var x=ML+i*pw+pw/2;s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="2 3"/><text x="'+(x+3)+'" y="'+(MT+FS)+'" font-size="'+FS+'" font-weight="700" fill="#7c3aed">✎ '+tm+'</text>'})}
   // trade symbols: yellow ▲ buy / call, red ▼ sell / put, purple ◆ exit, each with its words beside it
   var mi=[];(marks||[]).forEach(function(m){var i=SMPmarkIdx(c.t,m.t);if(i<0)return;var x=ML+i*pw+pw/2;mi.push({x:x,y:m.k==='buy'?Y(c.l[i]):m.k==='sell'?Y(c.h[i]):Y(c.c[i]),k:m.k,l:m.l||''})});
   s+=SMPmarkSvg(mi,FS,2,W-MR-2,MT,Hh-MB);
@@ -198,16 +201,18 @@ window.SMPchartRaw=function(c,lv,marks){if(!c||!c.t||!c.t.length)return'';
 /* + / − zoom on every chart (PC and phone).
    Candle charts: + shows fewer candles, bigger; − shows more; ◀ ▶ move back and forward in time; Reset shows the whole day.
    The zoom is remembered for each chart, so the 1-minute auto refresh keeps it; when you are at the newest candle, new candles keep coming in. */
-window.SMPZ={};window.SMPZS={};window.SMPZN=0;
-function zbar(){return '<div class="zbar"><button type="button" data-zz="in" title="Zoom in">+</button><button type="button" data-zz="out" title="Zoom out">−</button><button type="button" data-zz="l" title="Earlier">◀</button><button type="button" data-zz="r" title="Later">▶</button><button type="button" data-zz="0">Reset</button></div>'}
-function zdraw(k){var A=SMPZ[k],c=A.c,N=c.t.length,st=SMPZS[k];if(!st||st.n>=N)return SMPchartRaw(c,A.lv,A.marks);
+window.SMPZ={};window.SMPZS={};window.SMPZN=0;window.SMPDRAW={};
+window.SMPud=function(k){if(!/^z\d/.test(k)){try{var a=JSON.parse(localStorage.getItem('smp-draw')||'{}');if(a[k])return a[k]}catch(e){}}return (SMPDRAW[k]||{}).ud||{h:[],v:[]}};
+function udSave(k,ud){SMPDRAW[k]=Object.assign(SMPDRAW[k]||{},{ud:ud});if(/^z\d/.test(k))return;try{var a=JSON.parse(localStorage.getItem('smp-draw')||'{}');if(ud.h.length||ud.v.length)a[k]=ud;else delete a[k];localStorage.setItem('smp-draw',JSON.stringify(a))}catch(e){}}
+function zbar(k){var dm=(SMPDRAW[k]||{}).m;return (dm?'<div class="zbar dbar"><span class="dhint">'+(dm==='h'?'Tap the chart where you want the horizontal line':dm==='v'?'Tap the candle where you want the vertical line':'Tap a line button')+'</span><button type="button" data-dw="h" class="'+(dm==='h'?'on':'')+'">— Horizontal</button><button type="button" data-dw="v" class="'+(dm==='v'?'on':'')+'">│ Vertical</button><button type="button" data-dw="clr">Clear lines</button><button type="button" data-dw="done">Done</button></div>':'')+'<div class="zbar"><button type="button" data-dw="go" title="Draw lines">✏️ Draw</button><button type="button" data-zz="in" title="Zoom in">+</button><button type="button" data-zz="out" title="Zoom out">−</button><button type="button" data-zz="l" title="Earlier">◀</button><button type="button" data-zz="r" title="Later">▶</button><button type="button" data-zz="0">Reset</button></div>'}
+function zdraw(k){var A=SMPZ[k],c=A.c,N=c.t.length,st=SMPZS[k];if(!st||st.n>=N)return SMPchartRaw(c,A.lv,A.marks,SMPud(k));
   var LE=N;while(LE>1&&c.c&&c.c[LE-1]==null)LE--;   // zoomed in at the live end: end at the newest candle, not at the empty rest of the day
   var n=Math.max(8,st.n),e=st.live?LE:Math.min(N,Math.max(n,st.e)),b=Math.max(0,e-n),cs={};
   Object.keys(c).forEach(function(x){cs[x]=Array.isArray(c[x])&&c[x].length===N?c[x].slice(b,e):c[x]});
   var mk=(A.marks||[]).filter(function(m){var i=SMPmarkIdx(c.t,m.t);return i>=b&&i<e});
-  return SMPchartRaw(cs,A.lv,mk)}
+  return SMPchartRaw(cs,A.lv,mk,SMPud(k))}
 window.SMPchart=function(c,lv,marks,key){if(!c||!c.t||!c.t.length)return'';if(window.SMPSESS)c=SMPpad(c,SMPSESS[0],SMPSESS[1]);key=key||('z'+(SMPZN++));SMPZ[key]={c:c,lv:lv,marks:marks};
-  return '<div class="zc" data-zk="'+key+'">'+zbar()+'<div class="zcs">'+zdraw(key)+'</div></div>'};
+  return '<div class="zc" data-zk="'+key+'">'+zbar(key)+'<div class="zcs">'+zdraw(key)+'</div></div>'};
 /* other charts (Fibonacci trade chart, portfolio line): + / − make the picture bigger or smaller; slide sideways to see the rest */
 window.SMPmag=function(svg,key){var z=(SMPZS['m:'+key]||{}).z||1;return '<div class="zm" data-zm="'+key+'"><div class="zbar"><button type="button" data-zz="in">+</button><button type="button" data-zz="out">−</button><button type="button" data-zz="0">Reset</button></div><div class="zms"><div class="zmi" style="width:'+(z*100)+'%">'+svg+'</div></div></div>'};
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-zz]');if(!b)return;var a=b.dataset.zz,w=b.closest('.zc');
@@ -506,3 +511,26 @@ function SMPspread(L,top,bot,gap){var last=top-gap,i;L.forEach(function(l){l.ly=
 })();
 
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optclr]');if(!b)return;var k=b.dataset.optclr;delete SMPOPT.saved[k];delete SMPOPT.sel[k];optSave();var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
+
+/* ✏️ Draw: horizontal / vertical lines you place yourself (kept for each chart, and for each strike on option charts).
+   Touching or moving over any candle chart shows a crosshair with the time, the price and that candle's open/high/low/close. */
+function zRedraw(w){var k=w.dataset.zk;var bars=w.querySelectorAll(':scope>.zbar');bars.forEach(function(b){b.remove()});w.insertAdjacentHTML('afterbegin',zbar(k));w.querySelector('.zcs').innerHTML=zdraw(k)}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-dw]');if(!b)return;var w=b.closest('.zc');if(!w)return;var k=w.dataset.zk,a=b.dataset.dw,D=SMPDRAW[k]=SMPDRAW[k]||{};
+  if(a==='go')D.m=D.m?null:'h';else if(a==='done')D.m=null;else if(a==='clr'){udSave(k,{h:[],v:[]})}else D.m=a;zRedraw(w)});
+function svgPt(svg,e){var r=svg.getBoundingClientRect(),g=svg.dataset.g.split(',').map(Number),sc=g[4]/r.width;return {x:(e.clientX-r.left)*sc,y:(e.clientY-r.top)*sc,g:g}}
+function xInfo(svg,p){var g=p.g,ML=g[0],MR=g[1],MT=g[2],MB=g[3],W=g[4],Hh=g[5],hi=g[6],lo=g[7],n=g[8],pw=(W-ML-MR)/n;
+  if(p.x<ML||p.x>W-MR||p.y<MT||p.y>Hh-MB)return null;var i=Math.max(0,Math.min(n-1,Math.floor((p.x-ML)/pw)));
+  return {i:i,x:ML+i*pw+pw/2,y:p.y,v:hi-(p.y-MT)/(Hh-MT-MB)*(hi-lo),t:svg.dataset.t.split(',')[i],q:(svg.dataset.ohlc.split(',')[i]||'').split(' '),g:g}}
+function xDraw(svg,X){var old=svg.querySelector('.xh');if(old)old.remove();if(!X)return;var g=X.g,ML=g[0],MR=g[1],MT=g[2],MB=g[3],W=g[4],Hh=g[5],fs=W<500?13:12,
+  f=function(v){v=+v;return isFinite(v)&&v!==0||v===0?v.toLocaleString('en-IN',{maximumFractionDigits:Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2}):'-'},q=X.q,
+  txt=X.t+(q[0]!==''&&q[0]!=null?'  O '+f(q[0])+' H '+f(q[1])+' L '+f(q[2])+' C '+f(q[3]):'  no trade'),tw=txt.length*fs*0.56+12,tx=Math.min(Math.max(ML,X.x-tw/2),W-MR-tw);
+  var h='<g class="xh" pointer-events="none"><line x1="'+X.x+'" x2="'+X.x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#334" stroke-width="0.8" stroke-dasharray="3 3"/><line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+X.y+'" y2="'+X.y+'" stroke="#334" stroke-width="0.8" stroke-dasharray="3 3"/>'+
+    '<rect x="'+(W-MR+2)+'" y="'+(X.y-fs*0.75)+'" width="'+(fs*4.6)+'" height="'+(fs*1.5)+'" rx="3" fill="#1e293b"/><text x="'+(W-MR+6)+'" y="'+(X.y+fs*0.38)+'" font-size="'+fs+'" fill="#fff" font-weight="600">'+f(X.v)+'</text>'+
+    '<rect x="'+tx+'" y="'+(MT)+'" width="'+tw+'" height="'+(fs*1.6)+'" rx="4" fill="#1e293b" opacity=".92"/><text x="'+(tx+6)+'" y="'+(MT+fs*1.15)+'" font-size="'+fs+'" fill="#fff">'+txt+'</text></g>';
+  svg.insertAdjacentHTML('beforeend',h)}
+document.addEventListener('pointermove',function(e){if(e.pointerType==='touch')return;var svg=e.target.closest&&e.target.closest('svg.smpc');document.querySelectorAll('svg.smpc .xh').forEach(function(x){if(!svg||!svg.contains(x))x.remove()});if(!svg)return;xDraw(svg,xInfo(svg,svgPt(svg,e)))});
+document.addEventListener('click',function(e){var svg=e.target.closest&&e.target.closest('svg.smpc');if(!svg)return;var w=svg.closest('.zc'),X=xInfo(svg,svgPt(svg,e));if(!X)return;
+  var k=w&&w.dataset.zk,D=k&&SMPDRAW[k];if(D&&D.m){var ud=SMPud(k);ud={h:(ud.h||[]).slice(),v:(ud.v||[]).slice()};
+    if(D.m==='h'){var d=Math.abs(X.v)>=1000?0:Math.abs(X.v)>=100?1:2;ud.h.push(+X.v.toFixed(d));if(ud.h.length>6)ud.h.shift()}else{if(ud.v.indexOf(X.t)<0)ud.v.push(X.t);if(ud.v.length>6)ud.v.shift()}
+    udSave(k,ud);w.querySelector('.zcs').innerHTML=zdraw(k);return}
+  xDraw(svg,X)});

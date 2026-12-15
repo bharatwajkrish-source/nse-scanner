@@ -145,3 +145,9 @@ h1{letter-spacing:-.01em}
  .smp-inst .ib{padding:6px 10px;white-space:nowrap}
 }
 @media (max-width:600px){.smp-pf{display:none!important}}
+
+.zbar button[data-dw="go"]{font-size:13px;font-weight:600;margin-right:auto}
+.dbar{flex-wrap:wrap;align-items:center;justify-content:flex-start;background:#f3efff;border:1px solid #d9ccff;border-radius:10px;padding:6px}
+.dbar .dhint{flex-basis:100%;font-size:12px;color:#5b21b6}
+.dbar button{font-size:13px!important;font-weight:600!important;color:#5b21b6!important}
+.dbar button.on{background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important}
