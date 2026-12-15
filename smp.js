@@ -620,27 +620,28 @@ window.SMPline=function(a){var f=function(v){return v==null?'-':Math.round(v).to
 /* Signal log as one table (for sharing): every CALL/BUY and PUT/SELL period of today, strong and weak, WAIT left out */
 window.SMPsigTable=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';H=H||{};
   var FL={};try{FL=JSON.parse(localStorage.getItem('smp-slf-'+upW)||'{}')||{}}catch(e){}var fs=FL.s||'ALL',fn=FL.n||'ALL',
-    ok=function(st,k){return (fn==='ALL'||fn===k)&&(fs==='ALL'||st===fs||(fs==='STRONG'&&/strong$/.test(st))||(fs==='WEAK'&&/weak$/.test(st))||(fs==='UP'&&st.indexOf(upW)===0)||(fs==='DN'&&st.indexOf(dnW)===0))},
+    ok=function(st,k){return (fn==='ALL'||fn===k)&&((fs==='ALL'&&st!=='WAIT')||fs==='EVERY'||st===fs||(fs==='STRONG'&&/strong$/.test(st))||(fs==='WEAK'&&/weak$/.test(st))||(fs==='UP'&&st.indexOf(upW)===0)||(fs==='DN'&&st.indexOf(dnW)===0))},
     op=function(v,t,cur){return '<option value="'+v+'"'+(v===cur?' selected':'')+'>'+t+'</option>'},
-    bar='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><select data-slf="s" data-slw="'+upW+'" style="padding:4px 6px">'+op('ALL','All signals',fs)+op('STRONG','Strong only',fs)+op('WEAK','Weak only',fs)+op('UP','All '+upW,fs)+op('DN','All '+dnW,fs)+
-      [upW+' strong',upW+' weak',dnW+' strong',dnW+' weak'].map(function(x){return op(x,x,fs)}).join('')+'</select><select data-slf="n" data-slw="'+upW+'" style="padding:4px 6px">'+op('ALL','All',fn)+keys.map(function(kl){return op(kl[0],kl[1],fn)}).join('')+'</select></div>';
+    selS='<select data-slf="s" data-slw="'+upW+'" style="padding:3px 4px;font-weight:600;max-width:150px">'+op('ALL','All signals',fs)+op('EVERY','All incl. WAIT',fs)+op('STRONG','Strong only',fs)+op('WEAK','Weak only',fs)+op('WAIT','WAIT only',fs)+op('UP','All '+upW,fs)+op('DN','All '+dnW,fs)+
+      [upW+' strong',upW+' weak',dnW+' strong',dnW+' weak'].map(function(x){return op(x,x,fs)}).join('')+'</select>',
+    selN='<select data-slf="n" data-slw="'+upW+'" style="padding:3px 4px;font-weight:600;max-width:130px">'+op('ALL','All',fn)+keys.map(function(kl){return op(kl[0],kl[1],fn)}).join('')+'</select>',bar='';
   var fx=function(v){return v==null?'-':Number(v).toLocaleString('en-IN',{maximumFractionDigits:Math.abs(v)>=1000?0:1})},
     sg=function(d){return d==null?'':'<b class="'+(d>=0?'up':'dn')+'">'+(d>=0?'+':'')+fx(d)+'</b>'},
     mn=function(a){var p=String(a).split(':');return (+p[0])*60+(+p[1])},
     COL={};COL[upW+' strong']=['#0a7a3d','#fff'];COL[upW+' weak']=['#d7f3e1','#0a5c2f'];COL[dnW+' strong']=['#c0392b','#fff'];COL[dnW+' weak']=['#fde2df','#9b2c20'],
     rows=[],tot={};
   keys.forEach(function(kl){var x=H[kl[0]];if(!x||!x.pts)return;var P=x.pts;
-    P.forEach(function(p,i){if(p[1]==='WAIT'||!ok(p[1],kl[0]))return;var nx=P[i+1],en=nx?nx[0]:(x.last||''),a=p[2],b=nx?nx[2]:x.lp,d=(a!=null&&b!=null)?b-a:null,
-      up=/^(CALL|BUY)/.test(p[1]),O=p[5],q=up?'c':'p',o0=O&&O[q+'0'],o1=O&&O[q+'1'],od=(o0!=null&&o1!=null)?o1-o0:null,c=COL[p[1]]||['#eee','#333'],dur=Math.max(0,mn(en)-mn(p[0]));
-      var t=tot[p[1]]=tot[p[1]]||{n:0,pts:0,opt:0};t.n++;if(d!=null)t.pts+=up?d:-d;if(od!=null)t.opt+=od;
+    P.forEach(function(p,i){if(!ok(p[1],kl[0]))return;var WT=p[1]==='WAIT';var nx=P[i+1],en=nx?nx[0]:(x.last||''),a=p[2],b=nx?nx[2]:x.lp,d=(a!=null&&b!=null)?b-a:null,
+      up=/^(CALL|BUY)/.test(p[1]),O=p[5],q=up?'c':'p',o0=O&&O[q+'0'],o1=O&&O[q+'1'],od=(o0!=null&&o1!=null)?o1-o0:null,c=COL[p[1]]||['#fff1dc','#9a4f00'],dur=Math.max(0,mn(en)-mn(p[0]));
+      var t=tot[p[1]]=tot[p[1]]||{n:0,pts:0,opt:0};t.n++;if(d!=null)t.pts+=WT?d:up?d:-d;if(od!=null&&!WT)t.opt+=od;
       rows.push('<tr><td style="text-align:left"><b>'+kl[1]+'</b></td><td><span style="display:inline-block;padding:1px 6px;border-radius:5px;background:'+c[0]+';color:'+c[1]+';font-weight:700;white-space:nowrap">'+p[1]+'</span></td>'+
         '<td style="white-space:nowrap">'+p[0]+'–'+en+' <span class="mut">('+dur+'m)</span></td>'+
-        '<td style="white-space:nowrap">'+(O&&O.k!=null?fx(O.k)+' '+(up?'CE':'PE')+(o0!=null?'<br><span class="mut">'+fx(o0)+' → '+fx(o1)+'</span>':''):'-')+'</td>'+
-        '<td style="white-space:nowrap">'+(a!=null?fx(a)+' → '+fx(b)+'<br><b class="'+((up?d:-d)>=0?'up':'dn')+'">'+(d>=0?'+':'')+fx(d)+' pts</b>':'-')+(od!=null?'<br><span class="mut">option </span>'+sg(od):'')+'</td>'+
+        '<td style="white-space:nowrap">'+(O&&O.k!=null?(WT?fx(O.k)+(O.c0!=null?'<br><span class="mut">CE '+fx(O.c0)+' → '+fx(O.c1)+'</span>':'')+(O.p0!=null?'<br><span class="mut">PE '+fx(O.p0)+' → '+fx(O.p1)+'</span>':''):fx(O.k)+' '+(up?'CE':'PE')+(o0!=null?'<br><span class="mut">'+fx(o0)+' → '+fx(o1)+'</span>':'')):'-')+'</td>'+
+        '<td style="white-space:nowrap">'+(a!=null?fx(a)+' → '+fx(b)+'<br><b class="'+(WT?'':(up?d:-d)>=0?'up':'dn')+'">'+(d>=0?'+':'')+fx(d)+' pts</b>':'-')+(od!=null&&!WT?'<br><span class="mut">option </span>'+sg(od):'')+'</td>'+
         '<td style="white-space:nowrap">'+(p[3]!=null?fx(p[3])+' – '+fx(p[4]):'-')+'</td></tr>')})});
-  if(!rows.length)return bar+'<div class="mut" style="margin:6px 0">No signal period matches this choice yet today.</div>';
-  var sum=Object.keys(tot).map(function(k){var t=tot[k];return k+': '+t.n+'× · '+(t.pts>=0?'+':'')+fx(t.pts)+' pts in its direction'+(t.opt?' · option '+(t.opt>=0?'+':'')+fx(t.opt):'')}).join(' &nbsp;|&nbsp; ');
-  return bar+'<div class="tw"><table data-share-title="Signal log today'+(fs!=='ALL'?' · '+(fs==='STRONG'?'strong only':fs==='WEAK'?'weak only':fs==='UP'?'all '+upW:fs==='DN'?'all '+dnW:fs):'')+(fn!=='ALL'?' · '+((keys.filter(function(k){return k[0]===fn})[0]||[0,fn])[1]):'')+' ('+new Date().toLocaleDateString('en-IN')+')"><thead><tr><th style="text-align:left">Name</th><th>Signal</th><th>Timing</th><th>Strike (premium)</th><th>Points (start → end)</th><th>High – Low</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div class="mut" style="font-size:12px;margin-top:4px">'+sum+'. Points = price at the start of the signal → price when it changed; "in its direction" counts a fall as a gain for '+dnW+'.</div>'};
+  if(!rows.length)rows.push('<tr><td colspan="6" class="mut">No period matches this choice yet today.</td></tr>');
+  var sum=Object.keys(tot).map(function(k){var t=tot[k];return k+': '+t.n+'× · '+(t.pts>=0?'+':'')+fx(t.pts)+(k==='WAIT'?' pts moved':' pts in its direction')+(t.opt?' · option '+(t.opt>=0?'+':'')+fx(t.opt):'')}).join(' &nbsp;|&nbsp; ');
+  return bar+'<div class="tw"><table data-share-title="Signal log today'+(fs!=='ALL'?' · '+(fs==='STRONG'?'strong only':fs==='WEAK'?'weak only':fs==='EVERY'?'incl. WAIT':fs==='WAIT'?'WAIT only':fs==='UP'?'all '+upW:fs==='DN'?'all '+dnW:fs):'')+(fn!=='ALL'?' · '+((keys.filter(function(k){return k[0]===fn})[0]||[0,fn])[1]):'')+' ('+new Date().toLocaleDateString('en-IN')+')"><thead><tr><th style="text-align:left">Name<br>'+selN+'</th><th>Signal<br>'+selS+'</th><th>Timing</th><th>Strike (premium)</th><th>Points (start → end)</th><th>High – Low</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div><div class="mut" style="font-size:12px;margin-top:4px">'+sum+'. Points = price at the start of the signal → price when it changed; "in its direction" counts a fall as a gain for '+dnW+'.</div>'};
 
 document.addEventListener('change',function(e){var t=e.target;if(!t.matches||!t.matches('select[data-slf]'))return;var w=t.dataset.slw,F={};try{F=JSON.parse(localStorage.getItem('smp-slf-'+w)||'{}')||{}}catch(x){}
   F[t.dataset.slf]=t.value;try{localStorage.setItem('smp-slf-'+w,JSON.stringify(F))}catch(x){}if(window.SMPslogRedraw)SMPslogRedraw()});
