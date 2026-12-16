@@ -56,7 +56,7 @@ def buyers_line(b):
         if not b or b.get("score") is None:
             return ""
         sc = b["score"]
-        who = "Buyers in control" if sc >= 60 else "Sellers in control" if sc <= 40 else "Balanced, no side in control"
+        who = b.get("label") or ("Buyers in control" if sc >= 60 else "Sellers in control" if sc <= 40 else "Balanced, no side in control")
         v = (b.get("vol") or {}).get("pct")
         return "Buyers vs sellers %s/100: %s%s" % (round(sc), who, (" · last 30 min %.0f%% buying / %.0f%% selling" % (v, 100 - v)) if v is not None else "")
     except Exception:
