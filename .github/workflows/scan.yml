@@ -46,7 +46,7 @@ jobs:
             data_pull $FILES
             HIST=""
             if [ "$FULL" = "true" ] || [ "$(date -u +%H%M)" -ge 1040 ]; then HIST="--history history.json --base base.json --ohlc ohlc"; fi
-            python scan.py --json results.json --charts charts.json --journal journal.json $HIST --out gainers.csv || return 0
+            timeout 900 python scan.py --json results.json --charts charts.json --journal journal.json $HIST --out gainers.csv || return 0
             data_push "Update results" $FILES || true
           }
 
