@@ -50,6 +50,9 @@ def greeting(now):
             + "I will message you here whenever a market changes (Call strong / Put strong / Sideways).\nPaper trading information only.")
 
 
+MUTED = {"SENSEX", "SILVER", "SILVERM"}      # no Telegram messages for these (user, 16 Dec 2026); remove a name here to get its alerts back
+
+
 def buyers_line(b):
     """One line: who is in control, and the buying share of volume in the last 30 minutes."""
     try:
