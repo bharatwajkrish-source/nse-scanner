@@ -182,7 +182,7 @@ def pick_triggered(df, bars, today, stats=None, n=5):
         rv = r.get("rvol") if _ok(r.get("rvol")) else 0
         out.append(dict(sym=sym, side=side, score=0, rvol=rv, price=ent, trig=round(ent, 2), stop=round(sl, 2),
                         t=[round(x, 2) for x in tg], mtf=r.get("mtf") if _ok(r.get("mtf")) else None,
-                        renko=None, fresh=True, checks=0, last=hm))
+                        renko=None, fresh=True, checks=0, last=hm, orl=r.get("orl"), orh=r.get("orh")))
     out.sort(key=lambda o: (o["last"], -o["rvol"]))
     return out[:n] if n else out
 
@@ -344,6 +344,31 @@ def update_top5(path, df, bars, signal_label, now=None):
                 tr.update(stats)
                 if new:
                     print(f"Triggered 5: added {', '.join(p['sym'] + ' ' + p['side'] + ' ' + p['last'] for p in new)}")
+
+        # "Triggered 5 (wide stop)": the same five stocks, but the stop is the opening-range low / high (VWAP not used),
+        # T1 = 1.5R moves the stop to the entry, T2 = 2R closes the trade, otherwise held to the day end (added 16 Dec 2026)
+        tw = rounds.setdefault("trigw", {"time": hm, "trades": []})
+        ormap = {r_["symbol"]: r_ for r_ in df[["symbol", "orl", "orh"]].to_dict("records")} if "orl" in df.columns else {}
+        haw = {x["symbol"] for x in tw["trades"]}
+        for x in rounds.get("trig", {}).get("trades", []):
+            if x["symbol"] in haw or len(tw["trades"]) >= 5:
+                continue
+            src = ormap.get(x["symbol"]) or {}
+            lo, hi = src.get("orl"), src.get("orh")
+            buy, ent = x["side"] == "BUY", x["entry"]
+            sl = lo if buy else hi
+            if not _ok(sl) or (buy and sl >= ent) or (not buy and sl <= ent):
+                sl = x["stop"]
+            if abs(ent - sl) < ent * 0.003:
+                sl = ent * (0.997 if buy else 1.003)
+            R, sg = abs(ent - sl), (1 if buy else -1)
+            y = dict(x, stop=round(sl, 2), t=[round(ent + sg * 1.5 * R, 2), round(ent + sg * 2 * R, 2)], status="Active", rank=0,
+                     exit=None, exit_time=None, now=ent, pos=len(tw["trades"]))
+            y["last"] = x["time"]
+            y.update(t1=y["t"][0], t2=y["t"][1], t3=None, t4=None, t5=None)
+            for k_ in [k_ for k_ in y if k_.endswith("_time") and k_[:1] == "t" and k_ != "exit_time"]:
+                y.pop(k_)
+            tw["trades"].append(y)
         if FIB_FROM <= hm <= FIB_UNTIL:                    # "Fib pullback 5": stocks join when they close inside the entry zone, until 5 are in
             fr = rounds.setdefault("fib", {"time": hm, "trades": []})
             if len(fr["trades"]) < 5:
