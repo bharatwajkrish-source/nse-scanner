@@ -309,6 +309,10 @@ window.SMPdeliver=function(png,name,title){
     return (h?h.textContent:document.title||'Table').replace(/\s+/g,' ').trim();
   }
   function draw(t){
+    // a horizontally scrolled table moves its sticky first column over the others: measure with the scroll at the start
+    var sc=[],pe=t.parentElement;while(pe&&pe!==document.body){if(pe.scrollLeft){sc.push([pe,pe.scrollLeft]);pe.scrollLeft=0}pe=pe.parentElement}
+    try{return draw0(t)}finally{sc.forEach(function(a){a[0].scrollLeft=a[1]})}}
+  function draw0(t){
     var tr=t.getBoundingClientRect(),cells=[].slice.call(t.querySelectorAll('th,td')),hid=[];
     cells.forEach(function(c){var tx=c.textContent.trim().toLowerCase();if(c.tagName==='TH'&&(tx==='chart'||tx==='')){var r=c.getBoundingClientRect();if(r.width>0&&c.colSpan===1)hid.push({x0:r.left-tr.left,w:r.width})}});
     function sx(x){var d=0;hid.forEach(function(h){d+=Math.max(0,Math.min(x-h.x0,h.w))});return x-d}
