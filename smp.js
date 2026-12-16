@@ -426,7 +426,7 @@ window.SMPdeliver=function(png,name,title){
 /* Market-change alarm: a sound (and a short message) when the state of an index / commodity changes, e.g. Wait -> Call strong.
    Pages call SMPAlert.check([{k,n,s,live}]) after every refresh. Works only while the page is open (a phone may pause a hidden tab). */
 (function(){
-  var MUTED={SENSEX:1,GOLD:1,SILVER:1,SILVERM:1};      // same as the Telegram alerts: only Nifty and Gold mini (16 Dec 2026)
+  var MUTED={GOLD:1,SILVER:1,SILVERM:1};      // same as the Telegram alerts: Nifty, Sensex and Gold mini (16 Dec 2026)
   var KEY='smpalert',on=false,ac=null,prev={},pend={},recent=[],btn=null,box=null,tm=null;
   try{on=localStorage.getItem(KEY)==='1'}catch(e){}
   function ctx(){try{if(!ac){var C=window.AudioContext||window.webkitAudioContext;if(C)ac=new C()}if(ac&&ac.state==='suspended')ac.resume()}catch(e){}return ac}

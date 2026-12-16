@@ -50,7 +50,7 @@ def greeting(now):
             + "I will message you here whenever a market changes (Call strong / Put strong / Sideways).\nPaper trading information only.")
 
 
-MUTED = {"SENSEX", "GOLD", "SILVER", "SILVERM"}      # no Telegram messages for these (user, 16 Dec 2026); remove a name here to get its alerts back
+MUTED = {"GOLD", "SILVER", "SILVERM"}      # no Telegram messages for these (user, 16 Dec 2026); remove a name here to get its alerts back
 
 
 def buyers_line(b):
