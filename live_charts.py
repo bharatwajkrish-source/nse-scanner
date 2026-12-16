@@ -91,7 +91,7 @@ def opt_candles(sym, hdr, now, res="3"):
 
 
 def option_charts(path, app_id, token, now, items):
-    """Option charts for the strike dropdowns: Nifty and Sensex, 10 strikes at 100-point steps around the money, Calls and
+    """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
     Puts (nearest expiry); MCX Gold and Silver, 10 strikes on their own strike grid. Refreshed with the live charts (about every minute)."""
     hdr = {"Authorization": f"{app_id}:{token}"}
     out = {"asof": now.isoformat(timespec="seconds"), "meta": {}, "c": {}}
@@ -107,14 +107,14 @@ def option_charts(path, app_id, token, now, items):
     if nse_open:
         for key, cfg in O.INDICES.items():
             try:
-                rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=14)
+                rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=20)
                 for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
                     del out["c"][k0]
                 spot = O.fy_quotes([cfg["fy_index"]], app_id, token).get(cfg["fy_index"], {}).get("lp")
                 if not rows or not spot:
                     continue
                 atm = int(round(float(spot) / 100.0) * 100)
-                strikes = [atm + 100 * i for i in range(-5, 5)]
+                strikes = [atm + 100 * i for i in range(-7, 8)]      # 15 strikes: ATM and 7 on each side (16 Dec 2026)
                 sym = {(r["type"], int(r["strike"])): r["symbol"] for r in rows if r.get("symbol")}
                 got = []
                 for k in strikes:
