@@ -50,6 +50,19 @@ def greeting(now):
             + "I will message you here whenever a market changes (Call strong / Put strong / Sideways).\nPaper trading information only.")
 
 
+def buyers_line(b):
+    """One line: who is in control, and the buying share of volume in the last 30 minutes."""
+    try:
+        if not b or b.get("score") is None:
+            return ""
+        sc = b["score"]
+        who = "Buyers in control" if sc >= 60 else "Sellers in control" if sc <= 40 else "Balanced, no side in control"
+        v = (b.get("vol") or {}).get("pct")
+        return "Buyers vs sellers %s/100: %s%s" % (round(sc), who, (" · last 30 min %.0f%% buying / %.0f%% selling" % (v, 100 - v)) if v is not None else "")
+    except Exception:
+        return ""
+
+
 def check(old, items, tag, hm, now=None, greet=False):
     """items: [(key, name, live, state)]. Returns the new alert memory to save in the json."""
     st = dict(old or {})
@@ -63,7 +76,9 @@ def check(old, items, tag, hm, now=None, greet=False):
         if send(greeting(now)):
             gm = now.strftime("%Y-%m-%d")
     prev, pend = dict(st.get("prev") or {}), dict(st.get("pend") or {})
-    for k, n, live, s in items:
+    for it in items:
+        k, n, live, s = it[:4]
+        extra = it[4] if len(it) > 4 and it[4] else ""
         if not live or not s:
             continue
         p = prev.get(k)
@@ -77,7 +92,7 @@ def check(old, items, tag, hm, now=None, greet=False):
         c = q["c"] + 1 if q and q["s"] == s else 1
         pend[k] = {"s": s, "c": c}
         if c >= 2:
-            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + "\n(" + tag + ", paper trading info only)")
+            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + "\n(" + tag + ", paper trading info only)")
             prev[k] = s
             pend.pop(k, None)
     return {"prev": prev, "pend": pend, "hello_n": hello, "gm": gm}
