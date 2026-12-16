@@ -169,13 +169,13 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   var fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})},
     opts=m.strikes.map(function(k){var v=A.mkt==='MCX'?vol(ty,k):null;return '<option value="'+k+'"'+(k===st?' selected':'')+'>'+fm(k)+(k===m.atm?' (ATM)':'')+(v!=null?' · '+v.toLocaleString('en-IN')+' traded':'')+'</option>'}).join(''),
     btn=function(t){return '<button type="button" data-optt="'+t+'" data-optk="'+key+'" style="padding:3px 12px;border-radius:8px;border:1.5px solid '+(t==='CE'?'#0a7a3d':'#c0392b')+';background:'+(ty===t?(t==='CE'?'#e3f6ea':'#fde8e7'):'#fff')+';font-weight:'+(ty===t?'700':'500')+'">'+(t==='CE'?'Call (CE)':'Put (PE)')+'</button>'};
-  var h='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>'+(A.name||key)+' option chart</b><select data-optk="'+key+'" style="padding:3px 6px">'+opts+'</select>'+btn('CE')+btn('PE')+(SV?'<span style="font-size:12px;color:#0a7a3d;font-weight:600">📌 Saved: '+Number(SV.k).toLocaleString('en-IN')+' '+SV.t+'</span><button type="button" data-optclr="'+key+'" style="padding:3px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:12px">Clear</button>':'')+(miss?'<span style="font-size:11px;color:#b45309">(saved strike is outside today\'s 10 strikes, showing nearest to price)</span>':'')+'<span class="mut" style="font-size:11px">3-minute candles · '+optAge(D.asof)+(m.expiry?' · expiry '+m.expiry:'')+'</span></div>';
+  var h='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>'+(A.name||key)+' option chart</b><select data-optk="'+key+'" style="padding:3px 6px">'+opts+'</select>'+btn('CE')+btn('PE')+(SV?'<span style="font-size:12px;color:#0a7a3d;font-weight:600">📌 Saved: '+Number(SV.k).toLocaleString('en-IN')+' '+SV.t+'</span><button type="button" data-optclr="'+key+'" style="padding:3px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff;font-size:12px">Clear</button>':'')+(miss?'<span style="font-size:11px;color:#b45309">(saved strike is outside today\'s 10 strikes, showing nearest to price)</span>':'')+'<span class="mut" style="font-size:11px" data-sharetxt>3-minute candles · '+optAge(D.asof)+(m.expiry?' · expiry '+m.expiry:'')+'</span></div>';
   if(!c||!c.t||c.t.length<2)return h+'<div class="mut" style="margin-top:6px">No trades in this option yet today.</div>';
   var tv=vol(ty,st),nm=0;for(var i=1;i<c.c.length;i++)if(c.c[i]!==c.c[i-1])nm++;
   if(A.mkt==='MCX'&&(tv<50||nm<10))h+='<div style="margin-top:6px;padding:6px 10px;border-radius:8px;background:#fff7e6;border:1px solid #f5c26b;font-size:12px;color:#8a4b00"><b>Thin trading:</b> only '+tv.toLocaleString('en-IN')+' contracts traded today and the price changed '+nm+' times, so this chart is mostly flat lines. Pick a strike with more "traded" in the list, or follow the futures chart above, which moves every minute.</div>';
   var lt=c.c[c.c.length-1],o0=c.o[0],ch=(lt/o0-1)*100;
-  h+='<div style="margin-top:4px;font-size:13px">LTP <b>'+fm(lt)+'</b> <span class="'+(ch>=0?'up':'dn')+'">'+(ch>=0?'+':'')+ch.toFixed(1)+'% since open</span> · high '+fm(Math.max.apply(null,c.h))+' · low '+fm(Math.min.apply(null,c.l))+'</div>';
-  if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+=SMPoptStrengthHtml(R,ty,false,A.undName)}
+  h+='<span data-sharettl hidden>'+(A.name||key)+' '+fm(st)+' '+ty+' option chart</span><div style="margin-top:4px;font-size:13px" data-sharetxt>LTP <b>'+fm(lt)+'</b> <span class="'+(ch>=0?'up':'dn')+'">'+(ch>=0?'+':'')+ch.toFixed(1)+'% since open</span> · high '+fm(Math.max.apply(null,c.h))+' · low '+fm(Math.min.apply(null,c.l))+'</div>';
+  if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+='<div data-sharetxt>'+SMPoptStrengthHtml(R,ty,false,A.undName)+'</div>'}
   var lv=[{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}];
   return h+SMPchart(c,lv,[],'opt:'+key+ty+st)}
 window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
@@ -373,14 +373,19 @@ window.SMPdeliver=function(png,name,title){
         cl.setAttribute('xmlns','http://www.w3.org/2000/svg');cl.setAttribute('width',W);cl.setAttribute('height',H);
         var bg=getComputedStyle(document.body).backgroundColor;if(!bg||/rgba\(0, 0, 0, 0\)|transparent/.test(bg))bg='#ffffff';
         var fg=getComputedStyle(document.body).color||'#111',card=sv.closest('.card,section,div');
-        var ttl=sv.getAttribute('data-share-title')||(card&&card.querySelector('h1,h2,h3,b')?card.querySelector('h1,h2,h3,b').textContent.trim():'Chart'),
+        var ob=sv.closest('.optbox'),tt0=ob&&ob.querySelector('[data-sharettl]'),
+            info=ob?[].slice.call(ob.querySelectorAll('[data-sharetxt]')).map(function(e){return (e.tagName==='SPAN'?(e.textContent||'').replace(/\s+/g,' ').replace('🕒',' · 🕒').replace(/·\s*·/g,'·'):(e.innerText||e.textContent||'')).replace(/[ \t]+/g,' ').trim()}).join('\n').split('\n').map(function(t){return t.trim()}).filter(Boolean):[];
+        var ttl=(tt0&&tt0.textContent.trim())||sv.getAttribute('data-share-title')||(card&&card.querySelector('h1,h2,h3,b')?card.querySelector('h1,h2,h3,b').textContent.trim():'Chart'),
             when=new Date().toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
         var img=new Image(),url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)],{type:'image/svg+xml;charset=utf-8'}));
         img.onload=function(){
-          var P=14,HD=46,FT=26,cv=document.createElement('canvas');cv.width=(W+P*2)*K;cv.height=(H+HD+FT)*K;
+          var mc=document.createElement('canvas').getContext('2d');mc.font='13px system-ui,sans-serif';var IL=[];
+          info.forEach(function(t){var ws=t.split(' '),ln='';ws.forEach(function(w){var tr=ln?ln+' '+w:w;if(mc.measureText(tr).width>W-4&&ln){IL.push(ln);ln=w}else ln=tr});if(ln)IL.push(ln)});
+          var P=14,HD=46+IL.length*18+(IL.length?6:0),FT=26,cv=document.createElement('canvas');cv.width=(W+P*2)*K;cv.height=(H+HD+FT)*K;
           var x=cv.getContext('2d');x.scale(K,K);x.fillStyle=bg;x.fillRect(0,0,cv.width,cv.height);
-          x.fillStyle=fg;x.font='700 16px system-ui,sans-serif';x.textBaseline='middle';x.fillText(ttl.slice(0,70),P,HD/2-4);
-          x.font='11px system-ui,sans-serif';x.globalAlpha=.6;x.fillText(when,P,HD-8);x.globalAlpha=1;
+          x.fillStyle=fg;x.font='700 16px system-ui,sans-serif';x.textBaseline='middle';x.fillText(ttl.slice(0,70),P,19);
+          x.font='11px system-ui,sans-serif';x.globalAlpha=.6;x.fillText(when,P,38);x.globalAlpha=1;
+          x.font='13px system-ui,sans-serif';IL.forEach(function(t,i){x.fillStyle=/Strong/.test(t)&&/strength/i.test(t)?'#0a7a3d':/Weak/.test(t)&&/strength/i.test(t)?'#b03a2e':fg;x.fillText(t,P,56+i*18)});x.fillStyle=fg;
           x.drawImage(img,P,HD,W,H);URL.revokeObjectURL(url);
           x.globalAlpha=.6;x.font='11px system-ui,sans-serif';x.fillText('SMP SCANNERS',P,HD+H+14);x.globalAlpha=1;
           cv.toBlob(function(bl){
