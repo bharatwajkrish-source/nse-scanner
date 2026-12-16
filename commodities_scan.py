@@ -85,7 +85,7 @@ def get_quotes(symbols, hdr):
                     "lp": float(v["lp"]), "prev": float(v.get("prev_close_price") or 0) or None,
                     "open": float(v.get("open_price") or 0) or None, "high": float(v.get("high_price") or 0) or None,
                     "low": float(v.get("low_price") or 0) or None, "volume": int(v.get("volume") or 0),
-                    "tt": float(v.get("tt") or 0)}
+                    "tt": float(v.get("tt") or 0), "bid": float(v.get("bid") or 0) or None, "ask": float(v.get("ask") or 0) or None}
             except Exception:
                 continue
         time.sleep(1.4)
@@ -732,6 +732,13 @@ def run_options(oc, name, r, evs, hdr, now):
             rows[side].append(row)
     oc["rows"][name] = dict(key=name, label=OPT_NAMES[name], fut=r["symbol"], ref=round(ref, 2), expiry=exp.strftime("%d-%m-%Y"), expiry_iso=exp.isoformat(),
                            grid=grid, signal=r["signal"], strength=r.get("strength"), mult=r["mult"], rows=rows)
+    if name == "GOLDM":
+        try:      # SMP strategy: Gold Mini option buying (see smpmcx.py)
+            import smpmcx
+            oc["smp"] = smpmcx.update(oc.get("smp"), now, r.get("_smp"), rows, lambda syms: get_quotes(syms, hdr)[0], r.get("mult") or 10,
+                                      lambda sym: get_candles(sym, hdr, now, "1"))
+        except Exception as e:
+            print(f"WARNING: SMP strategy: {e}")
     # premium history (for the charts and for re-running trades with your own percentages)
     for sym, (side, k) in want.items():
         v = (q.get(sym) or {}).get("lp")
@@ -831,7 +838,7 @@ def main():
     if pxs.get("date") != now.strftime("%Y-%m-%d"):
         pxs = {"date": now.strftime("%Y-%m-%d"), "s": {}}      # price of every commodity at each scan today (the page re-runs trades with your own stop / targets on it)
     pxs.setdefault("s", {})
-    oc = {"rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5", "6", "7", "8", "9")},
+    oc = {"smp": old_all.get("smp"), "rows": {}, "tr": {t: dict(old_all.get("otrack" + ("" if t == "1" else t)) or {}) for t in ("1", "2", "3", "4", "5", "6", "7", "8", "9")},
           "prem": old_all.get("oprem") or {}}
     if oc["prem"].get("date") != now.strftime("%Y-%m-%d"):
         oc["prem"] = {"date": now.strftime("%Y-%m-%d"), "s": {}}
@@ -893,6 +900,12 @@ def main():
                 r["buyers"], sth[name] = strength.build(parts, sth_old.get(name), now)
             except Exception as e:
                 print(f"NOTE: buyers vs sellers for {label}: {e}")
+            if name == "GOLDM":
+                try:      # SMP signal from the completed 3-minute Gold Mini futures candles
+                    import smpmcx
+                    r["_smp"] = smpmcx.signal(df.iloc[:-1])
+                except Exception as e:
+                    print(f"NOTE: SMP signal: {e}")
             try:
                 run_options(oc, name, r, evs, hdr, now)
                 time.sleep(1.3)
@@ -920,7 +933,7 @@ def main():
     print(f"Commodities: {len(items)} of {len(ITEMS)} analysed; signals: {sig}")
     out = {"updated": datetime.now(timezone.utc).isoformat(), "now_ist": now.strftime("%Y-%m-%d %H:%M"),
            "items": items, "warnings": warn, "track": trk["track"], "track2": trk["track2"], "track3": trk["track3"], "track4": trk["track4"], "tbstate": tbs, "px": pxs,
-           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "otrack7": oc["tr"]["7"], "otrack8": oc["tr"]["8"], "otrack9": oc["tr"]["9"], "oprem": oc["prem"],
+           "opt": oc["rows"], "otrack": oc["tr"]["1"], "otrack2": oc["tr"]["2"], "otrack3": oc["tr"]["3"], "otrack4": oc["tr"]["4"], "otrack5": oc["tr"]["5"], "otrack6": oc["tr"]["6"], "otrack7": oc["tr"]["7"], "otrack8": oc["tr"]["8"], "otrack9": oc["tr"]["9"], "smp": oc.get("smp"), "oprem": oc["prem"],
            "buyers_hist": sth, "sig_hist": sgh}
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
