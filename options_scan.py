@@ -1080,7 +1080,7 @@ def main():
             del out[h][d]
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
-        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers"))) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
+        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers")), notify.log_line((out.get("sig_hist") or {}).get(r["key"]))) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
     except Exception as e:
         print("WARNING: alert:", type(e).__name__)
         out["alertstate"] = {}

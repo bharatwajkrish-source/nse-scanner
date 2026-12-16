@@ -66,6 +66,34 @@ def buyers_line(b):
         return ""
 
 
+def log_line(h):
+    """Today's signal log in one line: strong signals so far (how many, points in their direction) and the state now."""
+    try:
+        P = (h or {}).get("pts") or []
+        if not P:
+            return ""
+        mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
+        tot = {}
+        for i, p in enumerate(P):
+            if not str(p[1]).endswith("strong"):
+                continue
+            a = p[2] if len(p) > 2 else None
+            b = P[i + 1][2] if i + 1 < len(P) and len(P[i + 1]) > 2 else h.get("lp")
+            d = (b - a) if a is not None and b is not None else 0
+            if str(p[1]).startswith(("PUT", "SELL")):
+                d = -d
+            t = tot.setdefault(p[1], [0, 0.0])
+            t[0] += 1
+            t[1] += d
+        parts = ["%s %dx (%+.0f pts)" % (k, v[0], v[1]) for k, v in tot.items()]
+        L = P[-1]
+        d = (h.get("lp") - L[2]) if len(L) > 2 and L[2] is not None and h.get("lp") is not None else None
+        now = "now %s since %s%s" % (L[1], L[0], (" (%+.0f pts)" % d) if d is not None else "")
+        return "Signal log today: " + (" · ".join(parts) if parts else "no strong signal yet") + " · " + now
+    except Exception:
+        return ""
+
+
 def check(old, items, tag, hm, now=None, greet=False):
     """items: [(key, name, live, state)]. Returns the new alert memory to save in the json."""
     st = dict(old or {})
@@ -95,7 +123,8 @@ def check(old, items, tag, hm, now=None, greet=False):
         c = q["c"] + 1 if q and q["s"] == s else 1
         pend[k] = {"s": s, "c": c}
         if c >= 2:
-            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + "\n(" + tag + ", paper trading info only)")
+            ex2 = it[5] if len(it) > 5 and it[5] else ""
+            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + ("\n" + ex2 if ex2 else "") + "\n(" + tag + ", paper trading info only)")
             prev[k] = s
             pend.pop(k, None)
     return {"prev": prev, "pend": pend, "hello_n": hello, "gm": gm}
