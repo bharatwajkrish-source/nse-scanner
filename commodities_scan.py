@@ -940,11 +940,13 @@ def main():
         out["alertstate"] = notify.check(old_all.get("alertstate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed"), notify.state_of(i.get("strength"), i.get("signal"), i.get("sideways")), notify.buyers_line(i.get("buyers")), notify.log_line(sgh.get(i["key"])), notify.gap_line(i.get("lp"), i.get("vwap"))) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED], "MCX", now.strftime("%H:%M"))
         out["spikestate"] = notify.spike(old_all.get("spikestate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed") and now.strftime("%H:%M") >= "09:30", i.get("candles"), i.get("vwap"), i.get("lp")) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED], "MCX", now.strftime("%H:%M"))
         out["newsstate"] = notify.news(old_all.get("newsstate"), now)
+        out["anstate"] = notify.analysis(old_all.get("anstate"), [dict(name=i["label"], price=i.get("lp"), chg_pct=i.get("chg_pct"), state=notify.state_of(i.get("strength"), i.get("signal"), i.get("sideways")), buyers=i.get("buyers"), candles=i.get("candles"), vwap=i.get("vwap"), log=sgh.get(i["key"])) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED and not i.get("stale") and not i.get("day_closed")], "MCX", now)
     except Exception as e:
         print("WARNING: alert:", type(e).__name__)
         out["alertstate"] = old_all.get("alertstate") or {}
         out.setdefault("spikestate", old_all.get("spikestate") or {})
         out.setdefault("newsstate", old_all.get("newsstate") or {})
+        out.setdefault("anstate", old_all.get("anstate") or {})
     oldat = old_all.get("autotrade") or {}
     try:
         import autotrade_dry

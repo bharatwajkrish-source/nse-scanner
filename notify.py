@@ -50,7 +50,7 @@ def greeting(now):
             + "I will message you here whenever a market changes (Call strong / Put strong / Sideways).\nPaper trading information only.")
 
 
-MUTED = {"GOLD", "SILVER", "SILVERM"}      # no Telegram messages for these (user, 16 Dec 2026); remove a name here to get its alerts back
+MUTED = {"GOLD", "SILVER"}      # no Telegram messages for these; alerts go to Nifty, Sensex, Gold mini, Silver mini (user, 17 Dec 2026)
 
 
 def buyers_line(b):
@@ -140,8 +140,10 @@ SPIKE_GAP_MIN = 30    # minutes before the same name can get another spike alert
 def _f(v):
     """Indian grouping: 125312 -> 1,25,312; small numbers keep one decimal (Nifty points)."""
     v = float(v)
-    if abs(v) < 100:
+    if abs(v) < 10:
         return "%.1f" % v
+    if abs(v) < 100:
+        return "%.0f" % v
     n, sgn = str(int(round(abs(v)))), "-" if v < 0 else ""
     if len(n) > 3:
         head, tail = n[:-3], n[-3:]
@@ -212,6 +214,7 @@ def spike(old, items, tag, hm):
 # ---------------------------------------------------------------- big US news (economic calendar), 17 Dec 2026
 NEWS_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"     # free weekly calendar (Forex Factory)
 NEWS_BEFORE = 15      # warn this many minutes before each event
+REGION = {"USD": "🇺🇸 US", "EUR": "🇪🇺 Europe", "GBP": "🇬🇧 UK", "JPY": "🇯🇵 Japan", "CNY": "🇨🇳 China", "INR": "🇮🇳 India", "AUD": "🇦🇺 Australia"}
 
 
 def _ist(s):
@@ -242,11 +245,11 @@ def news(old, now):
         today = []
         for e in ev or []:
             try:
-                if str(e.get("country")).upper() != "USD" or str(e.get("impact")).lower() != "high":
+                if str(e.get("country")).upper() not in REGION or str(e.get("impact")).lower() != "high":
                     continue
                 t = _ist(e["date"])
                 if t.strftime("%Y-%m-%d") == day:
-                    today.append([t.strftime("%H:%M"), str(e.get("title") or "US news")])
+                    today.append([t.strftime("%H:%M"), REGION[str(e.get("country")).upper()] + ": " + str(e.get("title") or "news")])
             except Exception:
                 continue
         today.sort()
@@ -257,12 +260,73 @@ def news(old, now):
             def ampm(a):
                 h, m_ = int(a[:2]), a[3:]
                 return "%d:%s %s" % (h % 12 or 12, m_, "am" if h < 12 else "pm")
-            send("📅 Big US news today (India time):\n" + "\n".join("• %s  %s" % (ampm(a), b) for a, b in st["ev"])
+            send("📅 Big news today (India time) — US, Europe, UK, Japan, China, India:\n" + "\n".join("• %s  %s" % (ampm(a), b) for a, b in st["ev"])
                  + "\nGold, Silver and Nifty can jump either way around these times. Avoid new trades 15 minutes before and after.\n(paper trading info only)")
     for a, b in st.get("ev") or []:
         k = a + " " + b
         left = mn(a) - mn(hm)
         if k not in st["sent"] and 0 <= left <= NEWS_BEFORE + 5:
             st["sent"].append(k)
-            send("⚠️ In %d min (%s): %s — high-impact US news.\nGold / Silver / Nifty may jump either way. Avoid new trades until about 15 minutes after.\n(paper trading info only)" % (left, a, b))
+            send("⚠️ In %d min (%s): %s — high-impact news.\nGold / Silver / Nifty may jump either way. Avoid new trades until about 15 minutes after.\n(paper trading info only)" % (left, a, b))
+    return st
+
+
+# ---------------------------------------------------------------- top-5-points analysis, sent 3 times a day (17 Dec 2026)
+AN_SLOTS = {"Options": ["10:20", "12:30", "14:30"], "MCX": ["10:10", "14:00", "18:00"]}
+IB_END = {"Options": "10:15", "MCX": "10:00"}          # the first hour (Initial Balance): NSE 9:15-10:15, MCX 9:00-10:00
+
+
+def _block(b, tag):
+    """b: dict(name, price, chg_pct, state, buyers, candles, vwap, log). Five numbered points."""
+    c = b.get("candles") or {}
+    T, Hh, Ll = c.get("t") or [], c.get("h") or [], c.get("l") or []
+    lp = b.get("price")
+    ib = [(h, l) for t, h, l in zip(T, Hh, Ll) if t < IB_END[tag]]
+    pts = []
+    s = b.get("state") or "Wait"
+    ch = b.get("chg_pct")
+    pts.append("Signal: %s %s · price %s%s" % (ICON.get(s, ""), s, _f(lp) if lp else "-", (" (%+.2f%%)" % ch) if ch is not None else ""))
+    bl = buyers_line(b.get("buyers"))
+    pts.append(bl or "Buyers vs sellers: no reading yet")
+    if ib and lp:
+        ih, il = max(h for h, _ in ib), min(l for _, l in ib)
+        pos = ("ABOVE the IB high → buyers broke out" if lp > ih else "BELOW the IB low → sellers broke down" if lp < il
+               else "inside the IB → no breakout yet, range day so far")
+        pts.append("IB first hour: %s – %s (%s pts) · price %s" % (_f(il), _f(ih), _f(ih - il), pos))
+    else:
+        pts.append("IB first hour: not complete yet")
+    v = b.get("vwap")
+    if v and lp:
+        g = lp - float(v)
+        pc = abs(g) / lp * 100
+        pts.append("VWAP %s · price %s pts %s (%.2f%%)%s" % (_f(float(v)), _f(abs(g)), "above" if g >= 0 else "below", pc,
+                   " ⚠ stretched, don't chase" if pc >= GAP_PCT else " · buyers' side" if g > 0 else " · sellers' side"))
+    else:
+        pts.append("VWAP: -")
+    if Hh and Ll:
+        lg = log_line(b.get("log"))
+        pts.append("Day range %s – %s%s" % (_f(min(Ll)), _f(max(Hh)), (" · " + lg.replace("Signal log today: ", "signals: ")) if lg else ""))
+    else:
+        pts.append(log_line(b.get("log")) or "No signals yet")
+    return "%s\n" % b["name"] + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts))
+
+
+def analysis(old, blocks, tag, now):
+    """Sends the analysis at each slot of AN_SLOTS[tag] (once, within an hour of the slot). Returns the memory to save."""
+    st = dict(old or {})
+    day, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+    if st.get("d") != day:
+        st = {"d": day, "sent": []}
+    if now.weekday() > 4 or not blocks:
+        return st
+    mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
+    for slot in AN_SLOTS.get(tag, []):
+        if slot in st["sent"] or not (0 <= mn(hm) - mn(slot) < 60):
+            continue
+        st["sent"].append(slot)
+        try:
+            body = "\n\n".join(_block(b, tag) for b in blocks)
+            send("📊 %s analysis · %s · top 5 points\n\n%s\n\n(paper trading info only)" % ("Nifty & Sensex" if tag == "Options" else "MCX", hm, body))
+        except Exception as e:
+            print("WARNING: analysis", type(e).__name__)
     return st
