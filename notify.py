@@ -272,7 +272,7 @@ def news(old, now):
 
 
 # ---------------------------------------------------------------- top-5-points analysis, sent 3 times a day (17 Dec 2026)
-AN_SLOTS = {"Options": ["09:40", "12:00"], "MCX": ["09:30", "12:00"]}      # + one before the market from morning_scan.py (premarket)
+AN_SLOTS = {"Options": ["09:40", "12:00"], "MCX": ["09:30", "12:00", "18:30"]}      # + one before the market from morning_scan.py (premarket)
 IB_END = {"Options": "10:15", "MCX": "10:00"}          # the first hour (Initial Balance): NSE 9:15-10:15, MCX 9:00-10:00
 
 
