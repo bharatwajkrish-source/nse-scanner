@@ -655,3 +655,10 @@ window.SMPsigTable=function(H,keys,upW,dnW){upW=upW||'CALL';dnW=dnW||'PUT';H=H||
 
 document.addEventListener('change',function(e){var t=e.target;if(!t.matches||!t.matches('select[data-slf]'))return;var w=t.dataset.slw,F={};try{F=JSON.parse(localStorage.getItem('smp-slf-'+w)||'{}')||{}}catch(x){}
   F[t.dataset.slf]=t.value;try{localStorage.setItem('smp-slf-'+w,JSON.stringify(F))}catch(x){}if(window.SMPslogRedraw)SMPslogRedraw()});
+
+/* Back to top: a small button at the bottom once the page is scrolled down (all pages) */
+(function(){function mk(){if(document.getElementById('smp-top'))return;var b=document.createElement('button');b.id='smp-top';b.type='button';b.setAttribute('aria-label','Back to top');b.textContent='↑ Top';
+  b.style.cssText='position:fixed;left:12px;bottom:84px;z-index:60;padding:8px 14px;border-radius:999px;border:1px solid var(--bd,#d0d7e2);background:var(--card,#fff);color:var(--fg,#123);font-weight:600;font-size:13px;box-shadow:0 2px 8px rgba(16,24,40,.15);display:none;width:auto;min-width:0';
+  b.onclick=function(){window.scrollTo({top:0,behavior:'smooth'})};document.body.appendChild(b);
+  var f=function(){b.style.display=window.scrollY>500?'block':'none'};window.addEventListener('scroll',f,{passive:true});f()}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mk);else mk()})();

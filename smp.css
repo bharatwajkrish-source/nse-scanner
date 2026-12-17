@@ -152,3 +152,4 @@ h1{letter-spacing:-.01em}
 .dbar button{font-size:13px!important;font-weight:600!important;color:#5b21b6!important}
 .dbar button.on{background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important}
 #nav button.sg-closed{background:#eef0f4!important;border:1.5px solid #94a3b8!important;color:#475569!important}
+#nav.grp{display:block !important}
