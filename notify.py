@@ -272,11 +272,11 @@ def news(old, now):
 
 
 # ---------------------------------------------------------------- top-5-points analysis, sent 3 times a day (17 Dec 2026)
-AN_SLOTS = {"Options": ["10:20", "12:30", "14:30"], "MCX": ["10:10", "14:00", "18:00"]}
+AN_SLOTS = {"Options": ["09:40", "12:00"], "MCX": ["09:30", "12:00"]}      # + one before the market from morning_scan.py (premarket)
 IB_END = {"Options": "10:15", "MCX": "10:00"}          # the first hour (Initial Balance): NSE 9:15-10:15, MCX 9:00-10:00
 
 
-def _block(b, tag):
+def _block(b, tag, hm="23:59"):
     """b: dict(name, price, chg_pct, state, buyers, candles, vwap, log). Five numbered points."""
     c = b.get("candles") or {}
     T, Hh, Ll = c.get("t") or [], c.get("h") or [], c.get("l") or []
@@ -292,7 +292,11 @@ def _block(b, tag):
         ih, il = max(h for h, _ in ib), min(l for _, l in ib)
         pos = ("ABOVE the IB high → buyers broke out" if lp > ih else "BELOW the IB low → sellers broke down" if lp < il
                else "inside the IB → no breakout yet, range day so far")
-        pts.append("IB first hour: %s – %s (%s pts) · price %s" % (_f(il), _f(ih), _f(ih - il), pos))
+        if hm < IB_END[tag]:
+            pts.append("First hour so far (till %s): %s – %s (%s pts) · price %s" % (IB_END[tag], _f(il), _f(ih), _f(ih - il),
+                       "at the high" if lp >= ih else "at the low" if lp <= il else "in the middle"))
+        else:
+            pts.append("IB first hour: %s – %s (%s pts) · price %s" % (_f(il), _f(ih), _f(ih - il), pos))
     else:
         pts.append("IB first hour: not complete yet")
     v = b.get("vwap")
@@ -325,8 +329,57 @@ def analysis(old, blocks, tag, now):
             continue
         st["sent"].append(slot)
         try:
-            body = "\n\n".join(_block(b, tag) for b in blocks)
+            body = "\n\n".join(_block(b, tag, hm) for b in blocks)
             send("📊 %s analysis · %s · top 5 points\n\n%s\n\n(paper trading info only)" % ("Nifty & Sensex" if tag == "Options" else "MCX", hm, body))
         except Exception as e:
             print("WARNING: analysis", type(e).__name__)
+    return st
+
+
+def _pc(it):
+    try:
+        c = it.get("chg")
+        if c is None and it.get("prev"):
+            c = (float(it["price"]) / float(it["prev"]) - 1) * 100
+        return "%+.2f%%" % float(c) if c is not None else ""
+    except Exception:
+        return ""
+
+
+def premarket(old, mj, now, at=("08:40", "09:10")):
+    """Before the market: one message from the morning view (morning.json dict mj). Returns the memory to save."""
+    st = dict(old or {})
+    day, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+    if now.weekday() > 4 or st.get("d") == day or not (at[0] <= hm <= at[1]):
+        return st
+    I = {i.get("label"): i for i in (mj.get("items") or [])}
+    g = lambda n: I.get(n) or {}
+    def one(n, short=None):
+        x = g(n)
+        return ("%s %s" % (short or n, _pc(x))) if x.get("price") is not None else None
+    pts = []
+    gf, nf = g("GIFT Nifty"), g("Nifty 50")
+    if gf.get("price") and nf.get("price"):
+        gap = float(gf["price"]) - float(nf["price"])
+        pts.append("GIFT Nifty %s → Nifty may open %s about %s pts (close %s)" % (_f(float(gf["price"])), "UP" if gap > 30 else "DOWN" if gap < -30 else "flat,", _f(abs(gap)), _f(float(nf["price"]))))
+    else:
+        pts.append("GIFT Nifty: no price yet")
+    us = [x for x in (one("S&P 500"), one("Nasdaq"), one("Dow Jones", "Dow")) if x]
+    fu = [x for x in (one("S&P 500 futures", "S&P fut"), one("Nasdaq futures", "Nasdaq fut")) if x]
+    pts.append("US overnight: " + (", ".join(us) or "-") + ((" · now " + ", ".join(fu)) if fu else ""))
+    asia = [x for x in (one("Nikkei (Japan)", "Nikkei"), one("Hang Seng (HK)", "Hang Seng"), one("Shanghai (China)", "Shanghai"), one("KOSPI (Korea)", "KOSPI")) if x]
+    eu = [x for x in (one("DAX (Germany)", "DAX"), one("FTSE 100 (UK)", "FTSE")) if x]
+    pts.append("Asia now: " + (", ".join(asia) or "-") + ((" · Europe yesterday: " + ", ".join(eu)) if eu else ""))
+    rk = []
+    for n, sh in (("India VIX", "India VIX"), ("US VIX (fear)", "US VIX"), ("Dollar index", "Dollar"), ("USD / INR", "USD/INR"), ("Brent crude", "Brent")):
+        x = g(n)
+        if x.get("price") is not None:
+            rk.append("%s %s %s" % (sh, _f(float(x["price"])) if float(x["price"]) >= 1000 else "%.2f" % float(x["price"]), _pc(x)))
+    f = mj.get("fii") or {}
+    pts.append("Risk: " + (", ".join(rk) or "-") + ((" · FII %+.0f cr, DII %+.0f cr (%s)" % (f["fii"], f["dii"], f.get("date", ""))) if f.get("fii") is not None and f.get("dii") is not None else ""))
+    gd, sv = g("Gold (COMEX)"), g("Silver (COMEX)")
+    pts.append("For MCX (opens 9:00): Gold COMEX %s, Silver COMEX %s" % (_pc(gd) or "-", _pc(sv) or "-")
+               + ("" if not mj.get("events") else " · Today: " + "; ".join(mj["events"])))
+    if send("🌅 Before market · %s · top 5 points\n\n" % hm + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts)) + "\n\n(paper trading info only)"):
+        st["d"] = day
     return st
