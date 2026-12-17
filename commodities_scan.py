@@ -649,7 +649,7 @@ def run_trackers(out, tbs, key, r, df, now):
 OPT_ITEMS = {"GOLD": 500, "GOLDM": 500, "SILVER": 1000, "SILVERM": 1000}      # strike gap, from the Fyers symbol master (probe run)
 OPT_PCT = 0.15             # option premium: stop 15%, T1 15%, T2 22.5%, T3 30% (1x, 1.5x, 2x), a long trade; a sold option is the mirror image
 OPT_TRAIL_BACK = 0.0625    # Renko option tracker: after Tk the stop is Tk minus 6.25% of the entry premium (the Nifty rule: 15 points on a 36-point stop)
-OPT_LEVELS = 4             # ATM 1 .. ATM 4
+OPT_LEVELS = 10            # ATM 1 .. ATM 10 (was 4 until 17 Dec 2026)
 CHAIN_URL = "https://api-t1.fyers.in/data/options-chain-v3"
 
 

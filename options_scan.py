@@ -22,7 +22,7 @@ INDICES = {
     "SENSEX": dict(name="Sensex", fy_index="BSE:SENSEX-INDEX", yf="^BSESN", step=100, exch="BSE",
                    prefix="SENSEX", expiry_weekday=3),    # weekly expiry: Thursday
 }
-LEVELS = [("Strike 1", 0), ("Strike 2", 1), ("Strike 3", 2), ("Strike 4", 3), ("Strike 5", 4)]
+LEVELS = [("Strike %d" % (n + 1), n) for n in range(10)]   # 10 strikes per side (was 5 until 17 Dec 2026)
 GRID = 100   # strikes are picked on a 100-point grid
 SL_PTS, T1_PTS, T2_PTS, T3_PTS, T4_PTS, T5_PTS = 36, 36, 54, 72, 108, 144   # option premium points (stop-loss, targets 1-5)
 MIN_CHECKS = 3                                    # checks (of 5) needed for a signal; 4+ = strong, 3 = weak

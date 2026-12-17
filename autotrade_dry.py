@@ -22,9 +22,9 @@ CONFIG = dict(
     strike_no=4,                   # the 4th row of the table: spot rounded to 100, then 3 strikes in the money (call lower, put higher)
     lots=1,
     lot_qty={"NIFTY": 65},         # CHECK the current Nifty lot size with NSE / your broker and correct it here
-    daily_limit=5000,              # rupees: no new trade if (loss so far today + the new trade's worst case) would pass this
-    weekly_limit=10000,            # rupees, same idea over the week (Monday to Friday)
-    max_stopouts_in_row=2,         # no new trade after this many stop-outs in a row
+    daily_limit=7500,              # rupees: no new trade if (loss so far today + the new trade's worst case) would pass this (7,500 from 17 Dec 2026 = room for 3 full stop-outs of about 2,340)
+    weekly_limit=15000,            # rupees, same idea over the week (Monday to Friday)
+    max_stopouts_in_row=3,         # no new trade after this many stop-outs in a row (3 from 17 Dec 2026: room for at least 3 trades a day)
 )
 # MCX commodity options (Gold mini to start). qty = rupees per 1 premium point per lot (Gold mini 10, Gold 100, Silver mini 5, Silver 30).
 # CHECK these with your broker. Limits are bigger than Nifty because one Gold option trade can lose about Rs 5,000+ at its 15% stop.
@@ -37,7 +37,7 @@ MCX_CONFIG = dict(
     lot_qty={"GOLD": 100, "GOLDM": 10, "SILVER": 30, "SILVERM": 5},
     daily_limit=10000,
     weekly_limit=20000,
-    max_stopouts_in_row=2,
+    max_stopouts_in_row=3,
     unit="Rs per point",
     market="MCX",
 )
