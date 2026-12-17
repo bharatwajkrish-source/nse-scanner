@@ -124,7 +124,145 @@ def check(old, items, tag, hm, now=None, greet=False):
         pend[k] = {"s": s, "c": c}
         if c >= 2:
             ex2 = it[5] if len(it) > 5 and it[5] else ""
-            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + ("\n" + ex2 if ex2 else "") + "\n(" + tag + ", paper trading info only)")
+            ex3 = it[6] if len(it) > 6 and it[6] else ""
+            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + ("\n" + ex2 if ex2 else "") + ("\n" + ex3 if ex3 else "") + "\n(" + tag + ", paper trading info only)")
             prev[k] = s
             pend.pop(k, None)
     return {"prev": prev, "pend": pend, "hello_n": hello, "gm": gm}
+
+
+# ---------------------------------------------------------------- spike / stretched-from-VWAP alerts (17 Dec 2026)
+SPIKE_PCT = 0.30      # a move of this % of the price inside the last 15 minutes (5 three-minute candles) = spike
+GAP_PCT = 0.35        # price this % or more away from VWAP = stretched (alert once when it crosses, again only after it comes back under 0.2%)
+SPIKE_GAP_MIN = 30    # minutes before the same name can get another spike alert
+
+
+def _f(v):
+    """Indian grouping: 125312 -> 1,25,312; small numbers keep one decimal (Nifty points)."""
+    v = float(v)
+    if abs(v) < 100:
+        return "%.1f" % v
+    n, sgn = str(int(round(abs(v)))), "-" if v < 0 else ""
+    if len(n) > 3:
+        head, tail = n[:-3], n[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        n = ",".join(([head] if head else []) + parts) + "," + tail
+    return sgn + n
+
+
+def gap_line(lp, vwap):
+    """One line for the signal-change message: how far the price is from VWAP."""
+    try:
+        g = float(lp) - float(vwap)
+        pc = abs(g) / float(lp) * 100
+        return "VWAP gap %+.0f pts (%.2f%%)%s" % (g, pc, " ⚠ stretched, often a late entry" if pc >= GAP_PCT else "")
+    except Exception:
+        return ""
+
+
+def spike(old, items, tag, hm):
+    """items: [(key, name, live, candles {t,o,h,l,c}, vwap, last price)]. Returns the memory to save."""
+    st = dict(old or {})
+    mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
+    for key, name, live, c, vwap, lp in items:
+        try:
+            if not live or not c or not c.get("c") or lp is None:
+                continue
+            lp = float(lp)
+            m = dict(st.get(key) or {})
+            H, L, T = c["h"][-5:], c["l"][-5:], c["t"][-5:]
+            lo, hi = min(L), max(H)
+            up, dn = lp - lo, hi - lp
+            lines = []
+            sdir = None
+            last = m.get("t")
+            cool = last is not None and 0 <= mn(hm) - mn(last) < SPIKE_GAP_MIN
+            if not cool and max(up, dn) / lp * 100 >= SPIKE_PCT:
+                if up >= dn:
+                    sdir = "up"
+                    lines.append("🚨 %s: UP %s pts in 15 min (%s → %s, from %s to %s)" % (name, _f(up), T[L.index(lo)], hm, _f(lo), _f(lp)))
+                else:
+                    sdir = "dn"
+                    lines.append("🚨 %s: DOWN %s pts in 15 min (%s → %s, from %s to %s)" % (name, _f(dn), T[H.index(hi)], hm, _f(hi), _f(lp)))
+                m["t"] = hm
+            g = (lp - float(vwap)) if vwap else None
+            if g is not None:
+                pc = abs(g) / lp * 100
+                if pc >= GAP_PCT and not m.get("far"):
+                    m["far"] = 1
+                    if not lines:
+                        lines.append("⚠ %s: price stretched from VWAP" % name)
+                    lines.append("Price %s · VWAP %s · %s pts %s VWAP (%.2f%%)" % (_f(lp), _f(float(vwap)), _f(abs(g)), "above" if g > 0 else "below", pc))
+                elif pc < 0.2:
+                    m["far"] = 0
+                elif lines:
+                    lines.append("Price %s · VWAP %s · %s pts %s VWAP (%.2f%%)" % (_f(lp), _f(float(vwap)), _f(abs(g)), "above" if g > 0 else "below", pc))
+            if lines:
+                side = "BUY / Call" if (sdir == "up" if sdir else (g or 0) > 0) else "SELL / Put"
+                send("\n".join(lines) + "\nFast or stretched move: don't chase a %s here, wait for a pullback toward VWAP.\n(%s, %s, paper trading info only)" % (side, tag, hm))
+            st[key] = m
+        except Exception as e:
+            print("WARNING: spike check", key, type(e).__name__)
+    return st
+
+
+# ---------------------------------------------------------------- big US news (economic calendar), 17 Dec 2026
+NEWS_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"     # free weekly calendar (Forex Factory)
+NEWS_BEFORE = 15      # warn this many minutes before each event
+
+
+def _ist(s):
+    from datetime import datetime, timedelta, timezone
+    d = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)
+    return d.astimezone(timezone(timedelta(hours=5, minutes=30)))
+
+
+def news(old, now):
+    """Morning list of today's high-impact US events, then a warning NEWS_BEFORE minutes before each. Returns the memory to save."""
+    st = dict(old or {})
+    day, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
+    mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
+    if now.weekday() > 4:
+        return st
+    if st.get("d") != day:
+        if st.get("try") and st.get("try_d") == day and 0 <= mn(hm) - mn(st["try"]) < 30:
+            return st                                  # the last fetch failed less than 30 minutes ago
+        st.update(try_d=day, **{"try": hm})
+        try:
+            req = urllib.request.Request(NEWS_URL, headers={"User-Agent": "Mozilla/5.0 (smp-scanners)"})
+            ev = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "ignore"))
+        except Exception as e:
+            print("WARNING: news calendar not read:", type(e).__name__)
+            return st
+        today = []
+        for e in ev or []:
+            try:
+                if str(e.get("country")).upper() != "USD" or str(e.get("impact")).lower() != "high":
+                    continue
+                t = _ist(e["date"])
+                if t.strftime("%Y-%m-%d") == day:
+                    today.append([t.strftime("%H:%M"), str(e.get("title") or "US news")])
+            except Exception:
+                continue
+        today.sort()
+        st = {"d": day, "ev": today, "sent": [], "am": 0}
+    if not st.get("am"):
+        st["am"] = 1
+        if st["ev"]:
+            def ampm(a):
+                h, m_ = int(a[:2]), a[3:]
+                return "%d:%s %s" % (h % 12 or 12, m_, "am" if h < 12 else "pm")
+            send("📅 Big US news today (India time):\n" + "\n".join("• %s  %s" % (ampm(a), b) for a, b in st["ev"])
+                 + "\nGold, Silver and Nifty can jump either way around these times. Avoid new trades 15 minutes before and after.\n(paper trading info only)")
+    for a, b in st.get("ev") or []:
+        k = a + " " + b
+        left = mn(a) - mn(hm)
+        if k not in st["sent"] and 0 <= left <= NEWS_BEFORE + 5:
+            st["sent"].append(k)
+            send("⚠️ In %d min (%s): %s — high-impact US news.\nGold / Silver / Nifty may jump either way. Avoid new trades until about 15 minutes after.\n(paper trading info only)" % (left, a, b))
+    return st

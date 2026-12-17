@@ -779,6 +779,7 @@ def main():
         oldlr = oj.get("lrtrade") or {}
         oldat = oj.get("autotrade") or {}
         oldal = oj.get("alertstate") or {}
+        oldsp = oj.get("spikestate") or {}
         prem = oj.get("prem") or {}
         sth_old = oj.get("buyers_hist") or {}
         sgh_old = oj.get("sig_hist") or {}
@@ -787,6 +788,7 @@ def main():
         old, dopen, old2, old3, old4, old5, old6, old7, old8, old9, tbs, prem = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
         oldlr = {}
         oldat, oldal = {}, {}
+        oldsp = {}
         out["history2"] = {}
     if tbs.get("date") != today0:
         tbs = {"date": today0}
@@ -815,7 +817,7 @@ def main():
                 if sighist.market_open(now, "NSE"):
                     bad = r0.get("error") or r0.get("stale")
                     out["sig_hist"][key] = sighist.update(sgh_old.get(key), sighist.cat("WAIT" if bad else r0.get("direction"), "" if bad else r0.get("strength")), now, r0.get("spot"),
-                        {"atm": r0.get("atm"), "px": {k: (v.get("CE"), v.get("PE")) for k, v in _chain_px(r0).items()}})
+                        {"atm": r0.get("atm"), "px": {k: (v.get("CE"), v.get("PE")) for k, v in _chain_px(r0).items()}}, r0.get("vwap"))
             except Exception as e:
                 print(f"NOTE: signal history for {key}: {e}")
             r = out["indices"][-1]
@@ -1080,10 +1082,12 @@ def main():
             del out[h][d]
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
-        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers")), notify.log_line((out.get("sig_hist") or {}).get(r["key"]))) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
+        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers")), notify.log_line((out.get("sig_hist") or {}).get(r["key"])), notify.gap_line(r.get("spot"), r.get("vwap"))) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
+        out["spikestate"] = notify.spike(oldsp, [(r["key"], r.get("name") or r["key"], not r.get("stale") and "09:30" <= now.strftime("%H:%M") <= "15:30", r.get("candles"), r.get("vwap"), r.get("spot")) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"))
     except Exception as e:
         print("WARNING: alert:", type(e).__name__)
         out["alertstate"] = {}
+        out.setdefault("spikestate", oldsp)
     try:      # auto-trade DRY RUN (sends no orders): what an automated account would have done with the Renko exit-3-bricks trades
         import autotrade_dry
         out["autotrade"] = autotrade_dry.update(out, oldat, now)

@@ -13,7 +13,7 @@ def cat(sig, strength, up="CALL", dn="PUT"):
     return d + (" strong" if "strong" in str(strength or "").lower() else " weak")
 
 
-def update(old, state, now, price=None, opt=None):
+def update(old, state, now, price=None, opt=None, vwap=None):
     """old: {"date", "pts": [[start "HH:MM", state, start price, high, low], ...], "last": "HH:MM", "lp": last price} or None.
     price = the index / futures price now, so the page can say from which point to which point it moved in each state."""
     day, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
@@ -59,6 +59,11 @@ def update(old, state, now, price=None, opt=None):
             seg.append({"k": opt["atm"]})
             touch(seg)
         h["pts"].append(seg)
+        try:
+            if px is not None and vwap:
+                h.setdefault("vg", {})[hm] = round(px - float(vwap), 1)      # price minus VWAP when this state started
+        except Exception:
+            pass
     elif px is not None:
         p = h["pts"][-1]
         while len(p) < 5:
