@@ -417,6 +417,27 @@ def premarket(old, mj, now, at=("08:40", "09:10")):
     gd, sv = g("Gold (COMEX)"), g("Silver (COMEX)")
     pts.append("For MCX (opens 9:00): Gold COMEX %s, Silver COMEX %s" % (_pc(gd) or "-", _pc(sv) or "-")
                + ("" if not mj.get("events") else " · Today: " + "; ".join(mj["events"])))
-    if send("🌅 Before market · %s · top 5 points\n\n" % hm + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts)) + "\n\n(paper trading info only)"):
+    # 6. Options plan, same rule as the app's Analysis box (morning.js): world markets + GIFT Nifty + crude
+    wl = [float(i["chg"]) for i in (mj.get("items") or []) if i.get("group") in ("US markets", "European markets", "Asian markets") and i.get("chg") is not None]
+    allc = sum(wl) / len(wl) if wl else None
+    bias = 0
+    if allc is not None:
+        bias += 1 if allc > 0.3 else -1 if allc < -0.3 else 0
+    try:
+        gc = float(gf.get("chg")) if gf.get("chg") is not None else None
+    except Exception:
+        gc = None
+    if gc is not None:
+        bias += 1 if gc > 0.2 else -1 if gc < -0.2 else 0
+    try:
+        bc = float(g("Brent crude").get("chg"))
+        bias += -1 if bc > 1.5 else 1 if bc < -1.5 else 0
+    except Exception:
+        pass
+    big = (allc is not None and abs(allc) > 1.5) or (gc is not None and abs(gc) > 0.7)
+    pts.append("Options plan: " + ("bias is UP → Calls (buy) favoured on dips" if bias >= 1 else "bias is DOWN → Puts (buy) favoured on bounces" if bias <= -1
+               else "no clear bias → let the signals decide, avoid early entries")
+               + (". Big overnight move: first 15 minutes will be wild, wait for the trend (9:30+)" if big else ". Wait for the first 15 minutes"))
+    if send("🌅 Before market · %s · top points\n\n" % hm + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts)) + "\n\n(paper trading info only)"):
         st["d"] = day
     return st
