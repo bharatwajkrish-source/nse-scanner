@@ -349,7 +349,41 @@ def _block(b, tag, hm="23:59"):
         pts.append("Day range %s – %s%s" % (_f(min(Ll)), _f(max(Hh)), (" · " + lg.replace("Signal log today: ", "signals: ")) if lg else ""))
     else:
         pts.append(log_line(b.get("log")) or "No signals yet")
+    pts.append(plan_line(s, lp, v, b.get("buyers"), ib, hm < IB_END[tag]))
     return "%s\n" % b["name"] + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts))
+
+
+def plan_line(s, lp, v, buyers, ib, early):
+    """One-line option plan from the live signal, VWAP side, buyers vs sellers and the first hour."""
+    try:
+        by = float((buyers or {}).get("score")) if (buyers or {}).get("score") is not None else None
+    except Exception:
+        by = None
+    g = (lp - float(v)) if (v and lp) else None
+    far = g is not None and abs(g) / lp * 100 >= GAP_PCT
+    ih = max(h for h, _ in ib) if ib else None
+    il = min(l for _, l in ib) if ib else None
+    up = s.startswith("Call")
+    dn = s.startswith("Put")
+    if up or dn:
+        side, word = ("Calls (buy CE)", "dips toward VWAP") if up else ("Puts (buy PE)", "bounces toward VWAP")
+        agree = (g is None or (g > 0) == up) and (by is None or (by >= 50) == up)
+        if far:
+            txt = "%s side, but price is stretched from VWAP → don't chase, wait for a pullback" % side
+        elif "weak" in s:
+            txt = "%s only on %s, small size, %s" % (side, word, "VWAP and buyers agree" if agree else "VWAP / buyers don't fully agree, be careful")
+        else:
+            txt = "%s favoured on %s%s" % (side, word, "" if agree else " (buyers vs sellers not agreeing yet, be careful)")
+    else:
+        if ih and il and not early and lp > ih:
+            txt = "no trade now · price is above the IB high %s but no signal yet → Calls only if a BUY signal comes" % _f(ih)
+        elif ih and il and not early and lp < il:
+            txt = "no trade now · price is below the IB low %s but no signal yet → Puts only if a SELL signal comes" % _f(il)
+        elif ih and il and not early:
+            txt = "no trade now · Calls only above the IB high %s, Puts only below the IB low %s" % (_f(ih), _f(il))
+        else:
+            txt = "no trade now · wait for a clear signal" + (" after the first hour" if early else "")
+    return "Option plan: " + txt
 
 
 def analysis(old, blocks, tag, now):
@@ -367,7 +401,7 @@ def analysis(old, blocks, tag, now):
         st["sent"].append(slot)
         try:
             body = "\n\n".join(_block(b, tag, hm) for b in blocks)
-            send("📊 %s analysis · %s · top 5 points\n\n%s\n\n(paper trading info only)" % ("Nifty & Sensex" if tag == "Options" else "MCX", hm, body))
+            send("📊 %s analysis · %s · top points\n\n%s\n\n(paper trading info only)" % ("Nifty & Sensex" if tag == "Options" else "MCX", hm, body))
         except Exception as e:
             print("WARNING: analysis", type(e).__name__)
     return st
