@@ -21,10 +21,10 @@ window.SMPmarkSvg=function(items,fs,xmin,xmax,ymin,ymax){var boxes=[],sh='',lb='
     if(m.k==='buy'){cy=y+11;sh+='<path d="M'+x+' '+(y+3)+' l8 14 h-16 z" fill="'+col+'" stroke="#fff" stroke-width="1"/>'}
     else if(m.k==='sell'){cy=y-11;sh+='<path d="M'+x+' '+(y-3)+' l8 -14 h-16 z" fill="'+col+'" stroke="#fff" stroke-width="1"/>'}
     else{cy=y;sh+='<path d="M'+x+' '+(y-8)+' l7 8 l-7 8 l-7 -8 z" fill="'+col+'" stroke="#fff" stroke-width="1.2"/>'}
-    var w=m.l.length*fs*0.58,h=fs,cand=[[1,0],[-1,0],[1,-1],[1,1],[-1,-1],[-1,1],[1,-2],[1,2]],pick=null;
+    var w=m.l.length*fs*0.64,h=fs,cand=[[1,0],[-1,0],[1,-1],[1,1],[-1,-1],[-1,1],[1,-2],[1,2]],pick=null;
     for(var j=0;j<cand.length&&!pick;j++){var sd=cand[j][0],dy=cand[j][1]*(h+3),bx=sd>0?x+11:x-11-w,by=cy-h/2+dy,b=[bx,by,bx+w,by+h];
       if(b[0]<xmin||b[2]>xmax||b[1]<ymin||b[3]>ymax)continue;if(!hit(b))pick={b:b,sd:sd}}
-    if(!pick){var sd0=x+11+w<=xmax?1:-1,bx0=sd0>0?x+11:x-11-w;pick={b:[bx0,cy-h/2,bx0+w,cy+h/2],sd:sd0}}
+    if(!pick){var sd0=x+11+w<=xmax?1:-1,bx0=sd0>0?x+11:x-11-w;var by0=cy-h/2;if(bx0<xmin){sd0=1;bx0=Math.max(xmin,Math.min(x-w/2,xmax+120-w));by0=m.k==='buy'?cy+10:cy-h-12;if(by0<ymin)by0=cy+10}pick={b:[bx0,by0,bx0+w,by0+h],sd:sd0}}
     boxes.push(pick.b);
     lb+='<text x="'+(pick.sd>0?pick.b[0]:pick.b[2])+'" y="'+(pick.b[3]-2)+'" text-anchor="'+(pick.sd>0?'start':'end')+'" font-size="'+fs+'" font-weight="700" fill="'+col+'" stroke="#fff" stroke-width="3" paint-order="stroke">'+m.l+'</text>'});
   return lb+sh};
@@ -190,10 +190,10 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
     Ts.forEach(function(t){swl.push({y:SW[t],n:t,col:'#0e7490'})})}
   if(!SW||!SW.SMP)h+=abBox;
   var lv=swl.concat([{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}]);
-  var rk=[],SD=window.SCAND,TR=SD&&((SD.track4||{})[key]||(SD.otrack4||{})[key]),day=(c.d||(D.asof||'').slice(0,10)),nIn=0;
+  var rk=[],rtx=[],SD=window.SCAND,TR=SD&&((SD.track4||{})[key]||(SD.otrack4||{})[key]),day=(c.d||(D.asof||'').slice(0,10)),nIn=0;
   (TR||[]).forEach(function(t){if(t.side!==ty||(day&&t.date&&t.date!==day))return;(t.legs||[]).forEach(function(g){if(+g.strike!==+st)return;nIn++;
-    rk.push({t:t.time,k:'buy',l:'R3 in '+fm(g.entry)});var xt=g.exit_at||g.stop_at;if(xt&&g.exit_price!=null)rk.push({t:xt,k:'sell',l:'R3 out '+fm(g.exit_price)+' ('+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)+')'})})});
-  if(nIn)h+='<div class="mut" style="font-size:12px">▲ / ▼ = Renko 3-bricks (experimental) paper trades on this strike today: '+nIn+' entr'+(nIn>1?'ies':'y')+'</div>';
+    rk.push({t:t.time,k:'buy',l:'R3 in '+fm(g.entry)});rtx.push(t.time+' in '+fm(g.entry)+((g.exit_at||g.stop_at)&&g.exit_price!=null?' → '+(g.exit_at||g.stop_at)+' out '+fm(g.exit_price)+' ('+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)+' pts, '+(g.status||'')+')':' → still open, now '+fm(g.now)));var xt=g.exit_at||g.stop_at;if(xt&&g.exit_price!=null)rk.push({t:xt,k:'sell',l:'out '+fm(g.exit_price)+' '+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)})})});
+  if(nIn)h+='<div class="mut" style="font-size:12px" data-sharetxt>▲ / ▼ Renko 3-bricks (experimental) paper trade'+(nIn>1?'s':'')+' on this strike: '+rtx.join(' · ')+'</div>';
   return h+SMPchart(c,lv,rk,'opt:'+key+ty+st)}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-absave],[data-abclr]');if(!b)return;var k=b.dataset.absave||b.dataset.abclr,M={};try{M=JSON.parse(localStorage.getItem('smp-ab')||'{}')}catch(x){}
   if(b.dataset.absave){var w=b.parentNode,A=+w.querySelector('[data-aba]').value,B=+w.querySelector('[data-abb]').value;if(!(A>B&&B>0)){alertless(w,'A must be higher than B');return}M[k]={A:A,B:B}}else delete M[k];
