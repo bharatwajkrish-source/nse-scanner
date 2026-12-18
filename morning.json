@@ -1,0 +1,486 @@
+{
+ "updated": "2026-12-18T23:59:07+05:30",
+ "now_ist": "18/12/2026, 23:59:07",
+ "items": [
+  {
+   "label": "India VIX",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 13.39,
+   "prev": 14.16,
+   "chg": -5.44,
+   "time": "18 Dec close",
+   "symbol": "NSE:INDIAVIX-INDEX"
+  },
+  {
+   "label": "GIFT Nifty",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 25854.0,
+   "prev": 25789.5,
+   "chg": 0.25,
+   "time": "18 Dec 23:57",
+   "symbol": "NSE website 29-Dec-2026"
+  },
+  {
+   "label": "Nifty 50",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 25728.55,
+   "prev": 25660.25,
+   "chg": 0.27,
+   "time": "18 Dec 23:59",
+   "symbol": "NSE website"
+  },
+  {
+   "label": "Bank Nifty",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 63909.6,
+   "prev": 63579.75,
+   "chg": 0.52,
+   "time": "18 Dec 23:59",
+   "symbol": "NSE website"
+  },
+  {
+   "label": "S&P 500",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 7292.25,
+   "prev": 7196.6,
+   "chg": 1.33,
+   "time": "18 Dec 23:55"
+  },
+  {
+   "label": "Nasdaq",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 24773.11,
+   "prev": 24420.18,
+   "chg": 1.45,
+   "time": "18 Dec 23:55"
+  },
+  {
+   "label": "Dow Jones",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 49596.44,
+   "prev": 48973.79,
+   "chg": 1.27,
+   "time": "18 Dec 23:55"
+  },
+  {
+   "label": "FTSE 100 (UK)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 10707.22,
+   "prev": 10596.3,
+   "chg": 1.05,
+   "time": "18 Dec 21:55"
+  },
+  {
+   "label": "DAX (Germany)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 25478.12,
+   "prev": 25175.51,
+   "chg": 1.2,
+   "time": "18 Dec 21:55"
+  },
+  {
+   "label": "CAC 40 (France)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 8167.53,
+   "prev": 8074.45,
+   "chg": 1.15,
+   "time": "18 Dec 21:55"
+  },
+  {
+   "label": "Euro Stoxx 50",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 6125.88,
+   "prev": 6051.28,
+   "chg": 1.23,
+   "time": "18 Dec 21:55"
+  },
+  {
+   "label": "Nikkei (Japan)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 60384.88,
+   "prev": 59765.96,
+   "chg": 1.04,
+   "time": "18 Dec 11:55"
+  },
+  {
+   "label": "Hang Seng (HK)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 22006.64,
+   "prev": 21872.67,
+   "chg": 0.61,
+   "time": "18 Dec 13:35"
+  },
+  {
+   "label": "KOSPI (Korea)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 5122.09,
+   "prev": 5153.66,
+   "chg": -0.61,
+   "time": "18 Dec 11:25"
+  },
+  {
+   "label": "Taiwan",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 38314.6,
+   "prev": 38267.23,
+   "chg": 0.12,
+   "time": "18 Dec 10:55"
+  },
+  {
+   "label": "Shanghai (China)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 3616.69,
+   "prev": 3622.14,
+   "chg": -0.15,
+   "time": "18 Dec 12:25"
+  },
+  {
+   "label": "ASX 200 (Australia)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 8788.3,
+   "prev": 8724.4,
+   "chg": 0.73,
+   "time": "18 Dec 10:40"
+  },
+  {
+   "label": "Singapore STI",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 4710.95,
+   "prev": 4687.85,
+   "chg": 0.49,
+   "time": "18 Dec 14:25"
+  },
+  {
+   "label": "S&P 500 futures",
+   "group": "US futures (live)",
+   "use": [
+    "opt"
+   ],
+   "price": 7354.75,
+   "prev": 7196.25,
+   "chg": 2.2,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "Nasdaq futures",
+   "group": "US futures (live)",
+   "use": [
+    "opt"
+   ],
+   "price": 28005.25,
+   "prev": 27385.75,
+   "chg": 2.26,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "US 10-yr yield",
+   "group": "Risk gauges",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 4.979,
+   "prev": 4.971,
+   "chg": 0.16,
+   "time": "18 Dec 23:40",
+   "bp": 0.8
+  },
+  {
+   "label": "US VIX (fear)",
+   "group": "Risk gauges",
+   "use": [
+    "opt"
+   ],
+   "price": 18.15,
+   "prev": 20.38,
+   "chg": -10.94,
+   "time": "18 Dec 23:40"
+  },
+  {
+   "label": "Brent crude",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 88.01,
+   "prev": 89.66,
+   "chg": -1.84,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "WTI crude",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 81.05,
+   "prev": 81.51,
+   "chg": -0.56,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "Gold (COMEX)",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 3676.5,
+   "prev": 3734.6,
+   "chg": -1.56,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "Silver (COMEX)",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 43.19,
+   "prev": 43.32,
+   "chg": -0.32,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "Natural gas",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 3.56,
+   "prev": 3.61,
+   "chg": -1.41,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "Copper",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 5.46,
+   "prev": 5.41,
+   "chg": 0.83,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "Dollar index",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 106.28,
+   "prev": 106.05,
+   "chg": 0.22,
+   "time": "18 Dec 23:45"
+  },
+  {
+   "label": "USD / INR",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 92.29,
+   "prev": 92.1,
+   "chg": 0.22,
+   "time": "18 Dec 20:50"
+  },
+  {
+   "label": "USD / JPY",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 161.6,
+   "prev": 162.14,
+   "chg": -0.34,
+   "time": "18 Dec 23:55"
+  }
+ ],
+ "warnings": [],
+ "fii": {
+  "dii": -150.79,
+  "date": "18-Dec-2026",
+  "fii": 4126.17
+ },
+ "preopen": {
+  "date": "2026-12-18",
+  "time": "09:19",
+  "up": 0,
+  "down": 0,
+  "unch": 0
+ },
+ "events": [],
+ "gift_last": {
+  "label": "GIFT Nifty",
+  "group": "India",
+  "use": [
+   "opt"
+  ],
+  "price": 25854.0,
+  "prev": 25789.5,
+  "chg": 0.25,
+  "time": "18 Dec 23:57",
+  "symbol": "NSE website 29-Dec-2026"
+ },
+ "prestate": {
+  "d": "2026-12-18"
+ },
+ "newsstate": {
+  "try": "2026-12-18T18:52:12+05:30",
+  "ev": [
+   [
+    "2026-12-15T12:30+05:30",
+    "\ud83c\uddec\ud83c\udde7 UK: Unemployment Rate"
+   ],
+   [
+    "2026-12-15T19:00+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: Core PPI m/m"
+   ],
+   [
+    "2026-12-15T19:00+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: PPI m/m"
+   ],
+   [
+    "2026-12-16T12:30+05:30",
+    "\ud83c\uddec\ud83c\udde7 UK: CPI y/y"
+   ],
+   [
+    "2026-12-16T19:00+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: Core Retail Sales m/m"
+   ],
+   [
+    "2026-12-16T19:00+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: Retail Sales m/m"
+   ],
+   [
+    "2026-12-17T06:00+05:30",
+    "\ud83c\udde6\ud83c\uddfa Australia: Employment Change"
+   ],
+   [
+    "2026-12-17T06:00+05:30",
+    "\ud83c\udde6\ud83c\uddfa Australia: Unemployment Rate"
+   ],
+   [
+    "2026-12-17T17:30+05:30",
+    "\ud83c\uddec\ud83c\udde7 UK: MPC Official Bank Rate Votes"
+   ],
+   [
+    "2026-12-17T17:30+05:30",
+    "\ud83c\uddec\ud83c\udde7 UK: Monetary Policy Summary"
+   ],
+   [
+    "2026-12-17T17:30+05:30",
+    "\ud83c\uddec\ud83c\udde7 UK: Official Bank Rate"
+   ],
+   [
+    "2026-12-17T18:45+05:30",
+    "\ud83c\uddea\ud83c\uddfa Europe: Main Refinancing Rate"
+   ],
+   [
+    "2026-12-17T18:45+05:30",
+    "\ud83c\uddea\ud83c\uddfa Europe: Monetary Policy Statement"
+   ],
+   [
+    "2026-12-17T19:15+05:30",
+    "\ud83c\uddea\ud83c\uddfa Europe: ECB Press Conference"
+   ],
+   [
+    "2026-12-18T08:23+05:30",
+    "\ud83c\uddef\ud83c\uddf5 Japan: BOJ Policy Rate"
+   ],
+   [
+    "2026-12-18T08:23+05:30",
+    "\ud83c\uddef\ud83c\uddf5 Japan: Monetary Policy Statement"
+   ],
+   [
+    "2026-12-18T12:00+05:30",
+    "\ud83c\uddef\ud83c\uddf5 Japan: BOJ Press Conference"
+   ]
+  ],
+  "ev_at": "2026-12-18T18:52:12+05:30",
+  "list_d": "2026-12-18",
+  "sent": [
+   "2026-12-18T09:00+05:30 \ud83c\uddef\ud83c\uddf5 Japan: BOJ Policy Rate",
+   "2026-12-18T09:00+05:30 \ud83c\uddef\ud83c\uddf5 Japan: Monetary Policy Statement",
+   "2026-12-18T12:00+05:30 \ud83c\uddef\ud83c\uddf5 Japan: BOJ Press Conference"
+  ]
+ },
+ "worldstate": {
+  "d": "2026-12-18",
+  "S&P 500 futures+": 3,
+  "Nasdaq futures+": 3,
+  "S&P 500+": 3,
+  "Nasdaq+": 3,
+  "Nikkei (Japan)+": 3,
+  "DAX (Germany)+": 1,
+  "Gold (COMEX)+": 2,
+  "Silver (COMEX)+": 2,
+  "US VIX (fear)-": 1,
+  "Dollar index-": 1,
+  "Brent crude-": 1,
+  "GIFT Nifty-": 1,
+  "Gold (COMEX)-": 2,
+  "USD / INR+": 1,
+  "Silver (COMEX)-": 1
+ }
+}
