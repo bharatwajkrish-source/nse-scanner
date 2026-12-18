@@ -14,6 +14,7 @@ on:
         default: false
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: scan
 jobs:
@@ -60,6 +61,11 @@ jobs:
               sleep 240
               [ "$(date +%s)" -ge "$END" ] && break
             done
+            # GitHub stops a job after about 6 hours (e.g. started at 6:30 AM it would stop at noon): if the market day is not over, start a fresh run
+            if [ "$(date +%s)" -lt "$(date -u -d "10:45" +%s)" ]; then
+              GH_TOKEN="${{ github.token }}" gh workflow run scan.yml --repo "${{ github.repository }}" --ref main -f loop=true \
+                && echo "Started the next run (until 4:15 PM IST)" || echo "WARNING: could not start the next run"
+            fi
           else
             run_once
           fi

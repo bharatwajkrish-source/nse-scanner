@@ -8,6 +8,7 @@ on:
         default: true
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: options
 jobs:
@@ -50,6 +51,11 @@ jobs:
               sleep 120
               [ "$(date +%s)" -ge "$END" ] && break
             done
+            # GitHub stops a job after about 6 hours (e.g. started at 6:30 AM it would stop at noon): if the market day is not over, start a fresh run
+            if [ "$(date +%s)" -lt "$(date -u -d "09:55" +%s)" ]; then
+              GH_TOKEN="${{ github.token }}" gh workflow run options.yml --repo "${{ github.repository }}" --ref main -f loop=true \
+                && echo "Started the next run (until 3:25 PM IST)" || echo "WARNING: could not start the next run"
+            fi
           else
             run_once
           fi
