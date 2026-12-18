@@ -90,9 +90,9 @@ def opt_candles(sym, hdr, now, res="3"):
             "l": [round(float(x[3]), 2) for x in c], "c": [round(float(x[4]), 2) for x in c], "v": [int(x[5] or 0) for x in c]}
 
 
+SW_FROM = {"NSE": "13:00", "MCX": "17:00"}    # A / B are looked for in the previous day's last part (user: A 14:30, B 15:00 on 17 Dec)
 SW_PIV = 3         # a swing high / low on 5-minute candles must stand above / below 3 candles (15 minutes) on each side
-LV_K = {"DSMP": 0.5, "T1": 0.236, "T2": 0.382, "T3": 0.618, "T4": 1.0, "T5": 1.618}   # DSMP = B + 0.5 x (A - B); SMP = A; Tn = A + k x (A - B)
-
+LV_K = {"T1": 0.382, "T2": 0.618, "T3": 1.0, "T4": 1.618, "T5": 2.618}   # SMP = A (swing high), DSMP = B (swing low), Tn = A + k x (A - B)
 
 def prev_candles(sym, hdr, now, res="3"):
     """The previous trading day's candles of a symbol (looks back up to 7 days). Returns (date, dict t/h/l) or (None, None)."""
@@ -111,54 +111,45 @@ def prev_candles(sym, hdr, now, res="3"):
     return last.isoformat(), {"t": [t[i].strftime("%H:%M") for i in idx], "h": [float(c[i][2]) for i in idx], "l": [float(c[i][3]) for i in idx]}
 
 
-def swing_levels(out, key, und_sym, series, hdr, now):
-    """A / B from the previous day's swing high and swing low of the underlying (index or futures), then for every option series
-    A = its higher price and B = its lower price at those two moments. Computed once a day; new strikes are added as they appear."""
+def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
+    """For every option series, on its OWN previous-day 5-minute chart: A = the highest swing high from SW_FROM, B = the lowest swing
+    low from SW_FROM (a swing = a pivot with SW_PIV candles on each side, or the last candle's extreme if it never got one).
+    SMP = A, DSMP = B, T1..T5 = A + k x (A - B). Computed once a day; new strikes are added as they appear. und_sym is unused (kept for calls)."""
     day = now.strftime("%Y-%m-%d")
-    sw = (out.setdefault("sw", {})).get(key)
-    if not sw or sw.get("today") != day or sw.get("v") != 3:
-        d, u = prev_candles(und_sym, hdr, now, "5")
-        if not u or len(u["t"]) < 10:
-            return
-        # swing = a pivot: a candle whose high (low) is the highest (lowest) of SW_PIV candles on each side, so a last-minute
-        # spike at the close is not taken (18 Dec 2026). A = the last swing high, B = the last swing low of the previous day.
-        h_, l_, n = u["h"], u["l"], len(u["t"])
-        P = SW_PIV
-        hs = [i for i in range(P, n - P) if h_[i] == max(h_[i - P:i + P + 1])]
-        ls = [i for i in range(P, n - P) if l_[i] == min(l_[i - P:i + P + 1])]
-        if not hs or not ls:
-            return
-        ih, il = hs[-1], ls[-1]
-        sw = {"today": day, "v": 3, "d": d, "tA": u["t"][ih], "tB": u["t"][il], "hi": round(h_[ih], 2), "lo": round(l_[il], 2)}
-        out["sw"][key] = sw
+    sw = out.setdefault("sw", {}).get(key)
+    if not sw or sw.get("today") != day or sw.get("v") != 4:
+        out["sw"][key] = {"today": day, "v": 4}
         for k0 in [k0 for k0 in out.setdefault("lv", {}) if k0.startswith(key + "|")]:
             del out["lv"][k0]
     lv = out.setdefault("lv", {})
+    P = SW_PIV
     for name, sym in series:
         if name in lv:
             continue
         try:
             d, o = prev_candles(sym, hdr, now, "5")
-            if not o or d != sw["d"]:
+            if not o:
                 lv[name] = None
                 continue
-            def at(t, arr):
-                return arr[o["t"].index(t)] if t in o["t"] else None
-            ha, la, hb, lb = at(sw["tA"], o["h"]), at(sw["tA"], o["l"]), at(sw["tB"], o["h"]), at(sw["tB"], o["l"])
-            hs = [x for x in (ha, hb) if x is not None]
-            ls = [x for x in (la, lb) if x is not None]
+            idx = [i for i, t in enumerate(o["t"]) if t >= SW_FROM[mkt]]
+            h_, l_, n = o["h"], o["l"], len(o["t"])
+            hs = [i for i in idx if h_[i] == max(h_[max(0, i - P):i + P + 1])]
+            ls = [i for i in idx if l_[i] == min(l_[max(0, i - P):i + P + 1])]
             if not hs or not ls:
                 lv[name] = None
                 continue
-            A, B = max(hs), min(ls)
+            ia = max(hs, key=lambda i: h_[i])
+            ib = min(ls, key=lambda i: l_[i])
+            A, B = h_[ia], l_[ib]
             R = A - B
             if R <= 0:
                 lv[name] = None
                 continue
-            row = {"A": round(A, 2), "B": round(B, 2), "SMP": round(A, 2), "DSMP": round(B + LV_K["DSMP"] * R, 2)}
-            for t in ("T1", "T2", "T3", "T4", "T5"):
-                row[t] = round(A + LV_K[t] * R, 2)
+            row = {"d": d, "tA": o["t"][ia], "tB": o["t"][ib], "A": round(A, 2), "B": round(B, 2), "SMP": round(A, 2), "DSMP": round(B, 2)}
+            for t, k in LV_K.items():
+                row[t] = round(A + k * R, 2)
             lv[name] = row
+            out["sw"][key]["d"] = d
         except Exception as e:
             print("WARNING: swing levels", name, type(e).__name__)
 
@@ -228,7 +219,7 @@ def option_charts(path, app_id, token, now, items):
                             got.append(k)
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry")}
                 if o.get("fut"):
-                    swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now)
+                    swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now, "MCX")
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     with open(path, "w") as f:
