@@ -117,8 +117,8 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
     SMP = A, DSMP = B, T1..T5 = A + k x (A - B). Computed once a day; new strikes are added as they appear. und_sym is unused (kept for calls)."""
     day = now.strftime("%Y-%m-%d")
     sw = out.setdefault("sw", {}).get(key)
-    if not sw or sw.get("today") != day or sw.get("v") != 4:
-        out["sw"][key] = {"today": day, "v": 4}
+    if not sw or sw.get("today") != day or sw.get("v") != 5:
+        out["sw"][key] = {"today": day, "v": 5}
         for k0 in [k0 for k0 in out.setdefault("lv", {}) if k0.startswith(key + "|")]:
             del out["lv"][k0]
     lv = out.setdefault("lv", {})
@@ -139,7 +139,8 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
                 lv[name] = None
                 continue
             ia = max(hs, key=lambda i: h_[i])
-            ib = min(ls, key=lambda i: l_[i])
+            after = [i for i in range(ia + 1, n)]                 # B = the swing low that FOLLOWED the high (user: A 14:30, B 15:00)
+            ib = min(after, key=lambda i: l_[i]) if after else min(ls, key=lambda i: l_[i])
             A, B = h_[ia], l_[ib]
             R = A - B
             if R <= 0:
