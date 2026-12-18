@@ -340,10 +340,12 @@ def main():
                    fii=fii, preopen=pre, events=events(now),
                    gift_last=next((i for i in items if i.get("label") == "GIFT Nifty"), oldj.get("gift_last"))),
               open(a.json, "w"), indent=1)
-    try:      # Telegram: one "before market" message on weekdays around 8:40-9:10 (needs the Telegram secrets; otherwise does nothing)
+    try:      # Telegram: "before market" message (8:40-9:10), big-news calendar warnings and big world-market moves, day and night
         import notify
         mj = json.load(open(a.json))
         mj["prestate"] = notify.premarket(oldj.get("prestate"), mj, now)
+        mj["newsstate"] = notify.news(oldj.get("newsstate"), now)
+        mj["worldstate"] = notify.world(oldj.get("worldstate"), mj.get("items"), now)
         json.dump(mj, open(a.json, "w"), indent=1)
     except Exception as e:
         print("WARNING: premarket alert:", type(e).__name__)

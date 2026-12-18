@@ -226,48 +226,85 @@ def _ist(s):
 
 
 def news(old, now):
-    """Morning list of today's high-impact US events, then a warning NEWS_BEFORE minutes before each. Returns the memory to save."""
+    """Round the clock (called from morning_scan.py, which runs all day and night):
+    - at 6:30 am a list of the big events from now until 6:30 am tomorrow (so night-time US events such as the Fed are included)
+    - a warning about NEWS_BEFORE minutes before each event, day or night.
+    The weekly calendar is re-read every 6 hours. Returns the memory to save."""
+    from datetime import timedelta
     st = dict(old or {})
-    day, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
     mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
-    if now.weekday() > 4:
-        return st
-    if st.get("d") != day:
-        if st.get("try") and st.get("try_d") == day and 0 <= mn(hm) - mn(st["try"]) < 30:
-            return st                                  # the last fetch failed less than 30 minutes ago
-        st.update(try_d=day, **{"try": hm})
+    stamp = now.strftime("%Y-%m-%d %H:%M")
+    need = not st.get("ev_at") or (now - _ist(st["ev_at"])).total_seconds() > 6 * 3600
+    if need and not (st.get("try") and (now - _ist(st["try"])).total_seconds() < 1800):
+        st["try"] = now.isoformat(timespec="seconds")
         try:
             req = urllib.request.Request(NEWS_URL, headers={"User-Agent": "Mozilla/5.0 (smp-scanners)"})
-            ev = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "ignore"))
+            feed = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "ignore"))
+            ev = []
+            for e in feed or []:
+                try:
+                    c = str(e.get("country")).upper()
+                    if c in REGION and str(e.get("impact")).lower() == "high":
+                        ev.append([_ist(e["date"]).isoformat(timespec="minutes"), REGION[c] + ": " + str(e.get("title") or "news")])
+                except Exception:
+                    continue
+            ev.sort()
+            st["ev"], st["ev_at"] = ev, now.isoformat(timespec="seconds")
         except Exception as e:
             print("WARNING: news calendar not read:", type(e).__name__)
-            return st
-        today = []
-        for e in ev or []:
-            try:
-                if str(e.get("country")).upper() not in REGION or str(e.get("impact")).lower() != "high":
-                    continue
-                t = _ist(e["date"])
-                if t.strftime("%Y-%m-%d") == day:
-                    today.append([t.strftime("%H:%M"), REGION[str(e.get("country")).upper()] + ": " + str(e.get("title") or "news")])
-            except Exception:
-                continue
-        today.sort()
-        st = {"d": day, "ev": today, "sent": [], "am": 0}
-    if not st.get("am"):
-        st["am"] = 1
-        if st["ev"]:
-            def ampm(a):
-                h, m_ = int(a[:2]), a[3:]
-                return "%d:%s %s" % (h % 12 or 12, m_, "am" if h < 12 else "pm")
-            send("📅 Big news today (India time) — US, Europe, UK, Japan, China, India:\n" + "\n".join("• %s  %s" % (ampm(a), b) for a, b in st["ev"])
-                 + "\nGold, Silver and Nifty can jump either way around these times. Avoid new trades 15 minutes before and after.\n(paper trading info only)")
-    for a, b in st.get("ev") or []:
-        k = a + " " + b
-        left = mn(a) - mn(hm)
-        if k not in st["sent"] and 0 <= left <= NEWS_BEFORE + 5:
-            st["sent"].append(k)
-            send("⚠️ In %d min (%s): %s — high-impact news.\nGold / Silver / Nifty may jump either way. Avoid new trades until about 15 minutes after.\n(paper trading info only)" % (left, a, b))
+    ev = [(_ist(a), b) for a, b in (st.get("ev") or [])]
+    sent = [k for k in (st.get("sent") or []) if k[:10] >= (now - timedelta(days=2)).strftime("%Y-%m-%d")]
+    def ampm(t):
+        return "%s%d:%02d %s" % ("" if t.date() == now.date() else t.strftime("%a ") , t.hour % 12 or 12, t.minute, "am" if t.hour < 12 else "pm")
+    day = now.strftime("%Y-%m-%d")
+    if st.get("list_d") != day and now.strftime("%H:%M") >= "06:30" and now.weekday() < 5 and st.get("ev_at"):
+        st["list_d"] = day
+        upto = now.replace(hour=6, minute=30, second=0, microsecond=0) + timedelta(days=1)
+        lst = [(t, b) for t, b in ev if now <= t < upto]
+        send("📅 Big news in the next 24 hours (India time) — US, Europe, UK, Japan, China, India:\n"
+             + ("\n".join("• %s  %s" % (ampm(t), b) for t, b in lst) if lst else "• none scheduled")
+             + "\nGold, Silver and Nifty can jump either way around these times. Avoid new trades 15 minutes before and after.\n(paper trading info only)")
+    for t, b in ev:
+        k = t.isoformat(timespec="minutes") + " " + b
+        left = (t - now).total_seconds() / 60
+        if k not in sent and -2 <= left <= NEWS_BEFORE + 5:
+            sent.append(k)
+            send("⚠️ %s (%s): %s — high-impact news.\nGold / Silver / Nifty may jump either way. Avoid new trades until about 15 minutes after.\n(paper trading info only)"
+                 % ("In %d min" % max(0, round(left)) if left > 0 else "Now", ampm(t), b))
+    st["sent"] = sent
+    return st
+
+
+# ---------------------------------------------------------------- big moves in world markets, day and night (morning view data)
+WORLD = [("GIFT Nifty", 0.7), ("S&P 500 futures", 1.0), ("Nasdaq futures", 1.25), ("S&P 500", 1.0), ("Nasdaq", 1.25),
+         ("Nikkei (Japan)", 1.5), ("Hang Seng (HK)", 1.5), ("DAX (Germany)", 1.25), ("Gold (COMEX)", 1.0), ("Silver (COMEX)", 2.0),
+         ("Brent crude", 2.0), ("US VIX (fear)", 12.0), ("Dollar index", 0.6), ("USD / INR", 0.4)]
+
+
+def world(old, items, now):
+    """A message when a world market's day change passes its level (then 2x, 3x the level). Resets each day at 6:30 am. Returns the memory."""
+    st = dict(old or {})
+    from datetime import timedelta
+    day = (now - timedelta(hours=6, minutes=30)).strftime("%Y-%m-%d")
+    if st.get("d") != day:
+        st = {"d": day}
+    I = {i.get("label"): i for i in items or []}
+    lines = []
+    for lab, lv in WORLD:
+        x = I.get(lab) or {}
+        try:
+            c = float(x.get("chg"))
+            p = float(x.get("price"))
+        except Exception:
+            continue
+        n = int(abs(c) // lv)
+        k = lab + ("+" if c > 0 else "-")
+        if n >= 1 and n > st.get(k, 0):
+            st[k] = n
+            lines.append("• %s %+.2f%% (now %s)" % (lab, c, _f(p) if p >= 1000 else "%.2f" % p))
+    if lines:
+        send("🌎 Big move in world markets · %s\n%s\nThis can move Nifty, Gold and Silver at the next open or right away (MCX).\n(paper trading info only)"
+             % (now.strftime("%d %b %I:%M %p"), "\n".join(lines)))
     return st
 
 

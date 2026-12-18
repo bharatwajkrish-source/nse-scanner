@@ -7,7 +7,7 @@ on:
         type: boolean
         default: true
   schedule:
-    - cron: "*/15 0-18 * * *"   # every 15 minutes from 05:30 IST to about 00:00 IST, every day; Yahoo cues need no token (GIFT Nifty/VIX use the Fyers token if it is still valid)
+    - cron: "*/15 * * * *"   # every 15 minutes, day and night (big-news and world-market Telegram alerts); Yahoo cues need no token (GIFT Nifty/VIX use the Fyers token if it is still valid)
 permissions:
   contents: write
 concurrency:
