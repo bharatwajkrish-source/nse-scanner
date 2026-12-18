@@ -90,7 +90,7 @@ def opt_candles(sym, hdr, now, res="3"):
             "l": [round(float(x[3]), 2) for x in c], "c": [round(float(x[4]), 2) for x in c], "v": [int(x[5] or 0) for x in c]}
 
 
-SW_LAST = 0.4      # A / B = swing high / low of the LAST 40% of the previous session (NSE from about 1:00 pm; MCX from about 6 pm)
+SW_PIV = 5         # a swing high / low must stand above / below 5 candles (15 minutes) on each side
 LV_K = {"DSMP": 0.5, "T1": 0.236, "T2": 0.382, "T3": 0.618, "T4": 1.0, "T5": 1.618}   # DSMP = B + 0.5 x (A - B); SMP = A; Tn = A + k x (A - B)
 
 
@@ -116,14 +116,20 @@ def swing_levels(out, key, und_sym, series, hdr, now):
     A = its higher price and B = its lower price at those two moments. Computed once a day; new strikes are added as they appear."""
     day = now.strftime("%Y-%m-%d")
     sw = (out.setdefault("sw", {})).get(key)
-    if not sw or sw.get("today") != day:
+    if not sw or sw.get("today") != day or sw.get("v") != 2:
         d, u = prev_candles(und_sym, hdr, now)
         if not u or len(u["t"]) < 10:
             return
-        n0 = int(len(u["t"]) * (1 - SW_LAST))
-        H, L = u["h"][n0:], u["l"][n0:]
-        ih, il = n0 + H.index(max(H)), n0 + L.index(min(L))
-        sw = {"today": day, "d": d, "tA": u["t"][ih], "tB": u["t"][il], "hi": round(max(H), 2), "lo": round(min(L), 2)}
+        # swing = a pivot: a candle whose high (low) is the highest (lowest) of SW_PIV candles on each side, so a last-minute
+        # spike at the close is not taken (18 Dec 2026). A = the last swing high, B = the last swing low of the previous day.
+        h_, l_, n = u["h"], u["l"], len(u["t"])
+        P = SW_PIV
+        hs = [i for i in range(P, n - P) if h_[i] == max(h_[i - P:i + P + 1])]
+        ls = [i for i in range(P, n - P) if l_[i] == min(l_[i - P:i + P + 1])]
+        if not hs or not ls:
+            return
+        ih, il = hs[-1], ls[-1]
+        sw = {"today": day, "v": 2, "d": d, "tA": u["t"][ih], "tB": u["t"][il], "hi": round(h_[ih], 2), "lo": round(l_[il], 2)}
         out["sw"][key] = sw
         for k0 in [k0 for k0 in out.setdefault("lv", {}) if k0.startswith(key + "|")]:
             del out["lv"][k0]
