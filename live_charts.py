@@ -155,7 +155,7 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
             print("WARNING: swing levels", name, type(e).__name__)
 
 
-SMP_WATCH = ("NIFTY", "SENSEX")       # Telegram line alerts: ATM + 3 in-the-money strikes, Calls and Puts (ATM fixed at the first check of the day)
+SMP_WATCH = ("NIFTY", "SENSEX")       # Telegram line alerts: Strike 3 Call and Strike 3 Put (fixed at the first check of the day)
 ZN = ["below DSMP", "between DSMP and SMP", "above SMP", "T1", "T2", "T3", "T4", "T5"]
 
 
@@ -187,10 +187,15 @@ def smp_alerts(out, now):
     fm = lambda v: "{:,.2f}".format(v).rstrip("0").rstrip(".")
     for key in SMP_WATCH:
         m = (out.get("meta") or {}).get(key) or {}
-        if not m.get("atm"):
+        if not m.get("spot"):
             continue
-        atm = st.setdefault("atm", {}).setdefault(key, m["atm"])
-        for t, k in [(t, atm + (-100 if t == "CE" else 100) * i) for t in ("CE", "PE") for i in range(4)]:   # ATM + 3 in-the-money strikes
+        import math
+        # Strike 3 on each side, the app's numbering (Calls: price rounded DOWN to 100, then 2 lower; Puts: rounded UP, then 2 higher)
+        # e.g. Nifty 25,770 -> 25,500 CE and 26,000 PE (user, 18 Dec 2026). Fixed at the first check of the day.
+        pk = st.setdefault("atm", {}).setdefault(key, {"CE": int(math.floor(m["spot"] / 100) * 100 - 200), "PE": int(math.ceil(m["spot"] / 100) * 100 + 200)})
+        if not isinstance(pk, dict):
+            pk = st["atm"][key] = {"CE": int(math.floor(m["spot"] / 100) * 100 - 200), "PE": int(math.ceil(m["spot"] / 100) * 100 + 200)}
+        for t, k in (("CE", pk["CE"]), ("PE", pk["PE"])):
             name = f"{key}|{t}|{k}"
             L, c = (out.get("lv") or {}).get(name), (out.get("c") or {}).get(name)
             if not L or not c or len(c.get("c") or []) < 2:
