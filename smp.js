@@ -176,7 +176,15 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   var lt=c.c[c.c.length-1],o0=c.o[0],ch=(lt/o0-1)*100;
   h+='<span data-sharettl hidden>'+(A.name||key)+' '+fm(st)+' '+ty+' option chart</span><div style="margin-top:4px;font-size:13px" data-sharetxt>LTP <b>'+fm(lt)+'</b> <span class="'+(ch>=0?'up':'dn')+'">'+(ch>=0?'+':'')+ch.toFixed(1)+'% since open</span> · high '+fm(Math.max.apply(null,c.h))+' · low '+fm(Math.min.apply(null,c.l))+'</div>';
   if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+='<div data-sharetxt>'+SMPoptStrengthHtml(R,ty,false,A.undName)+'</div>'}
-  var lv=[{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}];
+  var SW=(D.lv||{})[key+'|'+ty+'|'+st],swx=(D.sw||{})[key],swl=[];
+  if(SW&&SW.SMP){var hiNow=Math.max.apply(null,c.h),Ts=['T1','T2','T3','T4','T5'],nx=null,brk=null;
+    for(var i=0;i<c.c.length;i++)if(c.c[i]>SW.SMP){brk=c.t[i];break}
+    Ts.forEach(function(t){if(nx==null&&SW[t]>lt)nx=t});
+    var zone=lt>=SW.SMP?'<b style="color:#067a46">above SMP → trending</b>'+(brk?' (broke '+fm(SW.SMP)+' at '+brk+')':'')+(nx?' · next '+nx+' '+fm(SW[nx]):' · beyond T5'):lt>=SW.DSMP?'<b style="color:#b45309">between DSMP and SMP → sideways, wait</b> for a candle to break above SMP '+fm(SW.SMP):'<b style="color:#b03a2e">below DSMP → weak, no '+(ty==='CE'?'Call':'Put')+' buy</b>';
+    h+='<div style="margin-top:4px;font-size:13px" data-sharetxt>SMP levels: '+zone+'<br><span class="mut" style="font-size:11px">A '+fm(SW.A)+(swx?' at '+swx.tA:'')+' · B '+fm(SW.B)+(swx?' at '+swx.tB:'')+(swx?' ('+swx.d+' swing high / low)':'')+' · DSMP '+fm(SW.DSMP)+' · SMP '+fm(SW.SMP)+' · '+Ts.map(function(t){return t+' '+fm(SW[t])}).join(' · ')+'</span></div>';
+    swl.push({y:SW.DSMP,n:'DSMP',col:'#b45309'},{y:SW.SMP,n:'SMP',col:'#6d28d9'});
+    var top=Math.max(hiNow,lt),shown=0;Ts.forEach(function(t){if(SW[t]<=top||shown<1){if(SW[t]>top)shown++;swl.push({y:SW[t],n:t,col:'#0e7490'})}})}
+  var lv=swl.concat([{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}]);
   return h+SMPchart(c,lv,[],'opt:'+key+ty+st)}
 window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
 // every 30 seconds: fresh option candles, redrawn in place (the rest of the page keeps its own 1-minute refresh)

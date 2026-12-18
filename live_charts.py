@@ -90,6 +90,73 @@ def opt_candles(sym, hdr, now, res="3"):
             "l": [round(float(x[3]), 2) for x in c], "c": [round(float(x[4]), 2) for x in c], "v": [int(x[5] or 0) for x in c]}
 
 
+SW_LAST = 0.4      # A / B = swing high / low of the LAST 40% of the previous session (NSE from about 1:00 pm; MCX from about 6 pm)
+LV_K = {"DSMP": 0.5, "T1": 0.236, "T2": 0.382, "T3": 0.618, "T4": 1.0, "T5": 1.618}   # DSMP = B + 0.5 x (A - B); SMP = A; Tn = A + k x (A - B)
+
+
+def prev_candles(sym, hdr, now, res="3"):
+    """The previous trading day's candles of a symbol (looks back up to 7 days). Returns (date, dict t/h/l) or (None, None)."""
+    import requests
+    import pandas as pd
+    from datetime import timedelta
+    j = requests.get("https://api-t1.fyers.in/data/history", headers=hdr, timeout=20, params={
+        "symbol": sym, "resolution": res, "date_format": "1", "cont_flag": "1",
+        "range_from": (now - timedelta(days=7)).strftime("%Y-%m-%d"), "range_to": (now - timedelta(days=1)).strftime("%Y-%m-%d")}).json()
+    c = j.get("candles") or []
+    if j.get("s") != "ok" or not c:
+        return None, None
+    t = pd.to_datetime([x[0] for x in c], unit="s", utc=True).tz_convert("Asia/Kolkata")
+    last = max(x.date() for x in t)
+    idx = [i for i, x in enumerate(t) if x.date() == last]
+    return last.isoformat(), {"t": [t[i].strftime("%H:%M") for i in idx], "h": [float(c[i][2]) for i in idx], "l": [float(c[i][3]) for i in idx]}
+
+
+def swing_levels(out, key, und_sym, series, hdr, now):
+    """A / B from the previous day's swing high and swing low of the underlying (index or futures), then for every option series
+    A = its higher price and B = its lower price at those two moments. Computed once a day; new strikes are added as they appear."""
+    day = now.strftime("%Y-%m-%d")
+    sw = (out.setdefault("sw", {})).get(key)
+    if not sw or sw.get("today") != day:
+        d, u = prev_candles(und_sym, hdr, now)
+        if not u or len(u["t"]) < 10:
+            return
+        n0 = int(len(u["t"]) * (1 - SW_LAST))
+        H, L = u["h"][n0:], u["l"][n0:]
+        ih, il = n0 + H.index(max(H)), n0 + L.index(min(L))
+        sw = {"today": day, "d": d, "tA": u["t"][ih], "tB": u["t"][il], "hi": round(max(H), 2), "lo": round(min(L), 2)}
+        out["sw"][key] = sw
+        for k0 in [k0 for k0 in out.setdefault("lv", {}) if k0.startswith(key + "|")]:
+            del out["lv"][k0]
+    lv = out.setdefault("lv", {})
+    for name, sym in series:
+        if name in lv:
+            continue
+        try:
+            d, o = prev_candles(sym, hdr, now)
+            if not o or d != sw["d"]:
+                lv[name] = None
+                continue
+            def at(t, arr):
+                return arr[o["t"].index(t)] if t in o["t"] else None
+            ha, la, hb, lb = at(sw["tA"], o["h"]), at(sw["tA"], o["l"]), at(sw["tB"], o["h"]), at(sw["tB"], o["l"])
+            hs = [x for x in (ha, hb) if x is not None]
+            ls = [x for x in (la, lb) if x is not None]
+            if not hs or not ls:
+                lv[name] = None
+                continue
+            A, B = max(hs), min(ls)
+            R = A - B
+            if R <= 0:
+                lv[name] = None
+                continue
+            row = {"A": round(A, 2), "B": round(B, 2), "SMP": round(A, 2), "DSMP": round(B + LV_K["DSMP"] * R, 2)}
+            for t in ("T1", "T2", "T3", "T4", "T5"):
+                row[t] = round(A + LV_K[t] * R, 2)
+            lv[name] = row
+        except Exception as e:
+            print("WARNING: swing levels", name, type(e).__name__)
+
+
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
     Puts (nearest expiry); MCX Gold and Silver, 10 strikes on their own strike grid. Refreshed with the live charts (about every minute)."""
@@ -99,6 +166,7 @@ def option_charts(path, app_id, token, now, items):
         old = json.load(open(path))
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
             out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
+            out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
     except Exception:
         pass
     hm = now.strftime("%H:%M")
@@ -125,6 +193,7 @@ def option_charts(path, app_id, token, now, items):
                                 out["c"][f"{key}|{t}|{k}"] = cd3
                                 got.append(k)
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None}
+                swing_levels(out, key, cfg["fy_index"], [(f"{key}|{t}|{k}", sym[(t, k)]) for k in strikes for t in ("CE", "PE") if (t, k) in sym], hdr, now)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     if mcx_open:
@@ -152,6 +221,8 @@ def option_charts(path, app_id, token, now, items):
                             out["c"][f"{key}|{t}|{k}"] = cd3
                             got.append(k)
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry")}
+                if o.get("fut"):
+                    swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     with open(path, "w") as f:
