@@ -90,7 +90,7 @@ def opt_candles(sym, hdr, now, res="3"):
             "l": [round(float(x[3]), 2) for x in c], "c": [round(float(x[4]), 2) for x in c], "v": [int(x[5] or 0) for x in c]}
 
 
-SW_PIV = 5         # a swing high / low must stand above / below 5 candles (15 minutes) on each side
+SW_PIV = 3         # a swing high / low on 5-minute candles must stand above / below 3 candles (15 minutes) on each side
 LV_K = {"DSMP": 0.5, "T1": 0.236, "T2": 0.382, "T3": 0.618, "T4": 1.0, "T5": 1.618}   # DSMP = B + 0.5 x (A - B); SMP = A; Tn = A + k x (A - B)
 
 
@@ -116,8 +116,8 @@ def swing_levels(out, key, und_sym, series, hdr, now):
     A = its higher price and B = its lower price at those two moments. Computed once a day; new strikes are added as they appear."""
     day = now.strftime("%Y-%m-%d")
     sw = (out.setdefault("sw", {})).get(key)
-    if not sw or sw.get("today") != day or sw.get("v") != 2:
-        d, u = prev_candles(und_sym, hdr, now)
+    if not sw or sw.get("today") != day or sw.get("v") != 3:
+        d, u = prev_candles(und_sym, hdr, now, "5")
         if not u or len(u["t"]) < 10:
             return
         # swing = a pivot: a candle whose high (low) is the highest (lowest) of SW_PIV candles on each side, so a last-minute
@@ -129,7 +129,7 @@ def swing_levels(out, key, und_sym, series, hdr, now):
         if not hs or not ls:
             return
         ih, il = hs[-1], ls[-1]
-        sw = {"today": day, "v": 2, "d": d, "tA": u["t"][ih], "tB": u["t"][il], "hi": round(h_[ih], 2), "lo": round(l_[il], 2)}
+        sw = {"today": day, "v": 3, "d": d, "tA": u["t"][ih], "tB": u["t"][il], "hi": round(h_[ih], 2), "lo": round(l_[il], 2)}
         out["sw"][key] = sw
         for k0 in [k0 for k0 in out.setdefault("lv", {}) if k0.startswith(key + "|")]:
             del out["lv"][k0]
@@ -138,7 +138,7 @@ def swing_levels(out, key, und_sym, series, hdr, now):
         if name in lv:
             continue
         try:
-            d, o = prev_candles(sym, hdr, now)
+            d, o = prev_candles(sym, hdr, now, "5")
             if not o or d != sw["d"]:
                 lv[name] = None
                 continue
