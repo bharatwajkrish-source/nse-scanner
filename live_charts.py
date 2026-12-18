@@ -92,7 +92,18 @@ def opt_candles(sym, hdr, now, res="3"):
 
 SW_FROM = {"NSE": "13:00", "MCX": "17:00"}    # A / B are looked for in the previous day's last part (user: A 14:30, B 15:00 on 17 Dec)
 SW_PIV = 3         # a swing high / low on 5-minute candles must stand above / below 3 candles (15 minutes) on each side
-LV_K = {"T1": 0.382, "T2": 0.618, "T3": 1.0, "T4": 1.618, "T5": 2.618}   # SMP = A (swing high), DSMP = B (swing low), Tn = A + k x (A - B)
+# Levels from A (swing high) and B (swing low), R = A - B: matched to the user's AK chart on 18 Dec 2026 (A 279, B 227.25 -> SML 291.21,
+# DSML 215.04, T1 324.33 ... T6 511.05, DT1 181.92 ... DT4 83.7). Up levels = A + k x R, down levels = B - k x R.
+LV_UP = {"BLU": 0.146, "SMP": 0.236, "T1": 0.876, "T2": 1.46, "T3": 2.19, "T3A": 2.36, "T4": 2.774, "T5": 3.54, "T6": 4.484}
+LV_DN = {"BLD": 0.146, "DSMP": 0.236, "DT1": 0.876, "DT2": 1.46, "DT3": 2.19, "DT3A": 2.36, "DT4": 2.774, "DT5": 3.54, "DT6": 4.484}
+
+
+def smp_levels(A, B):
+    R = A - B
+    row = {"A": round(A, 2), "B": round(B, 2), "LSL": round(A - 0.236 * R, 2), "SSL": round(B + 0.236 * R, 2)}
+    row.update({k: round(A + v * R, 2) for k, v in LV_UP.items()})
+    row.update({k: round(B - v * R, 2) for k, v in LV_DN.items()})
+    return row
 
 def prev_candles(sym, hdr, now, res="3"):
     """The previous trading day's candles of a symbol (looks back up to 7 days). Returns (date, dict t/h/l) or (None, None)."""
@@ -117,8 +128,8 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
     SMP = A, DSMP = B, T1..T5 = A + k x (A - B). Computed once a day; new strikes are added as they appear. und_sym is unused (kept for calls)."""
     day = now.strftime("%Y-%m-%d")
     sw = out.setdefault("sw", {}).get(key)
-    if not sw or sw.get("today") != day or sw.get("v") != 5:
-        out["sw"][key] = {"today": day, "v": 5}
+    if not sw or sw.get("today") != day or sw.get("v") != 6:
+        out["sw"][key] = {"today": day, "v": 6}
         for k0 in [k0 for k0 in out.setdefault("lv", {}) if k0.startswith(key + "|")]:
             del out["lv"][k0]
     lv = out.setdefault("lv", {})
@@ -146,9 +157,8 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
             if R <= 0:
                 lv[name] = None
                 continue
-            row = {"d": d, "tA": o["t"][ia], "tB": o["t"][ib], "A": round(A, 2), "B": round(B, 2), "SMP": round(A, 2), "DSMP": round(B, 2)}
-            for t, k in LV_K.items():
-                row[t] = round(A + k * R, 2)
+            row = smp_levels(A, B)
+            row.update({"d": d, "tA": o["t"][ia], "tB": o["t"][ib]})
             lv[name] = row
             out["sw"][key]["d"] = d
         except Exception as e:
@@ -156,18 +166,23 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
 
 
 SMP_WATCH = ("NIFTY", "SENSEX")       # Telegram line alerts: Strike 3 Call and Strike 3 Put (fixed at the first check of the day)
-ZN = ["below DSMP", "between DSMP and SMP", "above SMP", "T1", "T2", "T3", "T4", "T5"]
+ZN = ["below DT2", "below DT1", "below DSMP", "between DSMP and SMP", "above SMP", "T1", "T2", "T3", "T4", "T5", "T6"]
+Z_IN, Z_UP = 3, 4          # zone numbers of "between" and "above SMP"
 
 
 def _zone(p, L):
-    if p < L["DSMP"]:
+    if p < L["DT2"]:
         return 0
-    if p < L["SMP"]:
+    if p < L["DT1"]:
         return 1
-    z = 2
-    for i, t in enumerate(("T1", "T2", "T3", "T4", "T5")):
+    if p < L["DSMP"]:
+        return 2
+    if p < L["SMP"]:
+        return 3
+    z = 4
+    for i, t in enumerate(("T1", "T2", "T3", "T4", "T5", "T6")):
         if p >= L[t]:
-            z = 3 + i
+            z = 5 + i
     return z
 
 
@@ -212,23 +227,27 @@ def smp_alerts(out, now):
                 continue
             s0["at"], s0["lastz"] = hm, z
             title = "%s %s %s" % ("Nifty" if key == "NIFTY" else "Sensex", fm(k), t)
-            nxt = [x for x in ("SMP", "T1", "T2", "T3", "T4", "T5") if L[x] > p]
+            nxt = [x for x in ("SMP", "T1", "T2", "T3", "T4", "T5", "T6") if L[x] > p]
             if z > z0:
-                if z == 1:
+                if z <= 2:
+                    msg = "↗ %s climbed back above %s %s." % (title, "DT2" if z == 1 else "DT1", fm(L["DT2" if z == 1 else "DT1"]))
+                elif z == Z_IN:
                     msg = "↗ %s crossed ABOVE DSMP %s → back in the range. Watch SMP %s for a trend." % (title, fm(L["DSMP"]), fm(L["SMP"]))
-                elif z == 2:
+                elif z == Z_UP:
                     msg = "🚀 %s crossed ABOVE SMP %s → may turn trendy. Next T1 %s. If it falls back below SMP, it is returning to sideways." % (title, fm(L["SMP"]), fm(L["T1"]))
                 else:
                     msg = "🎯 %s reached %s %s%s" % (title, ZN[z], fm(L[ZN[z]]), (" → next %s %s" % (nxt[0], fm(L[nxt[0]]))) if nxt else " → all targets done")
             else:
-                if z == 0:
-                    msg = "🔻 %s fell BELOW DSMP %s → weak, no buy." % (title, fm(L["DSMP"]))
-                elif z == 1:
+                if z == 2:
+                    msg = "🔻 %s fell BELOW DSMP %s → weak, no buy. Next DT1 %s." % (title, fm(L["DSMP"]), fm(L["DT1"]))
+                elif z in (0, 1):
+                    msg = "🔻 %s fell to %s %s → %s" % (title, "DT1" if z == 1 else "DT2", fm(L["DT1" if z == 1 else "DT2"]), "next DT2 %s" % fm(L["DT2"]) if z == 1 else "very weak")
+                elif z == Z_IN:
                     msg = "↘ %s fell back BELOW SMP %s → returning to sideways (between DSMP %s and SMP)." % (title, fm(L["SMP"]), fm(L["DSMP"]))
                 else:
-                    msg = "⚠ %s fell back below %s %s → now %s. Protect profit." % (title, ZN[z0], fm(L[ZN[z0]]), "above SMP" if z == 2 else "at " + ZN[z])
-            notify.send(msg + "\nPrice %s (3-min close at %s) · DSMP %s · SMP %s · T1 %s · T2 %s · T3 %s\n(paper trading info only)"
-                        % (fm(p), tc, fm(L["DSMP"]), fm(L["SMP"]), fm(L["T1"]), fm(L["T2"]), fm(L["T3"])))
+                    msg = "⚠ %s fell back below %s %s → now %s. Protect profit." % (title, ZN[z0], fm(L[ZN[z0]]), "above SMP" if z == Z_UP else "at " + ZN[z])
+            notify.send(msg + "\nPrice %s (3-min close at %s) · DT1 %s · DSMP %s · SMP %s · T1 %s · T2 %s · T3 %s\n(paper trading info only)"
+                        % (fm(p), tc, fm(L["DT1"]), fm(L["DSMP"]), fm(L["SMP"]), fm(L["T1"]), fm(L["T2"]), fm(L["T3"])))
 
 
 def option_charts(path, app_id, token, now, items):
