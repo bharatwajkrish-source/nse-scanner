@@ -9,7 +9,7 @@ Targets on the index: T1 = 1R, T2 = 2R (the 1:2), T3 = 3R.
 Trade: the at-the-money option of that side. Lots = Rs 1,500 / (option risk per lot), option risk ~ 0.5 x index R (ATM delta).
 Booking: a third of the lots at T1 (stop moves to entry), a third at T2 (stop moves to T1), the rest at T3 (2 lots: 1 at T1, 1 at T3; 1 lot: at T3).
 Also closed when the trade's loss reaches Rs 1,500, at 3:15 pm, or when the day's loss reaches Rs 3,000 (no more trades that day).
-No new trade while the page marks the market SIDEWAYS. At most 2 trades a day, one at a time, new entries 9:30 am to 2:45 pm. VWAP = the scan's index-level VWAP (indices have no volume)."""
+No new trade while the page marks the market SIDEWAYS. At most 2 trades a day, one at a time, new entries 9:15 am to 2:45 pm. VWAP = the scan's index-level VWAP (indices have no volume)."""
 RISK_RS = 1500
 DAY_LOSS_RS = 3000
 MAX_TRADES = 2
@@ -115,7 +115,7 @@ def update(prev, key, spot, atm, prem_of, lot, now, sig, bar_t, stale=False):
             if t["status"] == "Open":
                 close(t, t.get("pn", t["pe"]), "Day loss limit Rs 3,000")
     # new trade
-    if sig and not stale and "09:30" <= hm <= "14:45" and len(T) < MAX_TRADES and day > -DAY_LOSS_RS \
+    if sig and not stale and "09:15" <= hm <= "14:45" and len(T) < MAX_TRADES and day > -DAY_LOSS_RS \
        and not any(t["status"] == "Open" for t in T) and not any(t.get("bar") == bar_t for t in T) and atm is not None:
         pe = prem_of(sig["side"], atm)
         if pe:

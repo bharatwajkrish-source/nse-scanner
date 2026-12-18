@@ -42,7 +42,7 @@ ITEMS = [
     ("ZINC", "Zinc", 5000, "5000 kg"),
 ]
 SESSION_OPEN = (9, 0)       # MCX day session starts 09:00
-OR_END = (9, 30)            # opening range = first 30 minutes
+OR_END = (9, 15)            # opening range = first 15 minutes (MCX opens 9:00; was 30 minutes until 18 Dec 2026)
 LAST_SIGNAL = (23, 15)      # no new signals in the last minutes of the session
 MIN_CHECKS = 3
 PLAN_PCT = 0.006            # default: stop 0.60% of the entry price
@@ -154,7 +154,7 @@ def analyse(df, quote, now, pct=PLAN_PCT):
         add("Opening range", "bull" if lp > orh else "bear" if lp < orl else "neutral",
             f"{'above the high' if lp > orh else 'below the low' if lp < orl else 'inside'} ({orl:g} to {orh:g})")
     else:
-        add("Opening range", "neutral", "not ready (first 30 minutes of the session)")
+        add("Opening range", "neutral", "not ready (first 15 minutes of the session)")
     add("VWAP", "bull" if lp > vwap else "bear", f"{'above' if lp > vwap else 'below'} {vwap:.2f}")
     if ema20 and abs(ema9 - ema20) / ema20 < 0.0003:      # lines under 0.03% apart = flat market, not a trend (15 Dec 2026)
         add(f"{CANDLE_MIN}-min trend", "neutral", "EMA9 and EMA20 almost equal: flat")
@@ -518,7 +518,7 @@ def cooled(sigs, now):
 def run_trackers(out, tbs, key, r, df, now):
     today, hm = now.strftime("%Y-%m-%d"), now.strftime("%H:%M")
     p1, p2, p3, p4 = (out[k].get(key) or [] for k in ("track", "track2", "track3", "track4"))
-    live = not r.get("stale") and "09:30" <= hm <= LAST_ENTRY
+    live = not r.get("stale") and "09:15" <= hm <= LAST_ENTRY
     # 1) signal tracker: the BUY/SELL call of the page
     sg = r["signal"] if r["signal"] in ("BUY", "SELL") else None
     p1s = [x for x in p1 if x.get("date") == today]
@@ -938,7 +938,7 @@ def main():
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
         out["alertstate"] = notify.check(old_all.get("alertstate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed"), notify.state_of(i.get("strength"), i.get("signal"), i.get("sideways")), notify.buyers_line(i.get("buyers")), notify.log_line(sgh.get(i["key"])), notify.gap_line(i.get("lp"), i.get("vwap"))) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED], "MCX", now.strftime("%H:%M"))
-        out["spikestate"] = notify.spike(old_all.get("spikestate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed") and now.strftime("%H:%M") >= "09:30", i.get("candles"), i.get("vwap"), i.get("lp")) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED], "MCX", now.strftime("%H:%M"))
+        out["spikestate"] = notify.spike(old_all.get("spikestate"), [(i["key"], i["label"], not i.get("stale") and not i.get("day_closed") and now.strftime("%H:%M") >= "09:15", i.get("candles"), i.get("vwap"), i.get("lp")) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED], "MCX", now.strftime("%H:%M"))
         out["anstate"] = notify.analysis(old_all.get("anstate"), [dict(name=i["label"], price=i.get("lp"), chg_pct=i.get("chg_pct"), state=notify.state_of(i.get("strength"), i.get("signal"), i.get("sideways")), buyers=i.get("buyers"), candles=i.get("candles"), vwap=i.get("vwap"), log=sgh.get(i["key"])) for i in items if i["key"] in OPT_ITEMS and i["key"] not in notify.MUTED and not i.get("stale") and not i.get("day_closed")], "MCX", now)
     except Exception as e:
         print("WARNING: alert:", type(e).__name__)

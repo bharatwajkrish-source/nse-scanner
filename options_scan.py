@@ -177,8 +177,8 @@ def decide(spot, prev, orh, orl, vwap, e9, e20, rsi, now):
     add(prev is not None and spot > prev, prev is not None and spot < prev,
         "Above previous close", "Below previous close")
     hm = (now.hour, now.minute)
-    if hm < (9, 30):
-        return "WAIT", "Opening range still forming (wait until after 9:30)", bull, bear, why
+    if hm < (9, 15):      # signals from the open (9:15) since 18 Dec 2026 (was 9:30); the first 15 minutes are the noisiest
+        return "WAIT", "Market not open yet", bull, bear, why
     if hm >= (14, 45):
         return "WAIT", "Too late for new buys (option premiums decay fast near the close)", bull, bear, why
     if bull >= MIN_CHECKS and bear <= 1:
@@ -852,11 +852,11 @@ def main():
                 out["track"][key] = old.get(key) or []
             try:      # trend-break tracker: a new entry each time the index turns through EMA20 + VWAP
                 st, hm, ev = r.get("tb_state"), now.strftime("%H:%M"), None
-                if not r.get("stale") and "09:30" <= hm:
+                if not r.get("stale") and "09:15" <= hm:
                     last = tbs.get(key)
                     prev_t = ((old2.get(key) or [{}])[-1] or {}).get("time") if old2.get(key) and old2[key][-1].get("date") == today0 else None
                     cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15   # no new entry within 15 minutes of the last one
-                    if "09:30" <= hm <= "14:45" and st in ("bull", "bear"):
+                    if "09:15" <= hm <= "14:45" and st in ("bull", "bear"):
                         if last is None:
                             ev = ("CE" if st == "bull" else "PE") if hm <= "10:00" else None
                         elif last != st and not cool:
@@ -871,11 +871,11 @@ def main():
                 out["track2"][key] = old2.get(key) or []
             try:      # Renko tracker (experimental): a new entry each time the last Renko brick changes colour
                 rk, hm, ev = r.get("rk"), now.strftime("%H:%M"), None
-                if rk and rk.get("dir") and not r.get("stale") and "09:30" <= hm:
+                if rk and rk.get("dir") and not r.get("stale") and "09:15" <= hm:
                     last = tbs.get(key + "_rk")
                     prev_t = ((old3.get(key) or [{}])[-1] or {}).get("time") if old3.get(key) and old3[key][-1].get("date") == today0 else None
                     cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15   # no new entry within 15 minutes of the last one
-                    if "09:30" <= hm <= "14:45":
+                    if "09:15" <= hm <= "14:45":
                         if last is None:
                             ev = ("CE" if rk["dir"] == "up" else "PE") if hm <= "10:00" else None
                         elif last != rk["dir"] and not cool:
@@ -890,7 +890,7 @@ def main():
                 out["track3"][key] = old3.get(key) or []
             try:      # Renko, exit 3 bricks back (experimental): enter on a colour change or a new same-direction brick; close when the index falls 3 bricks back; no cooldown
                 rk, hm, ev = r.get("rk"), now.strftime("%H:%M"), None
-                if rk and rk.get("dir") and rk.get("exit3") is not None and not r.get("stale") and "09:30" <= hm <= "14:45":
+                if rk and rk.get("dir") and rk.get("exit3") is not None and not r.get("stale") and "09:15" <= hm <= "14:45":
                     prev4 = tbs.get(key + "_rk4")
                     want = "CE" if rk["dir"] == "up" else "PE"
                     if prev4 is None:
@@ -908,7 +908,7 @@ def main():
                 hm, ev = now.strftime("%H:%M"), None
                 bu, be = r.get("bull") or 0, r.get("bear") or 0
                 wd = "CE" if (bu >= 2 and be <= 1 and bu > be) else "PE" if (be >= 2 and bu <= 1 and be > bu) else None
-                if wd and not r.get("stale") and "09:30" <= hm <= "14:45":
+                if wd and not r.get("stale") and "09:15" <= hm <= "14:45":
                     last = tbs.get(key + "_wk")
                     prev_t = ((old5.get(key) or [{}])[-1] or {}).get("time") if old5.get(key) and old5[key][-1].get("date") == today0 else None
                     cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
@@ -926,7 +926,7 @@ def main():
                 hm, ev, ex, nm = now.strftime("%H:%M"), None, None, None
                 pa = r.get("pa") or {}
                 fired = list(tbs.get(key + "_pa") or [])
-                if pa.get("cands") and not r.get("stale") and "09:30" <= hm <= "14:45":
+                if pa.get("cands") and not r.get("stale") and "09:15" <= hm <= "14:45":
                     prev_t = ((old6.get(key) or [{}])[-1] or {}).get("time") if old6.get(key) and old6[key][-1].get("date") == today0 else None
                     cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
                     for n_, d_, x_ in pa["cands"]:
@@ -950,7 +950,7 @@ def main():
                 hm, ev, ex, nm = now.strftime("%H:%M"), None, None, None
                 fb = (r.get("pa") or {}).get("fib") or {}
                 fired = list(tbs.get(key + "_fib") or [])
-                if fb.get("cands") and not r.get("stale") and "09:30" <= hm <= "14:45" and len([x for x in (old7.get(key) or []) if x.get("date") == today0]) < 2:      # at most 2 Fibonacci trades a day
+                if fb.get("cands") and not r.get("stale") and "09:15" <= hm <= "14:45" and len([x for x in (old7.get(key) or []) if x.get("date") == today0]) < 2:      # at most 2 Fibonacci trades a day
                     prev_t = ((old7.get(key) or [{}])[-1] or {}).get("time") if old7.get(key) and old7[key][-1].get("date") == today0 else None
                     cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
                     for n_, d_, x_, k_ in fb["cands"]:
@@ -994,11 +994,11 @@ def main():
                 print(f"WARNING: strong-only tracker for {key}: {e}")
                 out["track9"][key] = old9.get(key) or []
             try:      # market-profile tracker: 80% rule, value-area edge rejection, acceptance outside value (see mpstrat.py);
-                      # one trade at a time, at most 3 a day, 15-minute wait, 9:30 to 2:45; closed at the profile target or when the stop level is lost
+                      # one trade at a time, at most 3 a day, 15-minute wait, 9:15 to 2:45; closed at the profile target or when the stop level is lost
                 hm, ev, ex, nm, tg = now.strftime("%H:%M"), None, None, None, None
                 fired = list(tbs.get(key + "_mp") or [])
                 todays = [x for x in (old8.get(key) or []) if x.get("date") == today0]
-                if r.get("mpc") and not r.get("stale") and "09:30" <= hm <= "14:45" and len(todays) < 3 and \
+                if r.get("mpc") and not r.get("stale") and "09:15" <= hm <= "14:45" and len(todays) < 3 and \
                    not side_open(old8.get(key), "CE", today0) and not side_open(old8.get(key), "PE", today0):
                     prev_t = todays[-1].get("time") if todays else None
                     cool = prev_t is not None and (int(hm[:2]) * 60 + int(hm[3:])) - (int(prev_t[:2]) * 60 + int(prev_t[3:])) < 15
@@ -1084,7 +1084,7 @@ def main():
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
         out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers")), notify.log_line((out.get("sig_hist") or {}).get(r["key"])), notify.gap_line(r.get("spot"), r.get("vwap"))) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
-        out["spikestate"] = notify.spike(oldsp, [(r["key"], r.get("name") or r["key"], not r.get("stale") and "09:30" <= now.strftime("%H:%M") <= "15:30", r.get("candles"), r.get("vwap"), r.get("spot")) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"))
+        out["spikestate"] = notify.spike(oldsp, [(r["key"], r.get("name") or r["key"], not r.get("stale") and "09:15" <= now.strftime("%H:%M") <= "15:30", r.get("candles"), r.get("vwap"), r.get("spot")) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"))
         out["anstate"] = notify.analysis(oldan, [dict(name=r.get("name") or r["key"], price=r.get("spot"), chg_pct=r.get("change_pct"), state=notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), buyers=r.get("buyers"), candles=r.get("candles"), vwap=r.get("vwap"), log=(out.get("sig_hist") or {}).get(r["key"])) for r in out["indices"] if r["key"] not in notify.MUTED and not r.get("stale")], "Options", now)
     except Exception as e:
         print("WARNING: alert:", type(e).__name__)

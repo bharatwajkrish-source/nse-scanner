@@ -7,7 +7,7 @@ Stop = entry - INITIAL_STOP_ATR x option ATR (1-minute option candles; if not en
 Target = entry + TARGET_R x (entry - stop). Trailing stop only moves up: high-water - TRAIL_ATR x option ATR.
 A stop/target crossed between scans is filled at the next observed bid (or LTP) less slippage, not at the level.
 Risk: Rs 1,500 a trade (less a 10% buffer, cost reserve included per lot), Rs 3,000 day loss, 2 trades a day, one open at a time,
-entries 9:30 am to 10:30 pm, square-off 11:15 pm, spread above 5% skipped. Costs Rs 40 an order are taken off the P&L.
+entries 9:15 am to 10:30 pm, square-off 11:15 pm, spread above 5% skipped. Costs Rs 40 an order are taken off the P&L.
 The user's config.json was not included, so the numbers marked (*) are my defaults; change them here."""
 from math import floor
 
@@ -19,7 +19,7 @@ CFG = dict(risk_per_trade=1500, risk_buffer_pct=0.10, max_daily_loss=3000, max_t
            estimated_cost_per_order=40,   # (*) rupees
            max_spread_pct=0.05,       # (*)
            min_atr_pct=0.0002,        # (*)
-           entry_start="09:30", last_entry="22:30", square_off="23:15")
+           entry_start="09:15", last_entry="22:30", square_off="23:15")
 
 
 def _ema(x, n):
