@@ -155,7 +155,7 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
             print("WARNING: swing levels", name, type(e).__name__)
 
 
-SMP_WATCH = ("NIFTY", "SENSEX")       # Telegram line alerts: the ATM Call and ATM Put of these (ATM fixed at the first check of the day)
+SMP_WATCH = ("NIFTY", "SENSEX")       # Telegram line alerts: ATM + 3 in-the-money strikes, Calls and Puts (ATM fixed at the first check of the day)
 ZN = ["below DSMP", "between DSMP and SMP", "above SMP", "T1", "T2", "T3", "T4", "T5"]
 
 
@@ -190,8 +190,8 @@ def smp_alerts(out, now):
         if not m.get("atm"):
             continue
         atm = st.setdefault("atm", {}).setdefault(key, m["atm"])
-        for t in ("CE", "PE"):
-            name = f"{key}|{t}|{atm}"
+        for t, k in [(t, atm + (-100 if t == "CE" else 100) * i) for t in ("CE", "PE") for i in range(4)]:   # ATM + 3 in-the-money strikes
+            name = f"{key}|{t}|{k}"
             L, c = (out.get("lv") or {}).get(name), (out.get("c") or {}).get(name)
             if not L or not c or len(c.get("c") or []) < 2:
                 continue
@@ -206,7 +206,7 @@ def smp_alerts(out, now):
             if last and 0 <= mn(hm) - mn(last) < 15 and s0.get("lastz") == z:
                 continue
             s0["at"], s0["lastz"] = hm, z
-            title = "%s %s %s" % ("Nifty" if key == "NIFTY" else "Sensex", fm(atm), t)
+            title = "%s %s %s" % ("Nifty" if key == "NIFTY" else "Sensex", fm(k), t)
             nxt = [x for x in ("SMP", "T1", "T2", "T3", "T4", "T5") if L[x] > p]
             if z > z0:
                 if z == 1:
