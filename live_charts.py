@@ -155,6 +155,77 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
             print("WARNING: swing levels", name, type(e).__name__)
 
 
+SMP_WATCH = ("NIFTY", "SENSEX")       # Telegram line alerts: the ATM Call and ATM Put of these (ATM fixed at the first check of the day)
+ZN = ["below DSMP", "between DSMP and SMP", "above SMP", "T1", "T2", "T3", "T4", "T5"]
+
+
+def _zone(p, L):
+    if p < L["DSMP"]:
+        return 0
+    if p < L["SMP"]:
+        return 1
+    z = 2
+    for i, t in enumerate(("T1", "T2", "T3", "T4", "T5")):
+        if p >= L[t]:
+            z = 3 + i
+    return z
+
+
+def smp_alerts(out, now):
+    """Telegram when the ATM Call / Put of Nifty and Sensex crosses DSMP or SMP, or reaches T1..T5 (on the close of the last
+    COMPLETED 3-minute candle, so a passing wick does not count). The same line is not repeated within 15 minutes."""
+    import notify
+    hm = now.strftime("%H:%M")
+    if not ("09:18" <= hm <= "15:30") or now.weekday() > 4:
+        return
+    st = out.setdefault("smpal", {})
+    day = now.strftime("%Y-%m-%d")
+    if st.get("d") != day:
+        st.clear()
+        st["d"] = day
+    mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
+    fm = lambda v: "{:,.2f}".format(v).rstrip("0").rstrip(".")
+    for key in SMP_WATCH:
+        m = (out.get("meta") or {}).get(key) or {}
+        if not m.get("atm"):
+            continue
+        atm = st.setdefault("atm", {}).setdefault(key, m["atm"])
+        for t in ("CE", "PE"):
+            name = f"{key}|{t}|{atm}"
+            L, c = (out.get("lv") or {}).get(name), (out.get("c") or {}).get(name)
+            if not L or not c or len(c.get("c") or []) < 2:
+                continue
+            p, tc = c["c"][-2], c["t"][-2]
+            z = _zone(p, L)
+            s0 = st.setdefault(name, {})
+            z0 = s0.get("z")
+            s0["z"] = z
+            if z0 is None or z == z0:
+                continue
+            last = s0.get("at")
+            if last and 0 <= mn(hm) - mn(last) < 15 and s0.get("lastz") == z:
+                continue
+            s0["at"], s0["lastz"] = hm, z
+            title = "%s %s %s" % ("Nifty" if key == "NIFTY" else "Sensex", fm(atm), t)
+            nxt = [x for x in ("SMP", "T1", "T2", "T3", "T4", "T5") if L[x] > p]
+            if z > z0:
+                if z == 1:
+                    msg = "↗ %s crossed ABOVE DSMP %s → back in the range. Watch SMP %s for a trend." % (title, fm(L["DSMP"]), fm(L["SMP"]))
+                elif z == 2:
+                    msg = "🚀 %s crossed ABOVE SMP %s → may turn trendy. Next T1 %s. If it falls back below SMP, it is returning to sideways." % (title, fm(L["SMP"]), fm(L["T1"]))
+                else:
+                    msg = "🎯 %s reached %s %s%s" % (title, ZN[z], fm(L[ZN[z]]), (" → next %s %s" % (nxt[0], fm(L[nxt[0]]))) if nxt else " → all targets done")
+            else:
+                if z == 0:
+                    msg = "🔻 %s fell BELOW DSMP %s → weak, no buy." % (title, fm(L["DSMP"]))
+                elif z == 1:
+                    msg = "↘ %s fell back BELOW SMP %s → returning to sideways (between DSMP %s and SMP)." % (title, fm(L["SMP"]), fm(L["DSMP"]))
+                else:
+                    msg = "⚠ %s fell back below %s %s → now %s. Protect profit." % (title, ZN[z0], fm(L[ZN[z0]]), "above SMP" if z == 2 else "at " + ZN[z])
+            notify.send(msg + "\nPrice %s (3-min close at %s) · DSMP %s · SMP %s · T1 %s · T2 %s · T3 %s\n(paper trading info only)"
+                        % (fm(p), tc, fm(L["DSMP"]), fm(L["SMP"]), fm(L["T1"]), fm(L["T2"]), fm(L["T3"])))
+
+
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
     Puts (nearest expiry); MCX Gold and Silver, 10 strikes on their own strike grid. Refreshed with the live charts (about every minute)."""
@@ -165,6 +236,7 @@ def option_charts(path, app_id, token, now, items):
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
             out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
             out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
+            out["smpal"] = old.get("smpal") or {}
     except Exception:
         pass
     hm = now.strftime("%H:%M")
@@ -223,6 +295,10 @@ def option_charts(path, app_id, token, now, items):
                     swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now, "MCX")
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
+    try:
+        smp_alerts(out, now)
+    except Exception as e:
+        print("WARNING: SMP line alerts:", type(e).__name__, str(e)[:100])
     with open(path, "w") as f:
         json.dump(out, f, separators=(",", ":"))
     print("option charts:", len(out["c"]), "series")
