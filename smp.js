@@ -186,7 +186,7 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
     var zone=lt>=SW.SMP?'<b style="color:#067a46">above SMP → trending</b>'+(brk?' (broke '+fm(SW.SMP)+' at '+brk+')':'')+(nx?' · next '+nx+' '+fm(SW[nx]):' · beyond T5'):lt>=SW.DSMP?'<b style="color:#b45309">between DSMP and SMP → sideways, wait</b> for a candle to break above SMP '+fm(SW.SMP):'<b style="color:#b03a2e">below DSMP → weak, no '+(ty==='CE'?'Call':'Put')+' buy</b>';
     h+='<div style="margin-top:4px;font-size:13px" data-sharetxt>SMP levels: '+zone+'<br><span class="mut" style="font-size:11px">A (swing high) '+fm(SW.A)+(SW.tA?' at '+SW.tA:'')+' · B (swing low) '+fm(SW.B)+(SW.tB?' at '+SW.tB:'')+(SW.d?' on '+SW.d:'')+' · DSMP '+fm(SW.DSMP)+' · SMP '+fm(SW.SMP)+' · '+Ts.map(function(t){return t+' '+fm(SW[t])}).join(' · ')+(SW.man?' · <b>your own A / B</b>'+(SW.auto?' (automatic was A '+fm(SW.auto.A)+', B '+fm(SW.auto.B)+')':''):'')+'</span></div>'+abBox;
     swl.push({y:SW.DSMP,n:'DSMP',col:'#b45309'},{y:SW.SMP,n:'SMP',col:'#6d28d9'});
-    var top=Math.max(hiNow,lt),shown=0;Ts.forEach(function(t){if(SW[t]<=top||shown<1){if(SW[t]>top)shown++;swl.push({y:SW[t],n:t,col:'#0e7490'})}})}
+    Ts.forEach(function(t){swl.push({y:SW[t],n:t,col:'#0e7490'})})}
   if(!SW||!SW.SMP)h+=abBox;
   var lv=swl.concat([{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}]);
   return h+SMPchart(c,lv,[],'opt:'+key+ty+st)}
