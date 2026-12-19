@@ -87,6 +87,12 @@ def opt_candles(sym, hdr, now, res="3", last=False):
     c = j.get("candles") or []
     if j.get("s") != "ok" or not c:
         return None
+    seen, c2 = set(), []
+    for x in sorted(c, key=lambda x: x[0]):      # Fyers can repeat candles over a multi-day range: keep each time once
+        if x[0] not in seen:
+            seen.add(x[0])
+            c2.append(x)
+    c = c2
     t = pd.to_datetime([x[0] for x in c], unit="s", utc=True).tz_convert("Asia/Kolkata")
     if last:
         d0 = max(x.date() for x in t)

@@ -159,12 +159,13 @@ function optClk(a){var t=Date.parse(a),now=new Date(),ist=new Date(now.getTime()
   lag=sec<60?sec+' s':sec<3600?Math.floor(sec/60)+' min '+(sec%60)+' s':'';
   return '🕒 Now <b>'+nowS+'</b> · price as of <b>'+hm+'</b>'+(lag?' · <span style="'+(late?'color:#b45309;font-weight:700':'color:#0a7a3d;font-weight:600')+'">'+lag+' behind</span>':'')}
 setInterval(function(){if(document.hidden)return;document.querySelectorAll('.optclk').forEach(function(e){e.innerHTML=optClk(e.dataset.asof)})},1000);
+function optDedup(c){if(!c||!c.t)return c;var seen={},o={t:[],o:[],h:[],l:[],c:[],v:[]};for(var i=0;i<c.t.length;i++){if(seen[c.t[i]])continue;seen[c.t[i]]=1;['t','o','h','l','c','v'].forEach(function(k){if(c[k])o[k].push(c[k][i])})}if(c.d)o.d=c.d;return o}
 function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta[key];
   if(!m||!m.strikes||!m.strikes.length)return '<div class="mut">Option chart appears once the Live charts job is running'+(A.mkt==='MCX'?' (MCX hours)':' (market hours)')+'.</div>';
   var vol=function(t,k){var x=D.c[key+'|'+t+'|'+k];return x&&x.v?x.v.reduce(function(a,b){return a+(+b||0)},0):0};
   var SV=SMPOPT.saved[key]||null,S=SMPOPT.sel[key]||SV||{},ty=S.t||A.def||'CE',
     busiest=function(){var b=null,bv=0;m.strikes.forEach(function(k){var v=vol(ty,k);if(v>bv){bv=v;b=k}});return b},
-    sk=S['k'+ty]||S.k,st=sk&&m.strikes.indexOf(sk)>-1?sk:(A.mkt==='MCX'&&vol(ty,m.atm)<100&&busiest())||(m.strikes.indexOf(m.atm)>-1?m.atm:m.strikes[Math.floor(m.strikes.length/2)]),c=D.c[key+'|'+ty+'|'+st];
+    sk=S['k'+ty]||S.k,st=sk&&m.strikes.indexOf(sk)>-1?sk:(A.mkt==='MCX'&&vol(ty,m.atm)<100&&busiest())||(m.strikes.indexOf(m.atm)>-1?m.atm:m.strikes[Math.floor(m.strikes.length/2)]),c=optDedup(D.c[key+'|'+ty+'|'+st]);
   SMPOPT.sel[key]=Object.assign({},S,{k:st,t:ty});var svk=SV&&(SV['k'+ty]||SV.k),miss=svk&&m.strikes.indexOf(svk)<0,isSv=SV&&svk===st&&(SV['k'+ty]||SV.t===ty);
   var fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})},
     opts=m.strikes.map(function(k){var v=A.mkt==='MCX'?vol(ty,k):null;return '<option value="'+k+'"'+(k===st?' selected':'')+'>'+fm(k)+(k===m.atm?' (ATM)':'')+(v!=null?' · '+v.toLocaleString('en-IN')+' traded':'')+'</option>'}).join(''),
@@ -233,6 +234,29 @@ window.SMPlvTrades=function(c,L,live){var T=[],cur=null,n=c.t.length,last=live?n
       continue}
     if(i>=last||t<'09:15'||t>'14:45'||T.length>=3)continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<kinds.length;j++){var K=kinds[j],lv0=L[K[0]];if(pc<=lv0&&cl>lv0){cur={type:K[1],lvl:K[0],t:t,entry:cl,stop:L[K[2]],stop0:L[K[2]],tg:K[3],k:0,hit:[],path:[[t,L[K[2]]]]};break}}}
+  if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
+
+/* SMPS: AK-style paper trades (user, 19 Dec 2026), from the option's 3-minute candles and its levels.
+   Entry the moment the price trades 0.5 above a line it was below (previous close under the line), filled at line + 0.5:
+     BUY       above SMP (SML):      stop A - 0.25;      exit when a candle closes below the previous candle's low
+     BT1       above T1:             stop T1 - 3;        same exit
+     GRAY BUY  above Short SL:       stop B + 1.5;       target BL Up (A + 0.146 R)
+     REV-BUY   above DSMP (DSML):    stop DSMP - 13;     target B + 0.5
+   One trade at a time per strike, re-entries allowed, entries 9:15 to 3:00, anything open closed at 3:15.
+   A candle that touches the stop is a stop (also in the entry candle when it closes below the entry). */
+window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SMP||n<2)return T;
+  var K=[['T1','BT1',function(){return L.T1-3},null],['SMP','BUY',function(){return L.A-0.25},null],['SSL','GRAY BUY',function(){return L.B+1.5},'BLU'],['DSMP','REV-BUY',function(){return L.DSMP-13},'B']];
+  var tgtOf=function(k){return k==='B'?L.B+0.5:L[k]};
+  for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
+    if(cur){var g=cur;if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop';T.push(g);cur=null}
+      else if(g.tg&&h>=tgtOf(g.tg)){g.exit=tgtOf(g.tg);g.xt=t;g.why='Target '+(g.tg==='BLU'?'BL Up':'B');T.push(g);cur=null}
+      else if(!g.tg&&cl<c.l[i-1]){g.exit=cl;g.xt=t;g.why='Closed below the last candle';T.push(g);cur=null}
+      else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}
+      if(cur||T.length&&T[T.length-1].xt===t)continue}
+    if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
+    for(var j=0;j<K.length;j++){var lv=L[K[j][0]],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:K[j][1],t:t,entry:Math.round(en*100)/100,stop:Math.round(K[j][2]()*100)/100,tg:K[j][3]};
+        if(g2.tg&&h>=tgtOf(g2.tg)&&cl>=tgtOf(g2.tg)){g2.exit=tgtOf(g2.tg);g2.xt=t;g2.why='Target';T.push(g2)}
+        else if(l<=g2.stop&&cl<g2.entry){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 window.SMPlvl=function(A,B){var R=A-B,r=function(v){return Math.round(v*100)/100},o={A:A,B:B,LSL:r(A-.236*R),SSL:r(B+.236*R)};
   [['BLU',.146],['SMP',.236],['T1',.876],['T2',1.46],['T3',2.19],['T3A',2.36],['T4',2.774],['T5',3.54],['T6',4.484]].forEach(function(x){o[x[0]]=r(A+x[1]*R)});
