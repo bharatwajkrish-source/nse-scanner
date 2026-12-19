@@ -310,6 +310,22 @@ window.SMPstratReport=function(Dx,ttl){var D=Dx||(window.SMPOPT&&SMPOPT.d);if(!D
     +rows.map(function(r){return '<tr style="border-top:1px solid #eee"><td>'+r.nm+'</td><td style="text-align:right">'+r.na+'</td>'+cl(r.a)+'<td style="text-align:right">'+r.nb+'</td>'+cl(r.b)+'<td style="text-align:right">'+(r.k==null?'-':r.nk)+'</td>'+cl(r.k)+'</tr>'}).join('')
     +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total (₹, 1 lot each)</td><td></td>'+rs(T.smp)+'<td></td>'+rs(T.smps)+'<td></td>'+rs(T.ks)+'</tr></table>'
     +'<div class="mut" style="font-size:11px;margin-top:3px">SMP = our level rules · SMPS = entries the moment the price crosses a line, using the app\'s A / B · SMPS-KS = SMPS with the A / B you typed on the option chart (only strikes where you set them). Worked out from the option charts\' candles; nothing is ordered.</div></details>'};
+
+/* Table -> CSV / Excel download (every table that has a Share image button). Cell text keeps its small notes after " · ".
+   Numbers such as +12.28, ₹3,307 or −₹878 become real numbers in Excel; the file name comes from the table's title. */
+window.SMPtblRows=function(t){var out=[];[].forEach.call(t.rows,function(r){var row=[];[].forEach.call(r.cells,function(c){
+    var parts=[];[].forEach.call(c.childNodes,function(n){if(n.nodeType===1&&/^(BUTTON|SELECT|INPUT|SVG|SCRIPT|STYLE)$/i.test(n.tagName))return;var x=(n.textContent||'').replace(/\s+/g,' ').trim();if(x)parts.push(x)});
+    var v=parts.join(' · ');row.push(v);for(var k=1;k<(c.colSpan||1);k++)row.push('')});out.push(row)});return out};
+window.SMPtblName=function(t){var n=(t.dataset&&t.dataset.shareTitle)||(t.closest('.card')&&(t.closest('.card').querySelector('h1,h2,h3,h4')||{}).textContent)||document.title||'table';
+  return n.replace(/[^A-Za-z0-9 ._-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'table'};
+window.SMPtblDownload=function(t,kind,btn){var rows=SMPtblRows(t),name=SMPtblName(t),save=function(blob,ext){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'.'+ext;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)};
+  if(kind==='csv'){var q=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};save(new Blob(['\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n')],{type:'text/csv;charset=utf-8'}),'csv');return}
+  var num=function(v){var x=String(v).replace(/\u2212/g,'-').replace(/₹|,|\s/g,'');return /^[+-]?\d+(\.\d+)?$/.test(x)?parseFloat(x):v};
+  var go=function(){var X=window.XLSX,ws=X.utils.aoa_to_sheet(rows.map(function(r,i){return i?r.map(num):r})),wb=X.utils.book_new();
+    ws['!cols']=rows[0].map(function(_,j){return {wch:Math.min(40,Math.max.apply(null,rows.map(function(r){return String(r[j]||'').length}))+2)}});X.utils.book_append_sheet(wb,ws,'Report');
+    save(new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'xlsx');if(btn)btn.textContent='⬇ Excel'};
+  if(window.XLSX){go();return}if(btn)btn.textContent='⬇ Excel…';var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=go;
+  sc.onerror=function(){if(btn)btn.textContent='⬇ Excel';var q=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};save(new Blob(['\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n')],{type:'text/csv;charset=utf-8'}),'csv')};document.head.appendChild(sc)};
 window.SMPlvl=function(A,B){var R=A-B,r=function(v){return Math.round(v*100)/100},o={A:A,B:B,LSL:r(A-.236*R),SSL:r(B+.236*R)};
   [['BLU',.146],['SMP',.236],['T1',.876],['T2',1.46],['T3',2.19],['T3A',2.36],['T4',2.774],['T5',3.54],['T6',4.484]].forEach(function(x){o[x[0]]=r(A+x[1]*R)});
   [['BLD',.146],['DSMP',.236],['DT1',.876],['DT2',1.46],['DT3',2.19],['DT3A',2.36],['DT4',2.774],['DT5',3.54],['DT6',4.484]].forEach(function(x){o[x[0]]=r(B-x[1]*R)});return o};
@@ -554,7 +570,10 @@ window.SMPdeliver=function(png,name,title){
       if(t.closest('.smp-img'))return;
       var w=t.closest('.tw')||t,p=w.previousElementSibling,vis=t.offsetParent!==null&&t.rows.length>1;
       var has=p&&p.classList&&p.classList.contains('smp-img');
-      if(vis&&!has){var d=document.createElement('div');d.className='smp-img';var b=document.createElement('button');b.type='button';b.textContent='📷 Share image';b.onclick=function(){share(t,b)};d.appendChild(b);w.parentNode.insertBefore(d,w)}
+      if(vis&&!has){var d=document.createElement('div');d.className='smp-img';var b=document.createElement('button');b.type='button';b.textContent='📷 Share image';b.onclick=function(){share(t,b)};d.appendChild(b);
+        if(!t.closest('[data-nodl]')){var bc=document.createElement('button');bc.type='button';bc.textContent='⬇ CSV';bc.style.marginLeft='6px';bc.onclick=function(){SMPtblDownload(t,'csv')};d.appendChild(bc);
+          var bx=document.createElement('button');bx.type='button';bx.textContent='⬇ Excel';bx.style.marginLeft='6px';bx.onclick=function(){SMPtblDownload(t,'xlsx',bx)};d.appendChild(bx)}
+        w.parentNode.insertBefore(d,w)}
       else if(!vis&&has)p.remove();
     });
     [].forEach.call(document.querySelectorAll('svg[viewBox]'),function(sv){      // charts: any wide svg (not the small icons)
