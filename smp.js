@@ -179,6 +179,7 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   if(window.SMPoptStrength){var R=SMPoptStrength(c.t.map(function(t,i){return [t,c.c[i]]}),ty,A.und&&A.und(),A.expiry,A.mkt,'ob:'+key+ty+st,(A.oc5||{})[key+'|'+ty+'|'+st]);h+='<div data-sharetxt>'+SMPoptStrengthHtml(R,ty,false,A.undName)+'</div>'}
   var SW=(D.lv||{})[key+'|'+ty+'|'+st],swx=(D.sw||{})[key],swl=[],MAN=null;
   try{MAN=(JSON.parse(localStorage.getItem('smp-ab')||'{}'))[key+'|'+ty+'|'+st+'|'+((m&&m.expiry)||'')]||null}catch(e){}
+  if(!MAN)MAN=SMPKS_DEF[key+'|'+ty+'|'+st+'|'+((m&&m.expiry)||'')+'|'+(m&&m.day||'')]||null;
   if(SW&&SW.A&&SW.B&&!SW.T6){var t0=SW;SW=SMPlvl(SW.A,SW.B);SW.tA=t0.tA;SW.tB=t0.tB;SW.d=t0.d}
   var KS=(MAN&&MAN.A>MAN.B)?SMPlvl(MAN.A,MAN.B):null;
   var abBox='<details style="margin-top:4px;font-size:12px"><summary style="cursor:pointer;color:#6d28d9">✏️ '+(KS?'Your own A / B (SMPS-KS) · change':'Set your own A / B for this strike (SMPS-KS)')+'</summary><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px">A (swing high) <input data-aba type="number" step="0.05" value="'+(MAN?MAN.A:'')+'" style="width:80px;padding:3px"> B (swing low) <input data-abb type="number" step="0.05" value="'+(MAN?MAN.B:'')+'" style="width:80px;padding:3px"><button type="button" data-absave="'+key+'|'+ty+'|'+st+'|'+((m&&m.expiry)||'')+'" style="padding:3px 10px;border-radius:8px;border:1px solid #6d28d9;background:#f3e8ff">Save</button>'+(MAN?'<button type="button" data-abclr="'+key+'|'+ty+'|'+st+'|'+((m&&m.expiry)||'')+'" style="padding:3px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff">Use automatic</button>':'')+'<span class="mut">Saved on this device for this strike and expiry.</span></div></details>';
@@ -273,11 +274,13 @@ window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SM
         if(g2.tg&&h>=tgtOf(g2.tg)&&cl>=tgtOf(g2.tg)){g2.exit=tgtOf(g2.tg);g2.xt=t;g2.why='Target';T.push(g2)}
         else if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
+/* Built-in SMPS-KS A / B (from the user's AK chart) for days already checked; a value typed on the chart wins */
+window.SMPKS_DEF={'NIFTY|CE|25500|22-12-2026|2026-12-18':{A:279,B:227.25}};
 window.SMPstratReport=function(){var D=window.SMPOPT&&SMPOPT.d;if(!D||!D.c||!D.lv)return '';var MAN={};try{MAN=JSON.parse(localStorage.getItem('smp-ab')||'{}')}catch(e){}
   var fm=function(v){return (v>=0?'+':'')+Number(v).toFixed(2)},rows=[],T={smp:0,smps:0,ks:0},td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
   ['NIFTY','SENSEX'].forEach(function(key){var m=(D.meta||{})[key];if(!m)return;var live=!(m.day&&m.day<td),lot=SMPLOT[key]||1;
     Object.keys(D.c).filter(function(k){return k.indexOf(key+'|')===0}).sort().forEach(function(k){var L0=D.lv[k];if(!L0||!L0.A)return;var L=SMPlvl(L0.A,L0.B),p=k.split('|'),c=optDedup(D.c[k]),c5=optDedup((D.c5||{})[k]);
-      var a=SMPlvTrades(c,L,live),b=SMPSTrades(c5&&c5.t&&c5.t.length>1?c5:c,L,live),mn=MAN[k+'|'+(m.expiry||'')],kt=null;
+      var a=SMPlvTrades(c,L,live),b=SMPSTrades(c5&&c5.t&&c5.t.length>1?c5:c,L,live),mn=MAN[k+'|'+(m.expiry||'')]||SMPKS_DEF[k+'|'+(m.expiry||'')+'|'+(m.day||'')],kt=null;
       if(mn&&mn.A>mn.B)kt=SMPSTrades(c5&&c5.t&&c5.t.length>1?c5:c,SMPlvl(mn.A,mn.B),live);
       var sum=function(X){return X.reduce(function(s,g){return s+((g.open?g.now:g.exit)-g.entry)},0)};if(!a.length&&!b.length&&!(kt&&kt.length))return;
       var r={nm:(key==='NIFTY'?'Nifty':'Sensex')+' '+p[2]+' '+p[1],lot:lot,a:sum(a),na:a.length,b:sum(b),nb:b.length,k:kt?sum(kt):null,nk:kt?kt.length:0};T.smp+=r.a*lot;T.smps+=r.b*lot;if(kt)T.ks+=r.k*lot;rows.push(r)})});
