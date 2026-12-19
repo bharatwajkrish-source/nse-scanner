@@ -275,7 +275,7 @@ window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SM
         else if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 /* Built-in SMPS-KS A / B (from the user's AK chart) for days already checked; a value typed on the chart wins */
-window.SMPKS_DEF={'NIFTY|CE|25500|22-12-2026|2026-12-18':{A:279,B:227.25},'NIFTY|CE|25300|22-12-2026|2026-12-18':{A:441.9,B:375.8}};
+window.SMPKS_DEF={'NIFTY|CE|25500|22-12-2026|2026-12-18':{A:279,B:227.25},'NIFTY|CE|25300|22-12-2026|2026-12-18':{A:441.9,B:375.8},'NIFTY|PE|26200|22-12-2026|2026-12-18':{A:597.3,B:542.1}};
 window.SMPHIST='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/history/optdays/';window.SMPHC={};
 window.SMPhistGet=function(day){if(SMPHC[day])return Promise.resolve(SMPHC[day]);return fetch(SMPHIST+day+'.json').then(function(r){return r.ok?r.json():null}).then(function(j){if(j)SMPHC[day]=j;return j})};
 window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)return;var sel=window.SMPSEL||'live';
