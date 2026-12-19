@@ -251,7 +251,8 @@ window.SMPlvTrades=function(c,L,live){var T=[],cur=null,n=c.t.length,last=live?n
      GRAY BUY  above Short SL:       stop B + 1.5;       target BL Up (A + 0.146 R)
      REV-BUY   above DSMP (DSML):    stop DSMP - 13;     target B + 0.5
    One trade at a time per strike, re-entries allowed, entries 9:15 to 3:00, anything open closed at 3:15.
-   A candle that touches the stop is a stop (also in the entry candle when it closes below the entry). */
+   A candle that touches the stop is a stop; in the entry candle itself only when it CLOSES at or below the stop, because the price
+   came up from below the line, so that candle's low was most likely made before the entry (19 Dec 2026). */
 window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SMP||n<2)return T;
   var K=[['T1','BT1',function(){return L.T1-3},null],['SMP','BUY',function(){return L.A-0.25},null],['SSL','GRAY BUY',function(){return L.B+1.5},'BLU'],['DSMP','REV-BUY',function(){return L.DSMP-13},'B']];
   var tgtOf=function(k){return k==='B'?L.B+0.5:L[k]};
@@ -264,7 +265,7 @@ window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SM
     if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<K.length;j++){var lv=L[K[j][0]],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:K[j][1],t:t,entry:Math.round(en*100)/100,stop:Math.round(K[j][2]()*100)/100,tg:K[j][3]};
         if(g2.tg&&h>=tgtOf(g2.tg)&&cl>=tgtOf(g2.tg)){g2.exit=tgtOf(g2.tg);g2.xt=t;g2.why='Target';T.push(g2)}
-        else if(l<=g2.stop&&cl<g2.entry){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
+        else if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 window.SMPlvl=function(A,B){var R=A-B,r=function(v){return Math.round(v*100)/100},o={A:A,B:B,LSL:r(A-.236*R),SSL:r(B+.236*R)};
   [['BLU',.146],['SMP',.236],['T1',.876],['T2',1.46],['T3',2.19],['T3A',2.36],['T4',2.774],['T5',3.54],['T6',4.484]].forEach(function(x){o[x[0]]=r(A+x[1]*R)});
