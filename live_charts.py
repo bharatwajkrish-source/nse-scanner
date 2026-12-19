@@ -112,8 +112,8 @@ def opt_pack(c, t):
 
 
 SW_FROM = {"NSE": "13:00", "MCX": "17:00"}    # A / B are looked for in the previous day's last part (user: A 14:30, B 15:00 on 17 Dec)
-SW_PIV = 3         # a swing high / low on 5-minute candles must stand above / below 3 candles (15 minutes) on each side
-# Levels from A (swing high) and B (swing low), R = A - B: matched to the user's AK chart on 18 Dec 2026 (A 279, B 227.25 -> SML 291.21,
+SW_PIV = 3         # a Peak / Base on 5-minute candles must stand above / below 3 candles (15 minutes) on each side
+# Levels from A (Peak) and B (Base), R = A - B: matched to the user's AK chart on 18 Dec 2026 (A 279, B 227.25 -> SML 291.21,
 # DSML 215.04, T1 324.33 ... T6 511.05, DT1 181.92 ... DT4 83.7). Up levels = A + k x R, down levels = B - k x R.
 LV_UP = {"BLU": 0.146, "SMP": 0.236, "T1": 0.876, "T2": 1.46, "T3": 2.19, "T3A": 2.36, "T4": 2.774, "T5": 3.54, "T6": 4.484}
 LV_DN = {"BLD": 0.146, "DSMP": 0.236, "DT1": 0.876, "DT2": 1.46, "DT3": 2.19, "DT3A": 2.36, "DT4": 2.774, "DT5": 3.54, "DT6": 4.484}
@@ -144,7 +144,7 @@ def prev_candles(sym, hdr, now, res="3"):
 
 
 def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
-    """For every option series, on its OWN previous-day 5-minute chart: A = the highest swing high from SW_FROM, B = the lowest swing
+    """For every option series, on its OWN previous-day 5-minute chart: A = the highest Peak from SW_FROM, B = the lowest swing
     low from SW_FROM (a swing = a pivot with SW_PIV candles on each side, or the last candle's extreme if it never got one).
     SMP = A, DSMP = B, T1..T5 = A + k x (A - B). Computed once a day; new strikes are added as they appear. und_sym is unused (kept for calls)."""
     day = now.strftime("%Y-%m-%d")
@@ -171,7 +171,7 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
                 lv[name] = None
                 continue
             ia = max(hs, key=lambda i: h_[i])
-            after = [i for i in range(ia + 1, n)]                 # B = the swing low that FOLLOWED the high (user: A 14:30, B 15:00)
+            after = [i for i in range(ia + 1, n)]                 # B = the Base that FOLLOWED the high (user: A 14:30, B 15:00)
             ib = min(after, key=lambda i: l_[i]) if after else min(ls, key=lambda i: l_[i])
             A, B = h_[ia], l_[ib]
             R = A - B
