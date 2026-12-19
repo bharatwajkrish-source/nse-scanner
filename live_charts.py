@@ -271,6 +271,28 @@ def smp_alerts(out, now):
                         % (fm(p), tc, fm(L["DT1"]), fm(L["DSMP"]), fm(L["SMP"]), fm(L["T1"]), fm(L["T2"]), fm(L["T3"])))
 
 
+def c5_refresh(out, key, series, hdr, now, last=False):
+    """5-minute candles of each option series (for SMPS, the AK-style trades), fetched again only after a new 5-minute candle
+    has completed (or once, for a closed day). series: [(name, fyers symbol)]."""
+    c5, at = out.setdefault("c5", {}), out.setdefault("c5at", {})
+    stamp = now.strftime("%Y-%m-%d ") + "%02d:%02d" % (now.hour, now.minute - now.minute % 5)
+    if at.get(key) == stamp or (last and at.get(key, "").startswith("last")):
+        return
+    new = {}
+    for name, sym in series:
+        try:
+            x = opt_candles(sym, hdr, now, "5", last=last)
+            if x:
+                new[name] = x
+        except Exception as e:
+            print("WARNING: 5-minute candles", name, type(e).__name__)
+    if new:
+        for k0 in [k0 for k0 in c5 if k0.startswith(key + "|")]:
+            del c5[k0]
+        c5.update(new)
+        at[key] = ("last " if last else "") + stamp
+
+
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
     Puts (nearest expiry); MCX Gold and Silver, 10 strikes on their own strike grid. Refreshed with the live charts (about every minute)."""
@@ -282,6 +304,7 @@ def option_charts(path, app_id, token, now, items):
         # so yesterday's option chart stays on screen before the open and over the weekend (19 Dec 2026)
         out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
         out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
+        out["c5"], out["c5at"] = old.get("c5") or {}, old.get("c5at") or {}
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
             out["smpal"] = old.get("smpal") or {}
         for k0, m0 in out["meta"].items():
@@ -291,10 +314,11 @@ def option_charts(path, app_id, token, now, items):
     hm = now.strftime("%H:%M")
     nse_open = now.weekday() < 5 and "09:10" <= hm <= "15:40"
     mcx_open = now.weekday() < 5 and "08:55" <= hm <= "23:59"
-    nse_fill = (not nse_open) and any(k not in out["meta"] for k in O.INDICES)     # no chart at all (e.g. lost): fill from the last trading day
+    has5 = lambda k: any(x.startswith(k + "|") for x in (out.get("c5") or {}))
+    nse_fill = (not nse_open) and any(k not in out["meta"] or not has5(k) for k in O.INDICES)     # no chart (or no 5-minute candles): fill from the last trading day
     if nse_open or nse_fill:
         for key, cfg in O.INDICES.items():
-            if nse_fill and key in out["meta"]:
+            if nse_fill and key in out["meta"] and has5(key):
                 continue
             try:
                 rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=20)
@@ -324,6 +348,7 @@ def option_charts(path, app_id, token, now, items):
                     from datetime import datetime as _dt
                     ref = _dt.fromisoformat(out["meta"][key]["day"] + "T15:30:00").replace(tzinfo=now.tzinfo)
                 swing_levels(out, key, cfg["fy_index"], [(f"{key}|{t}|{k}", sym[(t, k)]) for k in strikes for t in ("CE", "PE") if (t, k) in sym], hdr, ref)
+                c5_refresh(out, key, [(f"{key}|{t}|{k}", sym[(t, k)]) for k in strikes for t in ("CE", "PE") if (t, k) in sym], hdr, now, last=nse_fill)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     if mcx_open:
@@ -356,6 +381,7 @@ def option_charts(path, app_id, token, now, items):
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry"), "day": now.strftime("%Y-%m-%d")}
                 if o.get("fut"):
                     swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now, "MCX")
+                c5_refresh(out, key, [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     try:
