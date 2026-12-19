@@ -32,6 +32,8 @@ jobs:
           git config user.name "scanner-bot"
           git config user.email "bot@users.noreply.github.com"
           . .github/scripts/data.sh
+          # start from the last option charts on the "live" branch, so a restart (every 5.5 hours) keeps the charts of a closed market
+          git fetch -q origin live 2>/dev/null && git show origin/live:optlive.json > /tmp/optlive.json 2>/dev/null || rm -f /tmp/optlive.json
 
           run_once() {
             # the contract list comes from the latest commodities.json on the "data" branch (falls back to main's copy)

@@ -257,10 +257,14 @@ def option_charts(path, app_id, token, now, items):
     out = {"asof": now.isoformat(timespec="seconds"), "meta": {}, "c": {}}
     try:      # keep the last charts of a market that is closed now (e.g. Nifty / Sensex in the evening)
         old = json.load(open(path))
+        # always keep the last charts (and their levels) of each market until that market's first refresh of the new day,
+        # so yesterday's option chart stays on screen before the open and over the weekend (19 Dec 2026)
+        out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
+        out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
-            out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
-            out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
             out["smpal"] = old.get("smpal") or {}
+        for k0, m0 in out["meta"].items():
+            m0.setdefault("day", str(old.get("asof", ""))[:10])
     except Exception:
         pass
     hm = now.strftime("%H:%M")
@@ -270,23 +274,26 @@ def option_charts(path, app_id, token, now, items):
         for key, cfg in O.INDICES.items():
             try:
                 rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=20)
-                for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
-                    del out["c"][k0]
                 spot = O.fy_quotes([cfg["fy_index"]], app_id, token).get(cfg["fy_index"], {}).get("lp")
                 if not rows or not spot:
                     continue
                 atm = int(round(float(spot) / 100.0) * 100)
                 strikes = [atm + 100 * i for i in range(-7, 8)]      # 15 strikes: ATM and 7 on each side (16 Dec 2026)
                 sym = {(r["type"], int(r["strike"])): r["symbol"] for r in rows if r.get("symbol")}
-                got = []
+                got, newc = [], {}
                 for k in strikes:
                     for t in ("CE", "PE"):
                         if (t, k) in sym:
                             cd3 = opt_candles(sym[(t, k)], hdr, now)
                             if cd3:
-                                out["c"][f"{key}|{t}|{k}"] = cd3
+                                newc[f"{key}|{t}|{k}"] = cd3
                                 got.append(k)
-                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None}
+                if not newc:
+                    continue          # nothing for today yet (before the open): keep the last day's charts on screen
+                for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
+                    del out["c"][k0]
+                out["c"].update(newc)
+                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None, "day": now.strftime("%Y-%m-%d")}
                 swing_levels(out, key, cfg["fy_index"], [(f"{key}|{t}|{k}", sym[(t, k)]) for k in strikes for t in ("CE", "PE") if (t, k) in sym], hdr, now)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
@@ -303,18 +310,21 @@ def option_charts(path, app_id, token, now, items):
                 if not (r0 and r0.get("symbol") and grid and ref):
                     continue
                 pre = r0["symbol"][: -len(str(int(r0["strike"]))) - 2]          # e.g. MCX:GOLD26DEC
-                for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
-                    del out["c"][k0]
                 atm = int(round(float(ref) / grid) * grid)
                 strikes = [atm + int(grid) * i for i in range(-5, 5)]
-                got = []
+                got, newc = [], {}
                 for k in strikes:
                     for t in ("CE", "PE"):
                         cd3 = opt_candles(f"{pre}{k}{t}", hdr, now)
                         if cd3:
-                            out["c"][f"{key}|{t}|{k}"] = cd3
+                            newc[f"{key}|{t}|{k}"] = cd3
                             got.append(k)
-                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry")}
+                if not newc:
+                    continue
+                for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
+                    del out["c"][k0]
+                out["c"].update(newc)
+                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry"), "day": now.strftime("%Y-%m-%d")}
                 if o.get("fut"):
                     swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now, "MCX")
             except Exception as e:

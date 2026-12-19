@@ -190,9 +190,14 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
     Ts.forEach(function(t){swl.push({y:SW[t],n:t,col:'#0e7490'})})}
   if(!SW||!SW.SMP)h+=abBox;
   var lv=swl.concat([{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}]);
+  try{var td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});if(m.day&&m.day<td)h='<div style="margin:2px 0 4px;padding:4px 8px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700">Market closed · showing the last trading day, '+m.day+'</div>'+h}catch(e){}
   var rk=[],rtx=[],SD=window.SCAND,TR=SD&&((SD.track4||{})[key]||(SD.otrack4||{})[key]),day=(c.d||(D.asof||'').slice(0,10)),nIn=0;
   (TR||[]).forEach(function(t){if(t.side!==ty||(day&&t.date&&t.date!==day))return;(t.legs||[]).forEach(function(g){if(+g.strike!==+st)return;nIn++;
-    rk.push({t:t.time,k:'buy',l:'in '+t.time+' · '+fm(g.entry)});rtx.push(t.time+' in '+fm(g.entry)+((g.exit_at||g.stop_at)&&g.exit_price!=null?' → '+(g.exit_at||g.stop_at)+' out '+fm(g.exit_price)+' ('+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)+' pts, '+(g.status||'')+')':' → still open, now '+fm(g.now)));var xt=g.exit_at||g.stop_at;if(xt&&g.exit_price!=null)rk.push({t:xt,k:'sell',l:'out '+xt+' · '+fm(g.exit_price)+' '+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)})})});
+    rk.push({t:t.time,k:'buy',l:'in '+t.time+' · '+fm(g.entry)});var stp=[[t.time,g.stop]],tbk=g.tb||0,risk=Math.abs(g.entry-g.stop),ie0=(function(){for(var q=0;q<c.t.length;q++)if(c.t[q]>=t.time)return q;return c.t.length})(),xt0=g.exit_at||g.stop_at,kmax=0;
+    if(g.be_hit&&risk){for(var q=Math.max(0,ie0);q<c.t.length;q++){if(xt0&&c.t[q]>xt0)break;if(c.h[q]>=g.entry+risk*0.5){stp.push([c.t[q],g.entry]);break}}}
+    [1,2,3,4,5].forEach(function(k){var at=g['t'+k+'_at'];if(at&&g['t'+k]!=null){stp.push([at,tbk?g['t'+k]-tbk:(k===1?g.entry:g['t'+(k-1)])]);kmax=k}});
+    stp.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});var last=stp[stp.length-1][1];
+    rk.push({k:'path',pts:stp,end:xt0||c.t[c.t.length-1],l:'SL '+fm(last)});rtx.push(t.time+' in '+fm(g.entry)+((g.exit_at||g.stop_at)&&g.exit_price!=null?' → '+(g.exit_at||g.stop_at)+' out '+fm(g.exit_price)+' ('+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)+' pts, '+(g.status||'')+')':' → still open, now '+fm(g.now)));var xt=g.exit_at||g.stop_at;if(xt&&g.exit_price!=null)rk.push({t:xt,k:'sell',l:'out '+xt+' · '+fm(g.exit_price)+' '+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)})})});
   if(nIn)h+='<div class="mut" style="font-size:12px" data-sharetxt>▲ / ▼ Renko 3-bricks (experimental) paper trade'+(nIn>1?'s':'')+' on this strike: '+rtx.join(' · ')+'</div>';
   return h+SMPchart(c,lv,rk,'opt:'+key+ty+st)}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-absave],[data-abclr]');if(!b)return;var k=b.dataset.absave||b.dataset.abclr,M={};try{M=JSON.parse(localStorage.getItem('smp-ab')||'{}')}catch(x){}
@@ -223,6 +228,12 @@ window.SMPchartRaw=function(c,lv,marks,ud){if(!c||!c.t||!c.t.length)return'';
   // lines the user drew: purple, dotted; horizontal at a price, vertical at a candle time
   if(ud){(ud.h||[]).forEach(function(hv){var v=typeof hv==='object'?hv.v:hv,ht=typeof hv==='object'&&hv.t?' · '+hv.t:'';if(v<lo||v>hi)return;var y=Y(v);s+='<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+y+'" y2="'+y+'" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="2 3"/><text x="'+(ML+4)+'" y="'+(y-4)+'" font-size="'+FS+'" font-weight="700" fill="#7c3aed" stroke="#fff" stroke-width="3" paint-order="stroke">✎ '+fm(v)+ht+'</text>'});
     (ud.v||[]).forEach(function(tm){var i=c.t.indexOf(tm);if(i<0)return;var x=ML+i*pw+pw/2;s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="2 3"/><text x="'+(x+3)+'" y="'+(MT+FS)+'" font-size="'+FS+'" font-weight="700" fill="#7c3aed" stroke="#fff" stroke-width="3" paint-order="stroke">✎ '+tm+'</text><rect x="'+(x-FS*1.7)+'" y="'+(Hh-MB+2)+'" width="'+(FS*3.4)+'" height="'+(FS*1.35)+'" rx="3" fill="#7c3aed"/><text x="'+x+'" y="'+(Hh-MB+2+FS*1.02)+'" font-size="'+(FS-1)+'" text-anchor="middle" fill="#fff" font-weight="700">'+tm+'</text>'})}
+  // stop-loss paths (k:'path'): a red step line that follows a trade's stop as it trails up, from entry to exit
+  (marks||[]).forEach(function(m){if(m.k!=='path'||!m.pts||m.pts.length<1)return;var d='',lx=null,ly=null,cl=function(v){return Math.max(MT,Math.min(Hh-MB,v))};
+    m.pts.forEach(function(p,j){var i=SMPmarkIdx(c.t,p[0]);if(i<0)return;var x=ML+i*pw+pw/2,y=cl(Y(p[1]));d+=(d?' H'+x.toFixed(1)+' V'+y.toFixed(1):'M'+x.toFixed(1)+' '+y.toFixed(1));lx=x;ly=y});
+    if(d){var ie=SMPmarkIdx(c.t,m.end);var xe=ie<0?lx:ML+ie*pw+pw/2;d+=' H'+xe.toFixed(1);s+='<path d="'+d+'" fill="none" stroke="#dc2626" stroke-width="2"/>';
+      if(m.l)s+='<text x="'+(xe+3)+'" y="'+(ly+FS*0.35)+'" font-size="'+(FS-1)+'" font-weight="700" fill="#dc2626" stroke="#fff" stroke-width="3" paint-order="stroke">'+m.l+'</text>'}});
+  marks=(marks||[]).filter(function(m){return m.k!=='path'});
   // trade symbols: yellow ▲ buy / call, red ▼ sell / put, purple ◆ exit, each with its words beside it
   var mi=[];(marks||[]).forEach(function(m){var i=SMPmarkIdx(c.t,m.t);if(i<0)return;var x=ML+i*pw+pw/2;mi.push({x:x,y:m.k==='buy'?Y(c.l[i]):m.k==='sell'?Y(c.h[i]):Y(c.c[i]),k:m.k,l:m.l||''})});
   s+=SMPmarkSvg(mi,FS,2,W-MR-2,MT,Hh-MB);
