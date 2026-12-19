@@ -296,16 +296,25 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
       used.forEach(function(j){var dy=(j.meta.NIFTY||j.meta.SENSEX||{}).day||'';dayN[dy]=1;SMPstratReport(j);(window.SMPREPROWS||[]).forEach(function(r){var g=agg[r.idx];if(!g)return;var kk=r.typ+'|'+r.strike,o=g[kk]=g[kk]||{strike:r.strike,typ:r.typ,lot:r.lot,na:0,a:0,nb:0,b:0,nk:0,k:0,hask:false};o.na+=r.na;o.a+=r.a*r.lot;o.nb+=r.nb;o.b+=r.b*r.lot;if(r.k!=null){o.nk+=r.nk;o.k+=r.k*r.lot;o.hask=true}})});
       var ndays=Object.keys(dayN).length;
       var rs=function(v){return '<td style="text-align:right;font-weight:700;color:'+(v>=0?'#067a46':'#b03a2e')+'">'+(v>=0?'+':'−')+'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN')+'</td>'};
-      var tbl=function(idx,nm){var g=agg[idx],ks=Object.keys(g);if(!ks.length)return '';
+      var allStrk={};Object.keys(agg).forEach(function(ix){Object.keys(agg[ix]).forEach(function(k){allStrk[k]=1})});
+      var strkOpts=Object.keys(allStrk).sort(function(a,b){var A=a.split('|'),B=b.split('|');return A[0]!==B[0]?(A[0]==='CE'?-1:1):(+A[1]-+B[1])});
+      var tbl=function(idx,nm,fS){var g=agg[idx],ks=Object.keys(g).filter(function(k){return fS==='ALL'||k===fS});if(!ks.length)return '';
         ks.sort(function(a,b){var A=g[a],B=g[b];return A.typ!==B.typ?(A.typ==='CE'?-1:1):A.strike-B.strike});
         var T={a:0,b:0,k:0};ks.forEach(function(k){T.a+=g[k].a;T.b+=g[k].b;T.k+=g[k].k});
         return '<div style="font-weight:700;margin:8px 0 2px">'+nm+' · '+label+' ('+ndays+' day'+(ndays>1?'s':'')+')</div>'
           +'<table data-share-title="'+nm+' · SMP strategies · '+label+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">Strike</th><th>SMP</th><th>SMP ₹</th><th>SMPS</th><th>SMPS ₹</th><th>KS</th><th>KS ₹</th></tr>'
           +ks.map(function(k){var o=g[k];return '<tr style="border-top:1px solid #eee"><td>'+o.strike+' '+o.typ+'</td><td style="text-align:right">'+o.na+'</td>'+rs(o.a)+'<td style="text-align:right">'+o.nb+'</td>'+rs(o.b)+'<td style="text-align:right">'+(o.hask?o.nk:'-')+'</td>'+(o.hask?rs(o.k):'<td class="mut" style="text-align:right">-</td>')+'</tr>'}).join('')
           +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total</td><td></td>'+rs(T.a)+'<td></td>'+rs(T.b)+'<td></td>'+rs(T.k)+'</table>'};
-      el.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 4px"><b>SMP strategies · '+label+'</b><button type="button" id="smprb" style="padding:4px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff">◀ Back</button></div>'
-        +(used.length?tbl('NIFTY','Nifty')+tbl('SENSEX','Sensex')+'<div class="mut" style="font-size:11px;margin-top:4px">₹ = 1 lot per strike, summed over '+ndays+' day'+(ndays>1?'s':'')+'. Sorted by strike, Calls then Puts. KS = SMPS-KS (only strikes where A/B is set).</div>':'<div class="mut">No saved days in this range yet.</div>');
-      var bb=document.getElementById('smprb');if(bb)bb.onclick=function(){SMPstratPanel()}})};
+      var render=function(){var fI=(document.getElementById('pfidx')||{}).value||'ALL',fS=(document.getElementById('pfstk')||{}).value||'ALL';
+        var ixs=fI==='ALL'?['NIFTY','SENSEX']:[fI];
+        var body=ixs.map(function(ix){return tbl(ix,ix==='NIFTY'?'Nifty':'Sensex',fS)}).join('')||'<div class="mut">No trades for this filter.</div>';
+        document.getElementById('pfbody').innerHTML=body};
+      var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
+      el.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px"><b>SMP strategies · '+label+'</b><button type="button" id="smprb" style="padding:4px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff">◀ Back</button></div>'
+        +(used.length?'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px">Index '+sel('pfidx','ALL',[['ALL','All'],['NIFTY','Nifty'],['SENSEX','Sensex']])+' Strike '+sel('pfstk','ALL',[['ALL','All strikes']].concat(strkOpts.map(function(k){var a=k.split('|');return [k,a[1]+' '+a[0]]})))+'</div><div id="pfbody"></div><div class="mut" style="font-size:11px;margin-top:4px">₹ = 1 lot per strike, summed over '+ndays+' day'+(ndays>1?'s':'')+'. KS = SMPS-KS (only strikes where A/B is set).</div>':'<div class="mut">No saved days in this range yet.</div>');
+      var bb=document.getElementById('smprb');if(bb)bb.onclick=function(){SMPstratPanel()};
+      var fi=document.getElementById('pfidx'),fs=document.getElementById('pfstk');if(fi)fi.onchange=render;if(fs)fs.onchange=render;
+      if(used.length)render()})};
   var atm=function(days){
     var render=function(D2,ttl){if(!D2||!D2.meta){el.innerHTML=bar()+'<div class="mut">No data for that day.</div>';bind(days);return}
       var keys=[];['NIFTY','SENSEX'].forEach(function(key){var m=D2.meta[key];if(!m||!m.atm)return;var a=m.atm;[['CE',a-200,'ATM3 Call'],['CE',a-400,'ATM5 Call'],['PE',a+200,'ATM3 Put'],['PE',a+400,'ATM5 Put']].forEach(function(x){keys.push(key+'|'+x[0]+'|'+x[1])})});
