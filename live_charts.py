@@ -75,17 +75,32 @@ def main():
     print("live charts:", ", ".join(f"{k} {len(v['t'])}" for k, v in out["candles"].items()) or "none")
 
 
-def opt_candles(sym, hdr, now, res="3"):
-    """Today's 3-minute candles of one option (the last one still forming), with volume."""
+def opt_candles(sym, hdr, now, res="3", last=False):
+    """Today's 3-minute candles of one option (the last one still forming), with volume.
+    last=True: the most recent trading day's candles instead (used when the market is closed and there is no chart yet)."""
     import requests
     import pandas as pd
+    from datetime import timedelta
     j = requests.get("https://api-t1.fyers.in/data/history", headers=hdr, timeout=20, params={
         "symbol": sym, "resolution": res, "date_format": "1", "cont_flag": "1",
-        "range_from": now.strftime("%Y-%m-%d"), "range_to": now.strftime("%Y-%m-%d")}).json()
+        "range_from": (now - timedelta(days=7) if last else now).strftime("%Y-%m-%d"), "range_to": now.strftime("%Y-%m-%d")}).json()
     c = j.get("candles") or []
     if j.get("s") != "ok" or not c:
         return None
     t = pd.to_datetime([x[0] for x in c], unit="s", utc=True).tz_convert("Asia/Kolkata")
+    if last:
+        d0 = max(x.date() for x in t)
+        keep = [i for i, x in enumerate(t) if x.date() == d0]
+        c, t = [c[i] for i in keep], [t[i] for i in keep]
+        if not c:
+            return None
+        out = opt_pack(c, t)
+        out["d"] = d0.isoformat()
+        return out
+    return opt_pack(c, t)
+
+
+def opt_pack(c, t):
     return {"t": [x.strftime("%H:%M") for x in t], "o": [round(float(x[1]), 2) for x in c], "h": [round(float(x[2]), 2) for x in c],
             "l": [round(float(x[3]), 2) for x in c], "c": [round(float(x[4]), 2) for x in c], "v": [int(x[5] or 0) for x in c]}
 
@@ -270,8 +285,11 @@ def option_charts(path, app_id, token, now, items):
     hm = now.strftime("%H:%M")
     nse_open = now.weekday() < 5 and "09:10" <= hm <= "15:40"
     mcx_open = now.weekday() < 5 and "08:55" <= hm <= "23:59"
-    if nse_open:
+    nse_fill = (not nse_open) and any(k not in out["meta"] for k in O.INDICES)     # no chart at all (e.g. lost): fill from the last trading day
+    if nse_open or nse_fill:
         for key, cfg in O.INDICES.items():
+            if nse_fill and key in out["meta"]:
+                continue
             try:
                 rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=20)
                 spot = O.fy_quotes([cfg["fy_index"]], app_id, token).get(cfg["fy_index"], {}).get("lp")
@@ -284,7 +302,7 @@ def option_charts(path, app_id, token, now, items):
                 for k in strikes:
                     for t in ("CE", "PE"):
                         if (t, k) in sym:
-                            cd3 = opt_candles(sym[(t, k)], hdr, now)
+                            cd3 = opt_candles(sym[(t, k)], hdr, now, last=nse_fill)
                             if cd3:
                                 newc[f"{key}|{t}|{k}"] = cd3
                                 got.append(k)
@@ -293,8 +311,13 @@ def option_charts(path, app_id, token, now, items):
                 for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
                     del out["c"][k0]
                 out["c"].update(newc)
-                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None, "day": now.strftime("%Y-%m-%d")}
-                swing_levels(out, key, cfg["fy_index"], [(f"{key}|{t}|{k}", sym[(t, k)]) for k in strikes for t in ("CE", "PE") if (t, k) in sym], hdr, now)
+                out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None,
+                                    "day": (next(iter(newc.values())).get("d") if nse_fill else None) or now.strftime("%Y-%m-%d")}
+                ref = now
+                if nse_fill:      # the levels the filled day used come from the day before it
+                    from datetime import datetime as _dt
+                    ref = _dt.fromisoformat(out["meta"][key]["day"] + "T15:30:00").replace(tzinfo=now.tzinfo)
+                swing_levels(out, key, cfg["fy_index"], [(f"{key}|{t}|{k}", sym[(t, k)]) for k in strikes for t in ("CE", "PE") if (t, k) in sym], hdr, ref)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     if mcx_open:
