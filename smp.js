@@ -394,7 +394,7 @@ window.SMPdeliver=function(png,name,title){
   // the picture is shared and saved as JPEG (WhatsApp's usual photo format); the clipboard copy stays PNG (the only picture type browsers allow there)
   var mob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),jname=String(name).replace(/\.png$/i,'')+'.jpg';
   function toast(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font:14px system-ui,sans-serif;z-index:99999;max-width:90%;box-shadow:0 4px 16px #0005';document.body.appendChild(d);setTimeout(function(){d.remove()},4500)}
-  function jpeg(cb){try{var u=URL.createObjectURL(png),im=new Image();im.onload=function(){var W0=im.naturalWidth,H0=im.naturalHeight,k=Math.min(1,4000/Math.max(W0,H0),Math.sqrt(8e6/(W0*H0))),c=document.createElement('canvas');c.width=Math.round(W0*k);c.height=Math.round(H0*k);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(j){cb(j||png,j?jname:name)},'image/jpeg',0.92)};im.onerror=function(){cb(png,name)};im.src=u}catch(e){cb(png,name)}}
+  function jpeg(cb){try{var u=URL.createObjectURL(png),im=new Image();im.onload=function(){var W0=im.naturalWidth,H0=im.naturalHeight,k=Math.min(1,6000/Math.max(W0,H0),Math.sqrt(2.4e7/(W0*H0))),c=document.createElement('canvas');c.width=Math.round(W0*k);c.height=Math.round(H0*k);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(j){cb(j||png,j?jname:name)},'image/jpeg',0.95)};im.onerror=function(){cb(png,name)};im.src=u}catch(e){cb(png,name)}}
   function save(bl,nm){var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},2000)}
   if(mob){jpeg(function(bl,nm){var f=null;try{f=new File([bl],nm,{type:bl.type||'image/jpeg'})}catch(e){}
     if(f&&navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e&&e.name!=='AbortError'){save(bl,nm);toast('Sharing failed, so the picture was saved. Attach it in WhatsApp from your photos/downloads.')}});
@@ -480,7 +480,7 @@ window.SMPdeliver=function(png,name,title){
     var xl=null;try{if(t.dataset&&t.dataset.shareLines&&window[t.dataset.shareLines])xl=window[t.dataset.shareLines]()}catch(e){xl=null}
     xl=xl||[];var XH=xl.length?xl.length*24+14:0;
     var W=Math.ceil(sx(tr.width)),PAD=14,HEAD=50,FOOT=26,H=Math.ceil(tr.height);
-    var sc=Math.min(2,16000/(H+HEAD+FOOT+XH),16000/(W+PAD*2));
+    var sc=Math.min(3,16000/(H+HEAD+FOOT+XH),16000/(W+PAD*2));
     var cv=document.createElement('canvas');cv.width=Math.round((W+PAD*2)*sc);cv.height=Math.round((H+HEAD+FOOT+XH)*sc);
     var x=cv.getContext('2d');x.scale(sc,sc);
     var bg=bgOf(t.closest('.card')||t.parentElement),fg=getComputedStyle(document.body).color,mut='#64748b';
@@ -531,7 +531,7 @@ window.SMPdeliver=function(png,name,title){
     var o=btn.textContent;btn.textContent='Making…';
     setTimeout(function(){
       try{
-        var vb=(sv.getAttribute('viewBox')||'0 0 640 200').split(/[\s,]+/).map(Number),W=vb[2],H=vb[3],K=2,props=['stroke','stroke-width','stroke-dasharray','fill','fill-opacity','opacity','font-size','font-family','font-weight','text-anchor'];
+        var vb=(sv.getAttribute('viewBox')||'0 0 640 200').split(/[\s,]+/).map(Number),W=vb[2],H=vb[3],K=3,props=['stroke','stroke-width','stroke-dasharray','fill','fill-opacity','opacity','font-size','font-family','font-weight','text-anchor'];
         var cl=sv.cloneNode(true),a=[sv].concat([].slice.call(sv.querySelectorAll('*'))),b=[cl].concat([].slice.call(cl.querySelectorAll('*')));
         a.forEach(function(e,i){var cs=getComputedStyle(e),st='';props.forEach(function(q){var v=cs.getPropertyValue(q);if(v)st+=q+':'+v+';'});b[i].setAttribute('style',(b[i].getAttribute('style')||'')+';'+st)});
         cl.setAttribute('xmlns','http://www.w3.org/2000/svg');cl.setAttribute('width',W);cl.setAttribute('height',H);
