@@ -186,26 +186,59 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
     Ts.forEach(function(t){if(nx==null&&SW[t]>lt)nx=t});
     var zone=lt>=SW.SMP?'<b style="color:#067a46">above SMP → trending</b>'+(brk?' (broke '+fm(SW.SMP)+' at '+brk+')':'')+(nx?' · next '+nx+' '+fm(SW[nx]):' · beyond T5'):lt>=SW.DSMP?'<b style="color:#b45309">between DSMP and SMP → sideways, wait</b> for a candle to break above SMP '+fm(SW.SMP):'<b style="color:#b03a2e">below DSMP → weak, no '+(ty==='CE'?'Call':'Put')+' buy</b>'+(lt<SW.DT2?' · below DT2 '+fm(SW.DT2):lt<SW.DT1?' · below DT1 '+fm(SW.DT1)+', next DT2 '+fm(SW.DT2):' · next DT1 '+fm(SW.DT1));
     h+='<div style="margin-top:4px;font-size:13px" data-sharetxt>SMP levels: '+zone+'<br><span class="mut" style="font-size:11px">A (swing high) '+fm(SW.A)+(SW.tA?' at '+SW.tA:'')+' · B (swing low) '+fm(SW.B)+(SW.tB?' at '+SW.tB:'')+(SW.d?' on '+SW.d:'')+' · DT2 '+fm(SW.DT2)+' · DT1 '+fm(SW.DT1)+' · DSMP '+fm(SW.DSMP)+' · SMP '+fm(SW.SMP)+' · '+Ts.map(function(t){return t+' '+fm(SW[t])}).join(' · ')+' · Long SL '+fm(SW.LSL)+' · Short SL '+fm(SW.SSL)+(SW.man?' · <b>your own A / B</b>'+(SW.auto?' (automatic was A '+fm(SW.auto.A)+', B '+fm(SW.auto.B)+')':''):'')+'</span></div>'+abBox;
-    swl.push({y:SW.DT2,n:'DT2',col:'#be185d'},{y:SW.DT1,n:'DT1',col:'#be185d'},{y:SW.DSMP,n:'DSMP',col:'#b45309'},{y:SW.B,n:'B',col:'#9ca3af'},{y:SW.A,n:'A',col:'#9ca3af'},{y:SW.SMP,n:'SMP',col:'#6d28d9'});
+    swl.push({y:SW.DT2,n:'DT2',col:'#be185d'},{y:SW.DT1,n:'DT1',col:'#be185d'},{y:SW.DSMP,n:'DSMP',col:'#b45309'},{y:SW.B,n:'B',col:'#9ca3af'},{y:SW.SSL,n:'Short SL',col:'#6b7280',dot:1},{y:SW.LSL,n:'Long SL',col:'#ea580c',dot:1},{y:SW.A,n:'A',col:'#9ca3af'},{y:SW.SMP,n:'SMP',col:'#6d28d9'});
     Ts.forEach(function(t){swl.push({y:SW[t],n:t,col:'#0e7490'})})}
   if(!SW||!SW.SMP)h+=abBox;
   var lv=swl.concat([{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}]);
   try{var td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});if(m.day&&m.day<td)h='<div style="margin:2px 0 4px;padding:4px 8px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700">Market closed · showing the last trading day, '+m.day+'</div>'+h}catch(e){}
+  var MK='smp';try{MK=localStorage.getItem('smp-mk')||'smp'}catch(e){}
   var rk=[],rtx=[],SD=window.SCAND,TR=SD&&((SD.track4||{})[key]||(SD.otrack4||{})[key]),day=(c.d||(D.asof||'').slice(0,10)),nIn=0;
-  (TR||[]).forEach(function(t){if(t.side!==ty||(day&&t.date&&t.date!==day))return;(t.legs||[]).forEach(function(g){if(+g.strike!==+st)return;nIn++;
+  (TR||[]).forEach(function(t){if(t.side!==ty||(day&&t.date&&t.date!==day))return;(t.legs||[]).forEach(function(g){if(+g.strike!==+st)return;if(MK==='both'||MK==='renko')nIn++;
+    if(MK==='smp'||MK==='none'){nIn++;rtx.push(t.time+' in '+fm(g.entry)+((g.exit_at||g.stop_at)&&g.exit_price!=null?' → '+(g.exit_at||g.stop_at)+' out '+fm(g.exit_price)+' ('+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)+' pts)':''));return}
     rk.push({t:t.time,k:'buy',l:'in '+t.time+' · '+fm(g.entry)});var stp=[[t.time,g.stop]],tbk=g.tb||0,risk=Math.abs(g.entry-g.stop),ie0=(function(){for(var q=0;q<c.t.length;q++)if(c.t[q]>=t.time)return q;return c.t.length})(),xt0=g.exit_at||g.stop_at,kmax=0;
     if(g.be_hit&&risk){for(var q=Math.max(0,ie0);q<c.t.length;q++){if(xt0&&c.t[q]>xt0)break;if(c.h[q]>=g.entry+risk*0.5){stp.push([c.t[q],g.entry]);break}}}
     [1,2,3,4,5].forEach(function(k){var at=g['t'+k+'_at'];if(at&&g['t'+k]!=null){stp.push([at,tbk?g['t'+k]-tbk:(k===1?g.entry:g['t'+(k-1)])]);kmax=k}});
     stp.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0});var last=stp[stp.length-1][1];
     rk.push({k:'path',pts:stp,end:xt0||c.t[c.t.length-1],l:'SL '+fm(last)});rtx.push(t.time+' in '+fm(g.entry)+((g.exit_at||g.stop_at)&&g.exit_price!=null?' → '+(g.exit_at||g.stop_at)+' out '+fm(g.exit_price)+' ('+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)+' pts, '+(g.status||'')+')':' → still open, now '+fm(g.now)));var xt=g.exit_at||g.stop_at;if(xt&&g.exit_price!=null)rk.push({t:xt,k:'sell',l:'out '+xt+' · '+fm(g.exit_price)+' '+(g.exit_price>=g.entry?'+':'')+fm(g.exit_price-g.entry)})})});
+  if(SW&&SW.SMP){var liveNow=!(m.day&&m.day<new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})),ST=SMPlvTrades(c,SW,liveNow),lot=SMPLOT[key]||1,tot=0;
+    ST.forEach(function(g){var tag=g.lvl==='SMP'?'SMP':g.lvl==='LSL'?'LSL':'SSL',pts=(g.open?g.now:g.exit)-g.entry;tot+=pts;if(MK==='renko'||MK==='none')return;
+      rk.push({t:g.t,k:'buy',l:tag+' in '+g.t+' · '+fm(g.entry)});if(!g.open)rk.push({t:g.xt,k:'sell',l:tag+' out '+g.xt+' · '+fm(g.exit)+' '+(pts>=0?'+':'')+fm(pts)});
+      rk.push({k:'path',pts:g.path.slice(),end:g.open?c.t[c.t.length-1]:g.xt,l:'SL '+fm(g.stop)})});
+    h+='<details class="smpst" style="margin:4px 0;font-size:12px"'+(ST.length?' open':'')+'><summary style="cursor:pointer;font-weight:700">SMP level trades on this strike (paper): '+(ST.length?ST.length+' · '+(tot>=0?'+':'')+fm(tot)+' pts · ₹'+Math.round(tot*lot).toLocaleString('en-IN')+' for 1 lot':'none')+'</summary>'
+      +(ST.length?'<table style="width:100%;border-collapse:collapse;margin-top:4px"><tr style="text-align:left;color:#666"><th>Entry</th><th>In</th><th>Stop</th><th>Targets hit</th><th>Out</th><th>Points</th></tr>'+ST.map(function(g){var pts=(g.open?g.now:g.exit)-g.entry;return '<tr style="border-top:1px solid #eee"><td>'+g.type+'</td><td>'+g.t+' · '+fm(g.entry)+'</td><td>'+fm(g.stop0)+'</td><td>'+(g.hit.length?g.hit.join(', '):'-')+'</td><td>'+(g.open?'open · now '+fm(g.now):g.xt+' · '+fm(g.exit)+' ('+g.why+')')+'</td><td style="font-weight:700;color:'+(pts>=0?'#067a46':'#b03a2e')+'">'+(pts>=0?'+':'')+fm(pts)+'</td></tr>'}).join('')+'</table>':'')
+      +'<div class="mut" style="margin-top:3px">How it works: a 3-minute candle closing above <b>Short SL</b> (stop DSMP), <b>Long SL</b> (stop Short SL) or <b>SMP</b> (stop Long SL) is an entry. Targets are the next levels up; after the first target the stop moves to the entry, then to each earlier target. 9:15–2:45 entries, at most 3 a day, closed by 3:15.</div></details>'}
   if(nIn)h+='<div class="mut" style="font-size:12px" data-sharetxt>▲ / ▼ Renko 3-bricks (experimental) paper trade'+(nIn>1?'s':'')+' on this strike: '+rtx.join(' · ')+'</div>';
+  h+='<div style="font-size:12px;margin:4px 0">Mark on chart: <select data-mk style="padding:3px 6px;border-radius:8px;border:1px solid var(--bd)">'+[['smp','SMP level trades'],['renko','Renko 3-bricks trades'],['both','Both'],['none','None']].map(function(o){return '<option value="'+o[0]+'"'+(MK===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>';
   return h+SMPchart(c,lv,rk,'opt:'+key+ty+st)}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-absave],[data-abclr]');if(!b)return;var k=b.dataset.absave||b.dataset.abclr,M={};try{M=JSON.parse(localStorage.getItem('smp-ab')||'{}')}catch(x){}
   if(b.dataset.absave){var w=b.parentNode,A=+w.querySelector('[data-aba]').value,B=+w.querySelector('[data-abb]').value;if(!(A>B&&B>0)){alertless(w,'A must be higher than B');return}M[k]={A:A,B:B}}else delete M[k];
   try{localStorage.setItem('smp-ab',JSON.stringify(M))}catch(x){}var key=k.split('|')[0],bx=document.getElementById('optbox-'+key);if(bx)bx.innerHTML=optInner(key)});
+
+/* SMP-level paper trades (option buyer), worked out from the option's own 3-minute candles and its DSMP / SMP levels.
+   Entry: a candle CLOSES above a level after the previous close was at or below it (9:15 to 2:45, one open trade per strike,
+   at most 3 entries a day). Three kinds of entry:
+     Short SL entry: stop DSMP,     targets Long SL, SMP, T1, T2, T3
+     Long SL entry:  stop Short SL, targets SMP, T1, T2, T3, T4
+     SMP breakout:   stop Long SL,  targets T1, T2, T3, T4, T5
+   Trailing: after the 1st target the stop moves to entry, after each next target to the target before it; the last target closes.
+   If a candle touches both the stop and a target, the stop is counted (the safer reading). Still open at 3:15 pm: closed at that price. */
+window.SMPLOT={NIFTY:65,SENSEX:20,GOLD:100,SILVER:30};
+window.SMPlvTrades=function(c,L,live){var T=[],cur=null,n=c.t.length,last=live?n-1:n;if(!L||!L.SMP||n<2)return T;
+  var kinds=[['SMP','SMP breakout','LSL',['T1','T2','T3','T4','T5']],['LSL','Long SL entry','SSL',['SMP','T1','T2','T3','T4']],['SSL','Short SL entry','DSMP',['LSL','SMP','T1','T2','T3']]];
+  for(var i=1;i<n;i++){var t=c.t[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
+    if(cur){var g=cur;if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why=g.k===0?'Stop':'Trailing stop after '+g.tg[g.k-1];g.path.push([t,g.stop]);T.push(g);cur=null}
+      else{while(g.k<g.tg.length&&h>=L[g.tg[g.k]]){g.hit.push(g.tg[g.k]+' '+t);g.k++;var ns=g.k===1?g.entry:L[g.tg[g.k-2]];if(ns>g.stop){g.stop=ns;g.path.push([t,ns])}}
+        if(g.k>=g.tg.length){g.exit=L[g.tg[g.tg.length-1]];g.xt=t;g.why='Last target '+g.tg[g.tg.length-1];T.push(g);cur=null}
+        else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}}
+      continue}
+    if(i>=last||t<'09:15'||t>'14:45'||T.length>=3)continue;var pc=c.c[i-1];if(pc==null)continue;
+    for(var j=0;j<kinds.length;j++){var K=kinds[j],lv0=L[K[0]];if(pc<=lv0&&cl>lv0){cur={type:K[1],lvl:K[0],t:t,entry:cl,stop:L[K[2]],stop0:L[K[2]],tg:K[3],k:0,hit:[],path:[[t,L[K[2]]]]};break}}}
+  if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 window.SMPlvl=function(A,B){var R=A-B,r=function(v){return Math.round(v*100)/100},o={A:A,B:B,LSL:r(A-.236*R),SSL:r(B+.236*R)};
   [['BLU',.146],['SMP',.236],['T1',.876],['T2',1.46],['T3',2.19],['T3A',2.36],['T4',2.774],['T5',3.54],['T6',4.484]].forEach(function(x){o[x[0]]=r(A+x[1]*R)});
   [['BLD',.146],['DSMP',.236],['DT1',.876],['DT2',1.46],['DT3',2.19],['DT3A',2.36],['DT4',2.774],['DT5',3.54],['DT6',4.484]].forEach(function(x){o[x[0]]=r(B-x[1]*R)});return o};
+document.addEventListener('change',function(e){var x=e.target;if(!x.matches||!x.matches('select[data-mk]'))return;try{localStorage.setItem('smp-mk',x.value)}catch(er){}
+  document.querySelectorAll('[id^=optbox-]').forEach(function(b){var k=b.id.slice(7);try{b.innerHTML=optInner(k)}catch(er){}})});
 function alertless(w,t){var s=w.querySelector('.aberr');if(!s){s=document.createElement('b');s.className='aberr';s.style.color='#b03a2e';w.appendChild(s)}s.textContent=t}
 window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
 // every 30 seconds: fresh option candles, redrawn in place (the rest of the page keeps its own 1-minute refresh)
@@ -214,7 +247,7 @@ document.addEventListener('change',function(e){var k=e.target&&e.target.dataset&
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optt]');if(!b)return;var k=b.dataset.optk,c0=SMPOPT.sel[k]||{},t1=b.dataset.optt,u={t:t1};if(c0.k&&!c0['k'+(c0.t||'CE')])u['k'+(c0.t||'CE')]=c0.k;if(c0['k'+t1])u.k=c0['k'+t1];SMPOPT.sel[k]=Object.assign({},c0,u);SMPOPT.saved[k]=Object.assign({},SMPOPT.sel[k]);optSave();var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
 window.SMPchartRaw=function(c,lv,marks,ud){if(!c||!c.t||!c.t.length)return'';
   var fm=function(v){var d=Math.abs(v)>=1000?0:Math.abs(v)>=100?1:2;return Number(v).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d})};
-  var nar=(window.innerWidth||800)<600,FS=nar?13:12,GAP=nar?17:15,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,wide=(window.innerWidth||800)>=1100,W=nar?400:wide?980:640,Hh=Math.max(window.SMPCOMPACT?(nar?330:wide?340:250):(nar?460:wide?430:330),NL*GAP+44),ML=4,MR=(nar?146:136)+(LV.some(function(l){return l.sfx})?(nar?52:46):0),MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
+  var nar=(window.innerWidth||800)<600,LV=lv.filter(function(l){return l.y!=null&&isFinite(l.y)}),NL=LV.length,FS=(nar?13:12)-(NL>12?2:0),GAP=(nar?17:15)-(NL>12?3:0),wide=(window.innerWidth||800)>=1100,W=nar?400:wide?980:640,Hh=Math.max(window.SMPCOMPACT?(nar?330:wide?340:250):(nar?460:wide?430:330),NL*GAP+44),ML=4,MR=(nar?146:136)+(LV.some(function(l){return l.sfx})?(nar?52:46):0),MT=10,MB=22,n=c.t.length;   // phones: a taller, narrower drawing so the labels stay readable
   var HH=c.h.filter(function(v){return v!=null}),LL=c.l.filter(function(v){return v!=null});if(!HH.length)return'';var cmx=Math.max.apply(null,HH),cmn=Math.min.apply(null,LL),cr=(cmx-cmn)||1,near=LV.filter(function(l){return l.y<=cmx+cr*0.6&&l.y>=cmn-cr*0.6}).map(function(l){return l.y});
   var mx=Math.max.apply(null,[cmx].concat(near)),mn=Math.min.apply(null,[cmn].concat(near)),pad=(mx-mn)*0.04||1,hi=mx+pad,lo=mn-pad,pw=(W-ML-MR)/n;
   var Y=function(v){return MT+(hi-Math.min(hi,Math.max(lo,v)))/(hi-lo)*(Hh-MT-MB)},s='<svg class="smpc" data-g="'+[ML,MR,MT,MB,W,Hh,hi,lo,n].join(',')+'" data-t="'+c.t.join(',')+'" data-ohlc="'+c.t.map(function(t,i){return [c.o[i],c.h[i],c.l[i],c.c[i]].map(function(v){return v==null?'':+(+v).toFixed(2)}).join(' ')}).join(',')+'" viewBox="0 0 '+W+' '+Hh+'" style="width:100%;height:auto;touch-action:pan-y">';
@@ -222,9 +255,9 @@ window.SMPchartRaw=function(c,lv,marks,ud){if(!c||!c.t||!c.t.length)return'';
   var step=Math.max(1,Math.round(n/(nar?4:6)));c.t.forEach(function(t,i){var x=ML+i*pw+pw/2;if(i%step===0&&i>0&&i<n-step/2)s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#8882" stroke-width="0.5"/><text x="'+x+'" y="'+(Hh-6)+'" font-size="11" text-anchor="middle" fill="#888">'+t+'</text>'});
   c.t.forEach(function(t,i){if(c.c[i]==null||c.o[i]==null||c.h[i]==null||c.l[i]==null)return;var x=ML+i*pw+pw/2,cl=c.c[i]>=c.o[i]?'cu':'cd';
     s+='<line x1="'+x+'" x2="'+x+'" y1="'+Y(c.h[i])+'" y2="'+Y(c.l[i])+'" class="'+cl+'"/><rect x="'+(x-pw*0.35)+'" width="'+(pw*0.7)+'" y="'+Y(Math.max(c.o[i],c.c[i]))+'" height="'+Math.max(1,Math.abs(Y(c.o[i])-Y(c.c[i])))+'" class="'+cl+'"/>'});
-  var L=LV.map(function(l){return {n:l.n,sfx:l.sfx,y:l.y,col:l.col,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
+  var L=LV.map(function(l){return {n:l.n,sfx:l.sfx,y:l.y,col:l.col,dot:l.dot,out:l.y>hi?'↑ ':l.y<lo?'↓ ':'',py:Y(l.y)}}).sort(function(a,b){return a.py-b.py});
   SMPspread(L,MT+6,Hh-MB-2,GAP);
-  L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+(l.sfx||'')+'</text>'});
+  L.forEach(function(l){s+=(l.out?'':'<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+l.py+'" y2="'+l.py+'" class="ln" stroke="'+l.col+'"'+(l.dot?' style="stroke-dasharray:1.5 2.5;stroke-width:1.6"':'')+'/>')+'<text x="'+(W-MR+4)+'" y="'+(l.ly+4)+'" font-size="'+FS+'" fill="'+l.col+'">'+l.out+l.n+' '+fm(l.y)+(l.sfx||'')+'</text>'});
   // lines the user drew: purple, dotted; horizontal at a price, vertical at a candle time
   if(ud){(ud.h||[]).forEach(function(hv){var v=typeof hv==='object'?hv.v:hv,ht=typeof hv==='object'&&hv.t?' · '+hv.t:'';if(v<lo||v>hi)return;var y=Y(v);s+='<line x1="'+ML+'" x2="'+(W-MR)+'" y1="'+y+'" y2="'+y+'" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="2 3"/><text x="'+(ML+4)+'" y="'+(y-4)+'" font-size="'+FS+'" font-weight="700" fill="#7c3aed" stroke="#fff" stroke-width="3" paint-order="stroke">✎ '+fm(v)+ht+'</text>'});
     (ud.v||[]).forEach(function(tm){var i=c.t.indexOf(tm);if(i<0)return;var x=ML+i*pw+pw/2;s+='<line x1="'+x+'" x2="'+x+'" y1="'+MT+'" y2="'+(Hh-MB)+'" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="2 3"/><text x="'+(x+3)+'" y="'+(MT+FS)+'" font-size="'+FS+'" font-weight="700" fill="#7c3aed" stroke="#fff" stroke-width="3" paint-order="stroke">✎ '+tm+'</text><rect x="'+(x-FS*1.7)+'" y="'+(Hh-MB+2)+'" width="'+(FS*3.4)+'" height="'+(FS*1.35)+'" rx="3" fill="#7c3aed"/><text x="'+x+'" y="'+(Hh-MB+2+FS*1.02)+'" font-size="'+(FS-1)+'" text-anchor="middle" fill="#fff" font-weight="700">'+tm+'</text>'})}
