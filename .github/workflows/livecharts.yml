@@ -52,6 +52,20 @@ jobs:
               && commit=$(git commit-tree "$tree" -m "live charts") \
               && git push -q -f origin "$commit:refs/heads/live" || echo "NOTE: could not publish live charts this round"
             unset GIT_INDEX_FILE
+            # once a market's day is finished, keep its option charts on the "history" branch (about 35 days) for the Report
+            if [ -f /tmp/optlive.json ] && python save_day.py /tmp/optlive.json; then
+              D=$(cat /tmp/optday.date)
+              export GIT_INDEX_FILE=/tmp/hist.idx; rm -f "$GIT_INDEX_FILE"
+              PARENT=$(git rev-parse -q --verify origin/history 2>/dev/null || true)
+              { [ -z "$PARENT" ] || git read-tree "$PARENT"; } \
+                && git update-index --add --cacheinfo 100644,"$(git hash-object -w /tmp/optday.json)","optdays/$D.json" \
+                && git update-index --add --cacheinfo 100644,"$(git hash-object -w /tmp/optindex.json)",optdays/index.json \
+                && { for f in $(cat /tmp/optday.prune 2>/dev/null); do git update-index --force-remove "optdays/$f.json"; done; true; } \
+                && tree=$(git write-tree) \
+                && commit=$(git commit-tree "$tree" -m "option charts for $D (last 35 days)") \
+                && git push -q -f origin "$commit:refs/heads/history" && echo "Saved option charts for $D" || echo "NOTE: could not save the option day"
+              unset GIT_INDEX_FILE
+            fi
           }
 
           N=0
