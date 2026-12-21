@@ -472,6 +472,8 @@ def premarket(old, mj, now, at=("08:40", "09:10")):
     pts.append("Options plan: " + ("bias is UP → Calls (buy) favoured on dips" if bias >= 1 else "bias is DOWN → Puts (buy) favoured on bounces" if bias <= -1
                else "no clear bias → let the signals decide, avoid early entries")
                + (". Big overnight move: first 15 minutes will be wild, wait for the trend (9:30+)" if big else ". Wait for the first 15 minutes"))
-    if send("🌅 Before market · %s · top points\n\n" % hm + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts)) + "\n\n(paper trading info only)"):
+    if send("🌅 Before market · %s · top points\n\n" % hm + "\n".join("%d. %s" % (i + 1, p) for i, p in enumerate(pts))
+            + "\n\n⏰ Reminder: enter today's A/B (Peak / Base) in the 'Buy at open' tab before 9:15, so SMPS-KS and the open-buy report use your levels."
+            + "\n\n(paper trading info only)"):
         st["d"] = day
     return st
