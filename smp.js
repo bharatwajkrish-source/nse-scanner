@@ -371,8 +371,8 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
       var render=function(){var fI=(document.getElementById('pfidx')||{}).value||'ALL',fS=(document.getElementById('pfstk')||{}).value||'ALL',fStrat=(document.getElementById('pfstrat')||{}).value||'ALL';
         var ixs=fI==='ALL'?['NIFTY','SENSEX']:[fI];
         var body=ixs.map(function(ix){return tbl(ix,ix==='NIFTY'?'Nifty':'Sensex',fS,fStrat)}).join('')||'<div class="mut">No trades for this filter.</div>';
-        if(fS!=='ALL'&&window.SMPopenMock){used.forEach(function(dd){body+=ixs.map(function(ix){return SMPopenMock(dd,ix+'|'+fS)}).join('')})}
         if(fStrat!=='ALL'&&fS!=='ALL'&&used.length===1&&window.SMPstratDetail){body+=ixs.map(function(ix){return SMPstratDetail(used[0],ix+'|'+fS,fStrat)}).join('')}
+        if(fS!=='ALL'&&window.SMPopenMock){used.forEach(function(dd){body+=ixs.map(function(ix){return SMPopenMock(dd,ix+'|'+fS)}).join('')})}
         document.getElementById('pfbody').innerHTML=body};
       var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
       el.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px"><b>SMP strategies · '+label+'</b><button type="button" id="smprb" style="padding:4px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff">◀ Back</button></div>'
@@ -445,6 +445,31 @@ window.SMPopenMock=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[
   if(!up.length)return head+'<div class="mut" style="font-size:12px">The open premium was already above every line, so there were no upside lines to pass.</div>';
   var body=up.map(function(l){var rt=reach(l[1]),pts=l[1]-open,prof=pts*lot;return '<tr style="border-top:1px solid #eee"><td style="white-space:nowrap"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+l[2]+';margin-right:6px;vertical-align:middle"></span>'+l[0]+'</td><td style="text-align:right">'+fm(l[1])+'</td><td style="text-align:right;color:#067a46">+'+fm(pts)+'</td><td style="text-align:right;font-weight:700;color:#067a46">+'+rM(prof)+'</td><td style="text-align:center">'+(rt?'<span style="color:#067a46">✓ '+rt+'</span>':'<span class="mut">✗ not reached</span>')+'</td></tr>'}).join('');
   return head+'<div class="tw"><table data-share-title="'+ttl+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666"><th style="text-align:left">Sell at line</th><th style="text-align:right">Premium</th><th style="text-align:right">Gain pts</th><th style="text-align:right">Profit ₹</th><th>Reached?</th></tr>'+body+'</table></div><div class="mut" style="font-size:11px;margin-top:2px">Mock only: buy at the open premium, sell when the premium reaches each line (automatic Peak/Base). ✓ = the premium actually touched that line today, with the time. Ignores brokerage/slippage; nothing is ordered.</div>';};
+/* Realistic open run: buy at the open, trail the stop up the lines, stop out on a pullback to a line,
+   then reverse-buy when the premium crosses up through a line again. Repeats to 3:15. Automatic Peak/Base. */
+window.SMPopenRun=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[keyFull];if(!L0||!L0.A)return '';
+  var p=keyFull.split('|'),key=p[0],ty=p[1],st=p[2],m=(D.meta||{})[key]||{},lot=SMPLOT[key]||1,td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),L=SMPlvl(L0.A,L0.B);
+  var c5=optDedup((D.c5||{})[keyFull]),c=(c5&&c5.t&&c5.t.length>1?c5:optDedup(D.c[keyFull]));if(!c||!c.t||!c.t.length)return '';
+  var R=[['DSMP',L.DSMP],['Base',L.B],['Short SL',L.SSL],['Long SL',L.LSL],['Peak',L.A],['SMP',L.SMP],['T1',L.T1],['T2',L.T2],['T3',L.T3],['T4',L.T4],['T5',L.T5],['T6',L.T6]].filter(function(x){return x[1]!=null&&isFinite(x[1])}).sort(function(a,b){return a[1]-b[1]});
+  var floor=R.length?R[0][1]-(L.A-L.B)*0.236:0,belowName=function(price){var r=null;for(var j=0;j<R.length;j++){if(R[j][1]<price)r=R[j]}return r};
+  var n=c.t.length,trades=[],cur=null,started=false;
+  for(var i=0;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
+    if(cur){if(h>cur.hi)cur.hi=h;var nb=belowName(cur.hi);if(nb&&nb[1]>cur.stop){cur.stop=nb[1];cur.stopName=nb[0]}
+      if(l<=cur.stop){cur.exit=cur.stop;cur.xt=t;cur.why='Stop at '+(cur.stopName||'line');trades.push(cur);cur=null}
+      else if(t>='15:15'){cur.exit=cl;cur.xt=t;cur.why='3:15 close';trades.push(cur);cur=null}
+      if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
+    if(cur||t<'09:15'||t>'15:00')continue;
+    if(!started){started=true;var nb0=belowName(o),g={type:'Open buy',t:t,entry:Math.round(o*100)/100,hi:h,stop:Math.round((nb0?nb0[1]:floor)*100)/100,stopName:nb0?nb0[0]:'floor'};
+      if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop at '+g.stopName;trades.push(g)}else cur=g;continue}
+    var pc=c.c[i-1];if(pc==null)continue;
+    for(var j=0;j<R.length;j++){var lv=R[j][1],px=lv+0.5;if(pc<lv&&h>=px){var nbj=j>0?R[j-1]:null,en=Math.max(px,o),g2={type:'Re-buy '+R[j][0],t:t,entry:Math.round(en*100)/100,hi:h,stop:Math.round((nbj?nbj[1]:floor)*100)/100,stopName:nbj?nbj[0]:'floor'};
+      if(l<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop at '+g2.stopName;trades.push(g2)}else cur=g2;break}}}
+  if(cur){cur.open=1;cur.now=c.c[n-1];trades.push(cur)}
+  var nm=(key==='NIFTY'?'Nifty':key==='SENSEX'?'Sensex':key)+' '+st+' '+ty,fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})},tot=0,ttl=nm+' · open buy with stops & re-buys · '+(m.day||td);
+  if(!trades.length)return '<div style="font-weight:700;margin:12px 0 2px">'+ttl+'</div><div class="mut" style="font-size:12px">No trades (no candles after the open).</div>';
+  var rows=trades.map(function(g,i){var px=g.open?g.now:g.exit,pts=px-g.entry,net=pts-SMPfp(g.entry,lot),pnl=net*lot;tot+=pnl;var col=net>=0?'#067a46':'#b03a2e';
+    return '<tr style="border-top:1px solid #eee"><td>'+(i+1)+'</td><td>'+g.type+'</td><td>'+g.t+'</td><td style="text-align:right">'+fm(g.entry)+'</td><td>'+(g.open?'open':g.xt)+'</td><td style="text-align:right">'+fm(px)+(g.open?' now':'')+'</td><td style="text-align:right;color:'+col+'">'+(pts>=0?'+':'')+fm(pts)+'</td><td style="text-align:right;font-weight:700;color:'+col+'">'+(pnl>=0?'+':'−')+'₹'+Math.round(Math.abs(pnl)).toLocaleString('en-IN')+'</td><td class="mut" style="font-size:11px">'+(g.open?'still open':g.why)+'</td></tr>'}).join('');
+  return '<div style="font-weight:700;margin:12px 0 2px">'+ttl+' ('+trades.length+' trade'+(trades.length>1?'s':'')+')</div><div class="tw"><table data-share-title="'+ttl+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">#</th><th style="text-align:left">Type</th><th style="text-align:left">In</th><th>Entry</th><th style="text-align:left">Out</th><th>Exit</th><th>Diff pts</th><th>P&amp;L ₹</th><th style="text-align:left">Result</th></tr>'+rows+'<tr style="border-top:2px solid #ccc;font-weight:700"><td colspan="7">Total</td><td style="text-align:right;color:'+(tot>=0?'#067a46':'#b03a2e')+'">'+(tot>=0?'+':'−')+'₹'+Math.round(Math.abs(tot)).toLocaleString('en-IN')+'</td><td></td></tr></table></div><div class="mut" style="font-size:11px;margin-top:2px">Buy at the open, trail the stop to the line just beneath, stop out on a pullback, then re-buy when the premium crosses up through a line. Automatic Peak/Base. '+(SMPFR.on?'After friction.':'Friction off (gross).')+' Hindsight; nothing ordered.</div>';};
 /* Standalone "Buy at open" panel (its own top tab): Index + Strike + Today/Week/Month, shows the open mock per day. */
 window.SMPopenPanel=function(){var el=document.getElementById('openmock');if(!el)return;var D=window.SMPOPT&&SMPOPT.d;
   if(!D||!D.c||!D.meta){el.innerHTML='<h3 style="margin:0 0 8px">If bought at the open</h3><div class="mut">No option data loaded yet.</div>';return}
@@ -458,12 +483,13 @@ window.SMPopenPanel=function(){var el=document.getElementById('openmock');if(!el
   el.innerHTML=hd+'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">Index '+sel('omidx',IX,[['NIFTY','Nifty'],['SENSEX','Sensex']])+' Strike '+sel('omstk',STK,strikes.map(function(k){var a=k.split('|');return [k,a[2]+' '+a[1]]}))+' '+pbtn('Today',1)+pbtn('Week',7)+pbtn('Month',30)+'</div><div id="ombody"><div class="mut">Loading…</div></div>';
   var i=document.getElementById('omidx'),s=document.getElementById('omstk');if(i)i.onchange=function(){window.SMPOMIX=i.value;window.SMPOMSTK=null;SMPopenPanel()};if(s)s.onchange=function(){window.SMPOMSTK=s.value;draw()};
   [].forEach.call(document.querySelectorAll('.omper'),function(b){b.onclick=function(){window.SMPOMPER=+b.dataset.p;SMPopenPanel()}});
-  var draw=function(){var key=window.SMPOMSTK;if(PER===1){document.getElementById('ombody').innerHTML=SMPopenMock(D,key)||'<div class="mut">No data for this strike.</div>';return}
+  var one=function(dd,key){return (SMPopenMock(dd,key)||'')+(SMPopenRun(dd,key)||'')};
+  var draw=function(){var key=window.SMPOMSTK;if(PER===1){document.getElementById('ombody').innerHTML=one(D,key)||'<div class="mut">No data for this strike.</div>';return}
     document.getElementById('ombody').innerHTML='<div class="mut">Loading days…</div>';var days=(window.SMPHDAYS||[]).slice(0,PER);
     Promise.all(days.map(function(d){return SMPhistGet(d)})).then(function(js){var all=[D].concat(js.filter(Boolean)),seen={},out=[];
       all.forEach(function(j){if(!j||!j.meta)return;var dy=(j.meta[IX]||{}).day||'';if(!dy||seen[dy])return;seen[dy]=1;out.push([dy,j])});
       out.sort(function(a,b){return a[0]<b[0]?1:-1});out=out.slice(0,PER);
-      var h=out.map(function(x){return SMPopenMock(x[1],key)}).filter(Boolean).join('');
+      var h=out.map(function(x){return one(x[1],key)}).filter(Boolean).join('');
       document.getElementById('ombody').innerHTML=h||'<div class="mut">No data for this strike in that range.</div>'})};
   if(PER>1&&!window.SMPHDAYS){fetch(SMPHIST+'index.json?'+Math.floor(Date.now()/600000)).then(function(r){return r.ok?r.json():{days:{}}}).catch(function(){return {days:{}}}).then(function(ix){window.SMPHDAYS=Object.keys(ix.days||{}).sort().reverse();draw()})}else draw()};
 
