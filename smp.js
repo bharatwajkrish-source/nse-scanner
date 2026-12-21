@@ -228,10 +228,20 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   var SMPREP={};
   smpsBlock(SW,'SMPS trades (app Peak / Base)','smps');
   if(KS)smpsBlock(KS,'SMPS-KS trades (your Peak / Base)','smpsks');
+  if(SW&&SW.SMP){var LD=SMPLadTrades(on5?c5:c,SW,liveN),lt=0,lw=0;
+    LD.forEach(function(g){var px=g.open?g.now:g.exit,p=px-g.entry-SMPfp(g.entry,lot2);lt+=p;if(p>0)lw++;if(MK==='lad'||MK==='all'){rk.push({t:g.t,k:'buy',l:g.type+' '+g.t+' · '+fm(g.entry)});if(!g.open)rk.push({t:g.xt,k:'sell',l:'out '+g.xt+' · '+fm(g.exit)+' '+(p>=0?'+':'')+fm(p)})}});
+    SMPREP.lad={n:LD.length,win:lw,pts:lt};
+    h+='<details style="margin:4px 0;font-size:12px"><summary style="cursor:pointer;font-weight:700">Ladder trades — climb Base→Peak ('+(on5?'5-minute':'3-minute')+' candles): '+(LD.length?LD.length+' · win '+lw+'/'+LD.length+' · '+(lt>=0?'+':'')+fm(lt)+' pts':'no trades')+'</summary>'
+      +'<div class="mut" style="margin-top:3px">AK-style laddering: buys as the premium climbs up through Short SL → Long SL → Peak → SMP → T1… (not only above the top like SMPS). Stop = the line just beneath; exits on a close below the last candle. Uses the app\'s Peak / Base.</div></details>';
+    var TR=SMPTrendTrades(on5?c5:c,SW,liveN),tt2=0,tw=0;
+    TR.forEach(function(g){var px=g.open?g.now:g.exit,p=px-g.entry-SMPfp(g.entry,lot2);tt2+=p;if(p>0)tw++;if(MK==='trend'||MK==='all'){rk.push({t:g.t,k:'buy',l:g.type+' '+g.t+' · '+fm(g.entry)});if(!g.open)rk.push({t:g.xt,k:'sell',l:'out '+g.xt+' · '+fm(g.exit)+' '+(p>=0?'+':'')+fm(p)})}});
+    SMPREP.trend={n:TR.length,win:tw,pts:tt2};
+    h+='<details style="margin:4px 0;font-size:12px"><summary style="cursor:pointer;font-weight:700">Trend-hold trades — stay in with trailing stop ('+(on5?'5-minute':'3-minute')+' candles): '+(TR.length?TR.length+' · win '+tw+'/'+TR.length+' · '+(tt2>=0?'+':'')+fm(tt2)+' pts':'no trades')+'</summary>'
+      +'<div class="mut" style="margin-top:3px">Same entries as SMPS, but instead of jumping out on the next red candle it STAYS IN and trails the stop up the levels, exiting only when the price falls back about two levels. Rides one-way moves; fewer trades. Uses the app\'s Peak / Base.</div></details>'}
   if(SW&&SW.SMP){var sm=function(v){return '<b style="color:'+(v>=0?'#067a46':'#b03a2e')+'">'+(v>=0?'+':'')+fm(v)+'</b>'};
-    h+='<div style="margin:4px 0;padding:5px 8px;border-radius:8px;background:#f5f3ff;font-size:12px" data-sharetxt>Strategies on this strike (points): SMP '+sm(tot||0)+' · SMPS '+sm((SMPREP.smps||{}).pts||0)+(KS?' · SMPS-KS '+sm((SMPREP.smpsks||{}).pts||0):' · SMPS-KS: set your Peak / Base')+'</div>'}
+    h+='<div style="margin:4px 0;padding:5px 8px;border-radius:8px;background:#f5f3ff;font-size:12px" data-sharetxt>Strategies on this strike (points): SMP '+sm(tot||0)+' · SMPS '+sm((SMPREP.smps||{}).pts||0)+' · Ladder '+sm((SMPREP.lad||{}).pts||0)+' · Trend '+sm((SMPREP.trend||{}).pts||0)+(KS?' · SMPS-KS '+sm((SMPREP.smpsks||{}).pts||0):' · SMPS-KS: set your Peak / Base')+'</div>'}
   if(nIn)h+='<div class="mut" style="font-size:12px" data-sharetxt>▲ / ▼ Renko 3-bricks (experimental) paper trade'+(nIn>1?'s':'')+' on this strike: '+rtx.join(' · ')+'</div>';
-  h+='<div style="font-size:12px;margin:4px 0">Mark on chart: <select data-mk style="padding:3px 6px;border-radius:8px;border:1px solid var(--bd)">'+[['smp','SMP level trades'],['smps','SMPS trades (app Peak / Base)'],['smpsks','SMPS-KS trades (your Peak / Base)'],['renko','Renko 3-bricks trades'],['all','All'],['none','None']].map(function(o){return '<option value="'+o[0]+'"'+(MK===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'
+  h+='<div style="font-size:12px;margin:4px 0">Mark on chart: <select data-mk style="padding:3px 6px;border-radius:8px;border:1px solid var(--bd)">'+[['smp','SMP level trades'],['smps','SMPS trades (app Peak / Base)'],['lad','Ladder trades (climb Base→Peak)'],['trend','Trend-hold trades (trailing stop)'],['smpsks','SMPS-KS trades (your Peak / Base)'],['renko','Renko 3-bricks trades'],['all','All'],['none','None']].map(function(o){return '<option value="'+o[0]+'"'+(MK===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'
     +' &nbsp; <label style="cursor:pointer"><input type="checkbox" data-fr'+(SMPFR.on?' checked':'')+'> Estimate live friction</label>'
     +(SMPFR.on?' <span class="mut" style="font-size:11px">(spread '+SMPFR.spreadPct+'% + slip '+SMPFR.slip+' + ₹'+SMPFR.costRs+'/trade) <button type="button" data-frset style="font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--bd);background:#fff">change</button></span>':'')
     +'</div>';
@@ -290,6 +300,39 @@ window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SM
         if(g2.tg&&h>=tgtOf(g2.tg)&&cl>=tgtOf(g2.tg)){g2.exit=tgtOf(g2.tg);g2.xt=t;g2.why='Target';T.push(g2)}
         else if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
+/* Ladder (AK-style climb): buy as the premium climbs up through each line from Base toward Peak and beyond,
+   instead of only above the top like SMPS. Rungs ascending: Short SL, Long SL, Peak, SMP, T1, T2, T3.
+   Enter when a 5-min candle trades 0.5 above a rung it was below; stop = the rung just beneath; one position at a time,
+   re-entries allowed; exit on a close below the last candle's low or at 3:15. Uses the app's Peak / Base. */
+window.SMPLadTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.A||n<2)return T;
+  var R=[['SSL',L.SSL],['LSL',L.LSL],['Peak',L.A],['SMP',L.SMP],['T1',L.T1],['T2',L.T2],['T3',L.T3]].filter(function(x){return x[1]!=null&&isFinite(x[1])}).sort(function(a,b){return a[1]-b[1]});
+  var below=function(j){return j>0?R[j-1][1]:L.B};
+  for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
+    if(cur){var g=cur;
+      if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop';T.push(g);cur=null}
+      else if(cl<c.l[i-1]){g.exit=cl;g.xt=t;g.why='Closed below the last candle';T.push(g);cur=null}
+      else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}
+      if(cur||(T.length&&T[T.length-1].xt===t))continue}
+    if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
+    for(var j=0;j<R.length;j++){var nm=R[j][0],lv=R[j][1],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:'LAD '+nm,t:t,entry:Math.round(en*100)/100,stop:Math.round(below(j)*100)/100,rung:nm};
+        if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
+  if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
+/* Trend-hold (5th): same entries as SMPS (buy the moment price crosses T1 / SMP / Short SL / DSMP),
+   but instead of exiting on the next red candle it STAYS IN and trails the stop up the ladder of levels,
+   exiting only when price falls back about two levels. Captures one-way runs. Uses the app's Peak / Base. */
+window.SMPTrendTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SMP||n<2)return T;
+  var EN=[['T1','BT1',L.T1],['SMP','BUY',L.SMP],['SSL','GRAY-BUY',L.SSL],['DSMP','REV-BUY',L.DSMP]];
+  var rungs=[L.DSMP,L.B,L.SSL,L.LSL,L.A,L.SMP,L.T1,L.T2,L.T3,L.T4,L.T5].filter(function(v){return v!=null&&isFinite(v)}).sort(function(a,b){return a-b});
+  var trail=function(hi){var idx=-1;for(var j=0;j<rungs.length;j++){if(hi>=rungs[j])idx=j;}return idx>=2?rungs[idx-2]:(idx>=1?rungs[idx-1]:(idx===0?rungs[0]-(L.A-L.B)*0.236:null));};
+  for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
+    if(cur){var g=cur;if(h>g.hi)g.hi=h;var ts=trail(g.hi);if(ts!=null&&ts>g.stop)g.stop=Math.round(ts*100)/100;
+      if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Trailing stop';T.push(g);cur=null}
+      else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}
+      if(cur||(T.length&&T[T.length-1].xt===t))continue}
+    if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
+    for(var j=0;j<EN.length;j++){var lv=EN[j][2],px=lv+0.5;if(lv!=null&&pc<lv&&h>=px){var en=Math.max(px,o),ini=trail(h),g2={type:'TREND '+EN[j][1],t:t,entry:Math.round(en*100)/100,hi:h,stop:Math.round((ini!=null?ini:L.B)*100)/100};
+        if(l<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Trailing stop';T.push(g2)}else cur=g2;break}}}
+  if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 /* Built-in SMPS-KS A / B (from the user's AK chart) for days already checked; a value typed on the chart wins */
 window.SMPKS_DEF={'NIFTY|CE|25500|22-12-2026|2026-12-18':{A:279,B:227.25},'NIFTY|CE|25300|22-12-2026|2026-12-18':{A:441.9,B:375.8},'NIFTY|PE|26200|22-12-2026|2026-12-18':{A:597.3,B:542.1}};
 window.SMPHIST='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/history/optdays/';window.SMPHC={};
@@ -309,18 +352,18 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
       js.forEach(function(j){if(!j||!j.meta)return;var dy=(j.meta.NIFTY||j.meta.SENSEX||{}).day||'';if(!dy||seen[dy])return;seen[dy]=1;used.push(j)});
       used=used.sort(function(a,b){var da=(a.meta.NIFTY||a.meta.SENSEX||{}).day||'',db=(b.meta.NIFTY||b.meta.SENSEX||{}).day||'';return da<db?1:-1}).slice(0,N);
       var agg={NIFTY:{},SENSEX:{}},dayN={};
-      used.forEach(function(j){var dy=(j.meta.NIFTY||j.meta.SENSEX||{}).day||'';dayN[dy]=1;SMPstratReport(j);(window.SMPREPROWS||[]).forEach(function(r){var g=agg[r.idx];if(!g)return;var kk=r.typ+'|'+r.strike,o=g[kk]=g[kk]||{strike:r.strike,typ:r.typ,lot:r.lot,na:0,a:0,nb:0,b:0,nk:0,k:0,hask:false};if(o.A==null){o.A=r.A;o.B=r.B}if(o.kA==null&&r.kA!=null){o.kA=r.kA;o.kB=r.kB}o.na+=r.na;o.a+=r.a*r.lot;o.nb+=r.nb;o.b+=r.b*r.lot;if(r.k!=null){o.nk+=r.nk;o.k+=r.k*r.lot;o.hask=true}})});
+      used.forEach(function(j){var dy=(j.meta.NIFTY||j.meta.SENSEX||{}).day||'';dayN[dy]=1;SMPstratReport(j);(window.SMPREPROWS||[]).forEach(function(r){var g=agg[r.idx];if(!g)return;var kk=r.typ+'|'+r.strike,o=g[kk]=g[kk]||{strike:r.strike,typ:r.typ,lot:r.lot,na:0,a:0,nb:0,b:0,nl:0,l:0,ntr:0,trp:0,nk:0,k:0,hask:false};if(o.A==null){o.A=r.A;o.B=r.B}if(o.kA==null&&r.kA!=null){o.kA=r.kA;o.kB=r.kB}o.na+=r.na;o.a+=r.a*r.lot;o.nb+=r.nb;o.b+=r.b*r.lot;o.nl+=(r.nl||0);o.l+=(r.l||0)*r.lot;o.ntr+=(r.ntr||0);o.trp+=(r.trp||0)*r.lot;if(r.k!=null){o.nk+=r.nk;o.k+=r.k*r.lot;o.hask=true}})});
       var ndays=Object.keys(dayN).length;
       var rs=function(v){return '<td style="text-align:right;font-weight:700;color:'+(v>=0?'#067a46':'#b03a2e')+'">'+(v>=0?'+':'−')+'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN')+'</td>'};
       var allStrk={};Object.keys(agg).forEach(function(ix){Object.keys(agg[ix]).forEach(function(k){allStrk[k]=1})});
       var strkOpts=Object.keys(allStrk).sort(function(a,b){var A=a.split('|'),B=b.split('|');return A[0]!==B[0]?(A[0]==='CE'?-1:1):(+A[1]-+B[1])});
       var tbl=function(idx,nm,fS){var g=agg[idx],ks=Object.keys(g).filter(function(k){return fS==='ALL'||k===fS});if(!ks.length)return '';
         ks.sort(function(a,b){var A=g[a],B=g[b];return A.typ!==B.typ?(A.typ==='CE'?-1:1):A.strike-B.strike});
-        var T={a:0,b:0,k:0};ks.forEach(function(k){T.a+=g[k].a;T.b+=g[k].b;T.k+=g[k].k});
+        var T={a:0,b:0,l:0,trp:0,k:0};ks.forEach(function(k){T.a+=g[k].a;T.b+=g[k].b;T.l+=g[k].l;T.trp+=g[k].trp;T.k+=g[k].k});
         return '<div style="font-weight:700;margin:8px 0 2px">'+nm+' · '+label+' ('+ndays+' day'+(ndays>1?'s':'')+')</div>'
-          +'<table data-share-title="'+nm+' · SMP strategies · '+label+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">Strike</th><th style="text-align:right">Peak / Base (app)</th><th style="text-align:right">Peak / Base (KS)</th><th>SMP</th><th>SMP ₹</th><th>SMPS</th><th>SMPS ₹</th><th>KS</th><th>KS ₹</th></tr>'
-          +ks.map(function(k){var o=g[k];var abc=function(a,b){return a==null?'<td class="mut" style="text-align:right">-</td>':'<td style="text-align:right;white-space:nowrap">'+Number(a).toFixed(1)+' / '+Number(b).toFixed(1)+'</td>'};return '<tr style="border-top:1px solid #eee"><td>'+o.strike+' '+o.typ+'</td>'+abc(o.A,o.B)+abc(o.kA,o.kB)+'<td style="text-align:right">'+o.na+'</td>'+rs(o.a)+'<td style="text-align:right">'+o.nb+'</td>'+rs(o.b)+'<td style="text-align:right">'+(o.hask?o.nk:'-')+'</td>'+(o.hask?rs(o.k):'<td class="mut" style="text-align:right">-</td>')+'</tr>'}).join('')
-          +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total</td><td></td><td></td><td></td>'+rs(T.a)+'<td></td>'+rs(T.b)+'<td></td>'+rs(T.k)+'</table>'};
+          +'<table data-share-title="'+nm+' · SMP strategies · '+label+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">Strike</th><th style="text-align:right">Peak / Base (app)</th><th style="text-align:right">Peak / Base (KS)</th><th>SMP</th><th>SMP ₹</th><th>SMPS</th><th>SMPS ₹</th><th>Ladder</th><th>Ladder ₹</th><th>Trend</th><th>Trend ₹</th><th>KS</th><th>KS ₹</th></tr>'
+          +ks.map(function(k){var o=g[k];var abc=function(a,b){return a==null?'<td class="mut" style="text-align:right">-</td>':'<td style="text-align:right;white-space:nowrap">'+Number(a).toFixed(1)+' / '+Number(b).toFixed(1)+'</td>'};return '<tr style="border-top:1px solid #eee"><td>'+o.strike+' '+o.typ+'</td>'+abc(o.A,o.B)+abc(o.kA,o.kB)+'<td style="text-align:right">'+o.na+'</td>'+rs(o.a)+'<td style="text-align:right">'+o.nb+'</td>'+rs(o.b)+'<td style="text-align:right">'+o.nl+'</td>'+rs(o.l)+'<td style="text-align:right">'+o.ntr+'</td>'+rs(o.trp)+'<td style="text-align:right">'+(o.hask?o.nk:'-')+'</td>'+(o.hask?rs(o.k):'<td class="mut" style="text-align:right">-</td>')+'</tr>'}).join('')
+          +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total</td><td></td><td></td><td></td>'+rs(T.a)+'<td></td>'+rs(T.b)+'<td></td>'+rs(T.l)+'<td></td>'+rs(T.trp)+'<td></td>'+rs(T.k)+'</table>'};
       var render=function(){var fI=(document.getElementById('pfidx')||{}).value||'ALL',fS=(document.getElementById('pfstk')||{}).value||'ALL';
         var ixs=fI==='ALL'?['NIFTY','SENSEX']:[fI];
         var body=ixs.map(function(ix){return tbl(ix,ix==='NIFTY'?'Nifty':'Sensex',fS)}).join('')||'<div class="mut">No trades for this filter.</div>';
@@ -350,20 +393,20 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
   if(window.SMPHDAYS){draw(SMPHDAYS);return}
   fetch(SMPHIST+'index.json?'+Math.floor(Date.now()/600000)).then(function(r){return r.ok?r.json():{days:{}}}).catch(function(){return {days:{}}}).then(function(ix){window.SMPHDAYS=Object.keys(ix.days||{}).sort().reverse();draw(SMPHDAYS)})};
 window.SMPstratReport=function(Dx,ttl,only){var D=Dx||(window.SMPOPT&&SMPOPT.d),ONLY=only&&only.map?only:null;if(!D||!D.c||!D.lv)return '';var MAN={};try{MAN=JSON.parse(localStorage.getItem('smp-ab')||'{}')}catch(e){}
-  var fm=function(v){return (v>=0?'+':'')+Number(v).toFixed(2)},rows=[],T={smp:0,smps:0,ks:0},td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  var fm=function(v){return (v>=0?'+':'')+Number(v).toFixed(2)},rows=[],T={smp:0,smps:0,lad:0,trend:0,ks:0},td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
   ['NIFTY','SENSEX'].filter(function(key){return !window.SMPIDX||window.SMPIDX==='ALL'||window.SMPIDX===key}).forEach(function(key){var m=(D.meta||{})[key];if(!m)return;var live=!(m.day&&m.day<td),lot=SMPLOT[key]||1;
     Object.keys(D.c).filter(function(k){return k.indexOf(key+'|')===0}).sort().forEach(function(k){if(ONLY&&ONLY.indexOf(k)<0)return;var L0=D.lv[k];if(!L0||!L0.A)return;var L=SMPlvl(L0.A,L0.B),p=k.split('|'),c=optDedup(D.c[k]),c5=optDedup((D.c5||{})[k]);
-      var a=SMPlvTrades(c,L,live),b=SMPSTrades(c5&&c5.t&&c5.t.length>1?c5:c,L,live),mn=MAN[k+'|'+(m.expiry||'')]||SMPKS_DEF[k+'|'+(m.expiry||'')+'|'+(m.day||'')],kt=null;
+      var a=SMPlvTrades(c,L,live),b=SMPSTrades(c5&&c5.t&&c5.t.length>1?c5:c,L,live),lad=SMPLadTrades(c5&&c5.t&&c5.t.length>1?c5:c,L,live),tr=SMPTrendTrades(c5&&c5.t&&c5.t.length>1?c5:c,L,live),mn=MAN[k+'|'+(m.expiry||'')]||SMPKS_DEF[k+'|'+(m.expiry||'')+'|'+(m.day||'')],kt=null;
       if(mn&&mn.A>mn.B)kt=SMPSTrades(c5&&c5.t&&c5.t.length>1?c5:c,SMPlvl(mn.A,mn.B),live);
-      var sum=function(X){return X.reduce(function(s,g){return s+((g.open?g.now:g.exit)-g.entry)-SMPfp(g.entry,lot)},0)};if(!a.length&&!b.length&&!(kt&&kt.length))return;
-      var r={nm:(key==='NIFTY'?'Nifty':'Sensex')+' '+p[2]+' '+p[1],idx:key,strike:+p[2],typ:p[1],lot:lot,A:L0.A,B:L0.B,kA:(mn&&mn.A>mn.B?mn.A:null),kB:(mn&&mn.A>mn.B?mn.B:null),a:sum(a),na:a.length,b:sum(b),nb:b.length,k:kt?sum(kt):null,nk:kt?kt.length:0};T.smp+=r.a*lot;T.smps+=r.b*lot;if(kt)T.ks+=r.k*lot;rows.push(r)})});
-  window.SMPREPT={smp:T.smp,smps:T.smps,ks:T.ks,n:rows.length};window.SMPREPROWS=rows;
+      var sum=function(X){return X.reduce(function(s,g){return s+((g.open?g.now:g.exit)-g.entry)-SMPfp(g.entry,lot)},0)};if(!a.length&&!b.length&&!lad.length&&!tr.length&&!(kt&&kt.length))return;
+      var r={nm:(key==='NIFTY'?'Nifty':'Sensex')+' '+p[2]+' '+p[1],idx:key,strike:+p[2],typ:p[1],lot:lot,A:L0.A,B:L0.B,kA:(mn&&mn.A>mn.B?mn.A:null),kB:(mn&&mn.A>mn.B?mn.B:null),a:sum(a),na:a.length,b:sum(b),nb:b.length,l:sum(lad),nl:lad.length,trp:sum(tr),ntr:tr.length,k:kt?sum(kt):null,nk:kt?kt.length:0};T.smp+=r.a*lot;T.smps+=r.b*lot;T.lad+=r.l*lot;T.trend+=r.trp*lot;if(kt)T.ks+=r.k*lot;rows.push(r)})});
+  window.SMPREPT={smp:T.smp,smps:T.smps,lad:T.lad,trend:T.trend,ks:T.ks,n:rows.length};window.SMPREPROWS=rows;
   if(!rows.length)return '<div class="mut" style="margin:4px 0 10px">No SMP-strategy trades for this day.</div>';var day=((D.meta||{}).NIFTY||{}).day||'',cl=function(v){return v==null?'<td class="mut">-</td>':'<td style="text-align:right;color:'+(v>=0?'#067a46':'#b03a2e')+'">'+fm(v)+'</td>'},rs=function(v){return '<td style="text-align:right;font-weight:700;color:'+(v>=0?'#067a46':'#b03a2e')+'">'+(v>=0?'+':'−')+'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN')+'</td>'};
   return '<div style="margin:0 0 10px">'
-    +'<table data-share-title="SMP strategies · '+day+'" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px"><tr style="color:#666;text-align:right"><th style="text-align:left">Strike</th><th style="text-align:right">Peak / Base (app)</th><th style="text-align:right">Peak / Base (KS)</th><th>SMP trades</th><th>SMP pts</th><th>SMPS trades</th><th>SMPS pts</th><th>SMPS-KS trades</th><th>SMPS-KS pts</th></tr>'
-    +rows.map(function(r){var ab=function(a,b){return a==null?'<td class="mut" style="text-align:right">-</td>':'<td style="text-align:right;white-space:nowrap">'+Number(a).toFixed(1)+' / '+Number(b).toFixed(1)+'</td>'};return '<tr style="border-top:1px solid #eee"><td>'+r.nm+'</td>'+ab(r.A,r.B)+ab(r.kA,r.kB)+'<td style="text-align:right">'+r.na+'</td>'+cl(r.a)+'<td style="text-align:right">'+r.nb+'</td>'+cl(r.b)+'<td style="text-align:right">'+(r.k==null?'-':r.nk)+'</td>'+cl(r.k)+'</tr>'}).join('')
-    +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total (₹, 1 lot each)</td><td></td><td></td><td></td>'+rs(T.smp)+'<td></td>'+rs(T.smps)+'<td></td>'+rs(T.ks)+'</tr></table>'
-    +'<div class="mut" style="font-size:11px;margin-top:3px">SMP = our level rules · SMPS = entries the moment the price crosses a line, using the app\'s Peak / Base · SMPS-KS = SMPS with the Peak / Base you typed on the option chart (only strikes where you set them). Peak / Base (app) = the Peak / Base the app found; Peak / Base (KS) = the values you set (e.g. from AK). Worked out from the option charts\' candles; nothing is ordered.</div></div>'};
+    +'<table data-share-title="SMP strategies · '+day+'" style="width:100%;border-collapse:collapse;font-size:12px;margin-top:4px"><tr style="color:#666;text-align:right"><th style="text-align:left">Strike</th><th style="text-align:right">Peak / Base (app)</th><th style="text-align:right">Peak / Base (KS)</th><th>SMP trades</th><th>SMP pts</th><th>SMPS trades</th><th>SMPS pts</th><th>Ladder trades</th><th>Ladder pts</th><th>Trend trades</th><th>Trend pts</th><th>SMPS-KS trades</th><th>SMPS-KS pts</th></tr>'
+    +rows.map(function(r){var ab=function(a,b){return a==null?'<td class="mut" style="text-align:right">-</td>':'<td style="text-align:right;white-space:nowrap">'+Number(a).toFixed(1)+' / '+Number(b).toFixed(1)+'</td>'};return '<tr style="border-top:1px solid #eee"><td>'+r.nm+'</td>'+ab(r.A,r.B)+ab(r.kA,r.kB)+'<td style="text-align:right">'+r.na+'</td>'+cl(r.a)+'<td style="text-align:right">'+r.nb+'</td>'+cl(r.b)+'<td style="text-align:right">'+r.nl+'</td>'+cl(r.l)+'<td style="text-align:right">'+r.ntr+'</td>'+cl(r.trp)+'<td style="text-align:right">'+(r.k==null?'-':r.nk)+'</td>'+cl(r.k)+'</tr>'}).join('')
+    +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total (₹, 1 lot each)</td><td></td><td></td><td></td>'+rs(T.smp)+'<td></td>'+rs(T.smps)+'<td></td>'+rs(T.lad)+'<td></td>'+rs(T.trend)+'<td></td>'+rs(T.ks)+'</tr></table>'
+    +'<div class="mut" style="font-size:11px;margin-top:3px">SMP = our level rules · SMPS = entries the moment the price crosses a line, using the app\'s Peak / Base · Ladder = AK-style, buys climbing up through each line from Base to Peak · Trend = SMPS entries but stays in with a trailing stop (rides one-way moves) · SMPS-KS = SMPS with the Peak / Base you typed on the option chart (only strikes where you set them). Peak / Base (app) = the Peak / Base the app found; Peak / Base (KS) = the values you set (e.g. from AK). Worked out from the option charts\' candles; nothing is ordered.</div></div>'};
 
 /* Table -> CSV / Excel download (every table that has a Share image button). Cell text keeps its small notes after " · ".
    Numbers such as +12.28, ₹3,307 or −₹878 become real numbers in Excel; the file name comes from the table's title. */
