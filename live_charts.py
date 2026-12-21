@@ -143,6 +143,59 @@ def prev_candles(sym, hdr, now, res="3"):
     return last.isoformat(), {"t": [t[i].strftime("%H:%M") for i in idx], "h": [float(c[i][2]) for i in idx], "l": [float(c[i][3]) for i in idx]}
 
 
+def levels_from_candles(o, mkt="NSE", d=None):
+    """Peak (A) / Base (B) and all levels from one option's 5-minute candle set (dict t/h/l), using the SW_FROM window.
+    A = the highest Peak from SW_FROM, B = the lowest low after it. Returns the levels row or None."""
+    if not o or not o.get("t"):
+        return None
+    h_, l_, n = o["h"], o["l"], len(o["t"])
+    P = SW_PIV
+    idx = [i for i, t in enumerate(o["t"]) if t >= SW_FROM.get(mkt, "00:00")]
+    hs = [i for i in idx if h_[i] == max(h_[max(0, i - P):i + P + 1])]
+    ls = [i for i in idx if l_[i] == min(l_[max(0, i - P):i + P + 1])]
+    if not hs or not ls:
+        return None
+    ia = max(hs, key=lambda i: h_[i])
+    after = [i for i in range(ia + 1, n)]
+    ib = min(after, key=lambda i: l_[i]) if after else min(ls, key=lambda i: l_[i])
+    A, B = h_[ia], l_[ib]
+    if A - B <= 0:
+        return None
+    row = smp_levels(A, B)
+    row.update({"d": d, "tA": o["t"][ia], "tB": o["t"][ib]})
+    return row
+
+
+def premarket_levels(out, now):
+    """Before NSE opens, work out today's Peak/Base ranges for each strike from the LAST trading day's 5-minute candles
+    (already loaded on the chart), so the ranges are known by ~9 am. Stored in out['premkt'], no extra API calls."""
+    if now.weekday() > 4 or now.strftime("%H:%M") >= "09:15":
+        return
+    today = now.strftime("%Y-%m-%d")
+    c5 = out.get("c5") or {}
+    pk = out.setdefault("premkt", {})
+    for key in O.INDICES:
+        c5k = {k: v for k, v in c5.items() if k.startswith(key + "|") and v}
+        if not c5k:
+            continue
+        from_day = (out.get("meta") or {}).get(key, {}).get("day")
+        if from_day and from_day >= today:          # chart already has today's candles (market open) — not needed
+            pk.pop(key, None)
+            continue
+        if pk.get(key, {}).get("for") == today and pk.get(key, {}).get("from") == from_day:
+            continue                                 # already computed this morning
+        lv = {}
+        for k0, o in c5k.items():
+            try:
+                r = levels_from_candles(o, "NSE", from_day)
+                if r:
+                    lv[k0] = r
+            except Exception:
+                pass
+        if lv:
+            pk[key] = {"for": today, "from": from_day, "atm": (out.get("meta") or {}).get(key, {}).get("atm"), "lv": lv}
+
+
 def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
     """For every option series, on its OWN previous-day 5-minute chart: A = the highest Peak from SW_FROM, B = the lowest swing
     low from SW_FROM (a swing = a pivot with SW_PIV candles on each side, or the last candle's extreme if it never got one).
@@ -163,25 +216,10 @@ def swing_levels(out, key, und_sym, series, hdr, now, mkt="NSE"):
             if not o:
                 lv[name] = None
                 continue
-            idx = [i for i, t in enumerate(o["t"]) if t >= SW_FROM[mkt]]
-            h_, l_, n = o["h"], o["l"], len(o["t"])
-            hs = [i for i in idx if h_[i] == max(h_[max(0, i - P):i + P + 1])]
-            ls = [i for i in idx if l_[i] == min(l_[max(0, i - P):i + P + 1])]
-            if not hs or not ls:
-                lv[name] = None
-                continue
-            ia = max(hs, key=lambda i: h_[i])
-            after = [i for i in range(ia + 1, n)]                 # B = the Base that FOLLOWED the high (user: A 14:30, B 15:00)
-            ib = min(after, key=lambda i: l_[i]) if after else min(ls, key=lambda i: l_[i])
-            A, B = h_[ia], l_[ib]
-            R = A - B
-            if R <= 0:
-                lv[name] = None
-                continue
-            row = smp_levels(A, B)
-            row.update({"d": d, "tA": o["t"][ia], "tB": o["t"][ib]})
+            row = levels_from_candles(o, mkt, d)
             lv[name] = row
-            out["sw"][key]["d"] = d
+            if row:
+                out["sw"][key]["d"] = d
         except Exception as e:
             print("WARNING: swing levels", name, type(e).__name__)
 
@@ -384,6 +422,10 @@ def option_charts(path, app_id, token, now, items):
                 c5_refresh(out, key, [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
+    try:
+        premarket_levels(out, now)
+    except Exception as e:
+        print("WARNING: premarket levels:", type(e).__name__, str(e)[:100])
     try:
         smp_alerts(out, now)
     except Exception as e:

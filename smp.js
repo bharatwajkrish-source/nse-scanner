@@ -193,6 +193,13 @@ function optInner(key){var A=SMPOPT.args[key]||{},D=SMPOPT.d,m=D&&D.meta&&D.meta
   if(!SW||!SW.SMP)h+=abBox;
   var lv=swl.concat([{y:lt,n:'LTP',col:'#888'},{y:Math.max.apply(null,c.h),n:'Day high',sfx:' at '+c.t[c.h.indexOf(Math.max.apply(null,c.h))],col:'#067a46'},{y:Math.min.apply(null,c.l),n:'Day low',sfx:' at '+c.t[c.l.indexOf(Math.min.apply(null,c.l))],col:'#b03a2e'},{y:o0,n:'Open',col:'#1a56db'}]);
   try{var td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});if(m.day&&m.day<td)h='<div style="margin:2px 0 4px;padding:4px 8px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:700">Market closed · showing the last trading day, '+m.day+'</div>'+h}catch(e){}
+  try{var PK=(D.premkt||{})[key],td2=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),hhmm=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+    if(PK&&PK['for']===td2&&hhmm<'09:15'){var L=PK.lv&&PK.lv[key+'|'+ty+'|'+st];
+      if(L&&L.SMP){var row=function(n,v,c){return '<tr><td style="padding:1px 8px 1px 0;color:#555">'+n+'</td><td style="text-align:right;font-weight:700;color:'+(c||'#111')+'">'+fm(v)+'</td></tr>'};
+        h='<div style="margin:2px 0 6px;padding:8px 10px;border-radius:10px;background:#eef2ff;border:1px solid #c7d2fe"><div style="font-weight:700;color:#3730a3;margin-bottom:3px">📐 Today\'s ranges · '+(key==='NIFTY'?'Nifty':'Sensex')+' '+st+' '+ty+' <span class="mut" style="font-weight:400">(from '+(L.d||PK.from||'')+', before open)</span></div>'
+          +'<table style="font-size:12px;border-collapse:collapse">'+row('Peak (A)',L.A,'#6d28d9')+row('Base (B)',L.B,'#6d28d9')+row('SMP (trend above)',L.SMP,'#067a46')+row('Short SL',L.SSL)+row('DSMP',L.DSMP,'#b45309')+row('Long SL',L.LSL)+row('T1 · T2 · T3',L.T1)+'</table>'
+          +'<div class="mut" style="font-size:11px;margin-top:3px">T1 '+fm(L.T1)+' · T2 '+fm(L.T2)+' · T3 '+fm(L.T3)+' · DT1 '+fm(L.DT1)+' · DT2 '+fm(L.DT2)+'. Market opens 9:15; the chart fills in then.</div></div>'+h}
+      else h='<div style="margin:2px 0 6px;padding:6px 10px;border-radius:10px;background:#eef2ff;color:#3730a3;font-size:12px">📐 Today\'s ranges are ready for the near-the-money strikes. Pick one of those to see Peak/Base before the open.</div>'+h}}catch(e){}
   var MK='smp';try{MK=localStorage.getItem('smp-mk')||'smp'}catch(e){}
   var rk=[],rtx=[],SD=window.SCAND,TR=SD&&((SD.track4||{})[key]||(SD.otrack4||{})[key]),day=(c.d||(D.asof||'').slice(0,10)),nIn=0;
   (TR||[]).forEach(function(t){if(t.side!==ty||(day&&t.date&&t.date!==day))return;(t.legs||[]).forEach(function(g){if(+g.strike!==+st)return;if(MK==='all'||MK==='renko')nIn++;
