@@ -371,7 +371,7 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
       var render=function(){var fI=(document.getElementById('pfidx')||{}).value||'ALL',fS=(document.getElementById('pfstk')||{}).value||'ALL',fStrat=(document.getElementById('pfstrat')||{}).value||'ALL';
         var ixs=fI==='ALL'?['NIFTY','SENSEX']:[fI];
         var body=ixs.map(function(ix){return tbl(ix,ix==='NIFTY'?'Nifty':'Sensex',fS,fStrat)}).join('')||'<div class="mut">No trades for this filter.</div>';
-        if(fS!=='ALL'&&used.length===1&&window.SMPopenMock){body+=ixs.map(function(ix){return SMPopenMock(used[0],ix+'|'+fS)}).join('')}
+        if(fS!=='ALL'&&window.SMPopenMock){used.forEach(function(dd){body+=ixs.map(function(ix){return SMPopenMock(dd,ix+'|'+fS)}).join('')})}
         if(fStrat!=='ALL'&&fS!=='ALL'&&used.length===1&&window.SMPstratDetail){body+=ixs.map(function(ix){return SMPstratDetail(used[0],ix+'|'+fS,fStrat)}).join('')}
         document.getElementById('pfbody').innerHTML=body};
       var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
