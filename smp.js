@@ -462,7 +462,7 @@ window.SMPopenRun=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[k
       else if(t>='15:15'){cur.exit=cl;cur.xt=t;cur.why='3:15 close';trades.push(cur);rearm=false;needBelow=null;cur=null}
       if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
     if(cur||t<'09:15'||t>'15:00')continue;
-    if(!started){started=true;var bi0=belowIdx(o),g={type:'Open buy',t:t,entry:Math.round(o*100)/100,hi:h,stop:Math.round((bi0>=0?R[bi0][1]:floor)*100)/100,stopName:bi0>=0?R[bi0][0]:'floor',stopIdx:bi0};
+    if(!started){started=true;var bi0=belowIdx(Math.min(o,l)),g={type:'Open buy',t:t,entry:Math.round(o*100)/100,hi:h,stop:Math.round((bi0>=0?R[bi0][1]:floor)*100)/100,stopName:bi0>=0?R[bi0][0]:'floor',stopIdx:bi0};
       if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop at '+g.stopName;trades.push(g);afterStop(bi0)}else cur=g;continue}
     if(!rearm){if(needBelow==null||l<=needBelow)rearm=true;else continue}
     var pc=c.c[i-1];if(pc==null)continue;
