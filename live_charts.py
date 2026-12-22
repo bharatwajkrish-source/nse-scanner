@@ -333,7 +333,7 @@ def c5_refresh(out, key, series, hdr, now, last=False):
 
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
-    Puts (nearest expiry); MCX Gold and Silver, 10 strikes on their own strike grid. Refreshed with the live charts (about every minute)."""
+    Puts (nearest expiry); MCX Gold and Silver, 10 Call strikes up + 10 Put strikes down on their strike grid. Refreshed with the live charts (about every minute)."""
     hdr = {"Authorization": f"{app_id}:{token}"}
     out = {"asof": now.isoformat(timespec="seconds"), "meta": {}, "c": {}}
     try:      # keep the last charts of a market that is closed now (e.g. Nifty / Sensex in the evening)
@@ -403,14 +403,15 @@ def option_charts(path, app_id, token, now, items):
                     continue
                 pre = r0["symbol"][: -len(str(int(r0["strike"]))) - 2]          # e.g. MCX:GOLD26DEC
                 atm = int(round(float(ref) / grid) * grid)
-                strikes = [atm + int(grid) * i for i in range(-5, 5)]
+                g = int(grid)
+                # 10 Call strikes from ATM upward + 10 Put strikes from ATM downward (the liquid OTM side of each) (22 Dec 2026)
+                pairs = [("CE", atm + g * i) for i in range(10)] + [("PE", atm - g * i) for i in range(10)]
                 got, newc = [], {}
-                for k in strikes:
-                    for t in ("CE", "PE"):
-                        cd3 = opt_candles(f"{pre}{k}{t}", hdr, now)
-                        if cd3:
-                            newc[f"{key}|{t}|{k}"] = cd3
-                            got.append(k)
+                for t, k in pairs:
+                    cd3 = opt_candles(f"{pre}{k}{t}", hdr, now)
+                    if cd3:
+                        newc[f"{key}|{t}|{k}"] = cd3
+                        got.append(k)
                 if not newc:
                     continue
                 for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
@@ -418,8 +419,8 @@ def option_charts(path, app_id, token, now, items):
                 out["c"].update(newc)
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry"), "day": now.strftime("%Y-%m-%d")}
                 if o.get("fut"):
-                    swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now, "MCX")
-                c5_refresh(out, key, [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for k in strikes for t in ("CE", "PE")], hdr, now)
+                    swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for t, k in pairs], hdr, now, "MCX")
+                c5_refresh(out, key, [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for t, k in pairs], hdr, now)
             except Exception as e:
                 print(f"WARNING: option charts for {key}: {type(e).__name__}: {str(e)[:100]}")
     try:
