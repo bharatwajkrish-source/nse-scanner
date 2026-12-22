@@ -394,7 +394,7 @@ def option_charts(path, app_id, token, now, items):
             opt = json.load(open(os.environ.get("COMJSON", "/tmp/commodities.json"))).get("opt") or {}
         except Exception:
             opt = {}
-        for key in ("GOLD", "SILVER"):
+        for key in ("GOLD", "GOLDM", "SILVER", "SILVERM"):
             o = opt.get(key) or {}
             try:
                 r0 = ((o.get("rows") or {}).get("CE") or [None])[0]

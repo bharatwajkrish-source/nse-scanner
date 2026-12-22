@@ -264,7 +264,7 @@ document.addEventListener('click',function(e){var fb=e.target.closest&&e.target.
      SMP breakout:   stop Long SL,  targets T1, T2, T3, T4, T5
    Trailing: after the 1st target the stop moves to entry, after each next target to the target before it; the last target closes.
    If a candle touches both the stop and a target, the stop is counted (the safer reading). Still open at 3:15 pm: closed at that price. */
-window.SMPLOT={NIFTY:65,SENSEX:20,GOLD:100,SILVER:30};
+window.SMPLOT={NIFTY:65,SENSEX:20,GOLD:100,GOLDM:10,SILVER:30,SILVERM:5};
 /* Estimated live friction per round-trip (so paper numbers sit closer to a real fill): spread (% of entry premium) + slippage (points) + cost (₹/round-trip, converted to points via lot). Off by default; user toggles on the option chart. */
 window.SMPFR={on:false,spreadPct:0.4,slip:2,costRs:120};
 try{var _fr=JSON.parse(localStorage.getItem('smp-frict')||'null');if(_fr)window.SMPFR=Object.assign(window.SMPFR,_fr)}catch(e){}
