@@ -333,7 +333,7 @@ def c5_refresh(out, key, series, hdr, now, last=False):
 
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
-    Puts (nearest expiry); MCX Gold and Silver, 10 Call strikes up + 10 Put strikes down on their strike grid. Refreshed with the live charts (about every minute)."""
+    Puts (nearest expiry); MCX Gold and Silver, 10 Call strikes below ATM + 10 Put strikes from ATM up, on their strike grid. Refreshed with the live charts (about every minute)."""
     hdr = {"Authorization": f"{app_id}:{token}"}
     out = {"asof": now.isoformat(timespec="seconds"), "meta": {}, "c": {}}
     try:      # keep the last charts of a market that is closed now (e.g. Nifty / Sensex in the evening)
@@ -404,8 +404,8 @@ def option_charts(path, app_id, token, now, items):
                 pre = r0["symbol"][: -len(str(int(r0["strike"]))) - 2]          # e.g. MCX:GOLD26DEC
                 atm = int(round(float(ref) / grid) * grid)
                 g = int(grid)
-                # 10 Call strikes from ATM upward + 10 Put strikes from ATM downward (the liquid OTM side of each) (22 Dec 2026)
-                pairs = [("CE", atm + g * i) for i in range(10)] + [("PE", atm - g * i) for i in range(10)]
+                # 10 Call strikes just below ATM (ATM-1 .. ATM-10) + 10 Put strikes from ATM upward (ATM .. ATM+9) (22 Dec 2026)
+                pairs = [("CE", atm - g * i) for i in range(1, 11)] + [("PE", atm + g * i) for i in range(10)]
                 got, newc = [], {}
                 for t, k in pairs:
                     cd3 = opt_candles(f"{pre}{k}{t}", hdr, now)
