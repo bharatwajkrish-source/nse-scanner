@@ -495,10 +495,12 @@ def option_charts(path, app_id, token, now, items):
     nse_open = now.weekday() < 5 and "09:10" <= hm <= "15:40"
     mcx_open = now.weekday() < 5 and "08:55" <= hm <= "23:59"
     has5 = lambda k: any(x.startswith(k + "|") for x in (out.get("c5") or {}))
-    nse_fill = (not nse_open) and any(k not in out["meta"] or not has5(k) for k in O.INDICES)     # no chart (or no 5-minute candles): fill from the last trading day
+    today = now.strftime("%Y-%m-%d")
+    stale = lambda k: (out["meta"].get(k) or {}).get("day", "") < today      # carried-over chart is from a previous day -> roll the expiry + Peak/Base pre-market (23 Dec 2026)
+    nse_fill = (not nse_open) and any(k not in out["meta"] or not has5(k) or stale(k) for k in O.INDICES)     # no chart, no 5-minute candles, or a stale day: fill from the last trading day of the current expiry
     if nse_open or nse_fill:
         for key, cfg in O.INDICES.items():
-            if nse_fill and key in out["meta"] and has5(key):
+            if nse_fill and key in out["meta"] and has5(key) and not stale(key):
                 continue
             try:
                 rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=20)
