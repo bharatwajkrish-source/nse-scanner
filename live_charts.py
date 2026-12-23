@@ -333,15 +333,18 @@ def lkh_trades(c, L, mkt):
     I = _ib(c, mkt)
     if not I:
         return []
-    P, IH = (A + B) / 2.0, I["h"]
+    P, IH, IL = (A + B) / 2.0, I["h"], I["l"]
     ib_end = "10:00" if mkt == "MCX" else "10:15"
     last_entry = "22:45" if mkt == "MCX" else "14:45"
     close_t = "23:30" if mkt == "MCX" else "15:15"
     LAD = sorted([("Pivot", P), ("IB high", IH)] + [(nm, L[nm]) for nm in ("SMP", "T1", "T2", "T3", "T4", "T5", "T6") if L.get(nm) is not None], key=lambda x: x[1])
     trig = max(P, IH)
+    buf = (IH - IL) * 0.15 if (IL is not None and IH > IL) else max(0.5, trig * 0.0025)
+    trig2 = trig + buf
+    maxl = 2
     T, H, Lw, C = c.get("t") or [], c.get("h") or [], c.get("l") or [], c.get("c") or []
     n = min(len(T), len(H), len(Lw), len(C))
-    trades, cur = [], None
+    trades, cur, consec = [], None, 0
     for i in range(1, n):
         t, h, l, cl, pc = T[i], H[i], Lw[i], C[i], C[i - 1]
         if cl is None or h is None or l is None or pc is None:
@@ -356,18 +359,20 @@ def lkh_trades(c, L, mkt):
                     break
             if cl < cur["stop"]:
                 cur["exit"], cur["xt"] = cur["stop"], t
+                consec = consec + 1 if cur["exit"] < cur["entry"] else 0
                 trades.append(cur)
                 cur = None
                 continue
             if t >= close_t:
                 cur["exit"], cur["xt"] = cl, t
+                consec = consec + 1 if cur["exit"] < cur["entry"] else 0
                 trades.append(cur)
                 cur = None
                 continue
             continue
-        if t < ib_end or t > last_entry:
+        if t < ib_end or t > last_entry or consec >= maxl:
             continue
-        if pc < trig and cl >= trig:
+        if pc < trig2 and cl >= trig2:
             cur = {"t": t, "entry": round(cl, 2), "hi": h, "stop": round(P, 2), "stopName": "Pivot"}
     if cur:
         cur["open"] = True
