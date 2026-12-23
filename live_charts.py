@@ -335,7 +335,7 @@ def lkh_trades(c, L, mkt):
         return []
     P, IH = (A + B) / 2.0, I["h"]
     ib_end = "10:00" if mkt == "MCX" else "10:15"
-    last_entry = "23:00" if mkt == "MCX" else "15:00"
+    last_entry = "22:45" if mkt == "MCX" else "14:45"
     close_t = "23:30" if mkt == "MCX" else "15:15"
     LAD = sorted([("Pivot", P), ("IB high", IH)] + [(nm, L[nm]) for nm in ("SMP", "T1", "T2", "T3", "T4", "T5", "T6") if L.get(nm) is not None], key=lambda x: x[1])
     trig = max(P, IH)

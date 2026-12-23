@@ -523,7 +523,7 @@ window.SMPtLadder=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[k
 window.SMPcprTrades=function(c,L,mkt,live){
   if(!c||!c.t||!c.t.length||!L||L.A==null||L.B==null)return [];
   var P=(L.A+L.B)/2,I=window.SMPib?SMPib(c,mkt):null,IH=I?I.h:null;if(IH==null)return [];
-  var ibEnd=mkt==='MCX'?'10:00':'10:15',lastEntry=mkt==='MCX'?'23:00':'15:00',closeT=mkt==='MCX'?'23:30':'15:15';
+  var ibEnd=mkt==='MCX'?'10:00':'10:15',lastEntry=mkt==='MCX'?'22:45':'14:45',closeT=mkt==='MCX'?'23:30':'15:15';
   var LAD=[['Pivot',P],['IB high',IH],['SMP',L.SMP],['T1',L.T1],['T2',L.T2],['T3',L.T3],['T4',L.T4],['T5',L.T5],['T6',L.T6]].filter(function(x){return x[1]!=null&&isFinite(x[1])}).sort(function(a,b){return a[1]-b[1]});
   var trig=Math.max(P,IH),n=c.t.length,trades=[],cur=null;
   for(var i=1;i<n;i++){var t=c.t[i],h=c.h[i],l=c.l[i],cl=c.c[i],pc=c.c[i-1];if(cl==null||h==null||l==null||pc==null)continue;
@@ -533,7 +533,7 @@ window.SMPcprTrades=function(c,L,mkt,live){
       if(t>=closeT){cur.exit=cl;cur.xt=t;cur.why=(mkt==='MCX'?'11:30':'3:15')+' close';trades.push(cur);cur=null;continue}
       continue}
     if(t<ibEnd||t>lastEntry)continue;
-    if(pc<trig&&cl>=trig)cur={type:'CPR breakout',t:t,entry:Math.round(cl*100)/100,hi:h,stop:Math.round(P*100)/100,stopName:'Pivot'};}
+    if(pc<trig&&cl>=trig)cur={type:'LKH breakout',t:t,entry:Math.round(cl*100)/100,hi:h,stop:Math.round(P*100)/100,stopName:'Pivot'};}
   if(cur){if(live){cur.open=1;cur.now=c.c[n-1]}else{cur.exit=c.c[n-1];cur.xt=c.t[n-1];cur.why='day close'}trades.push(cur)}
   return trades};
 /* renders the CPR strategy for one strike: trade table + chart with the pivot / IB lines and entry-exit markers */
@@ -576,7 +576,7 @@ window.SMPopenPanel=function(){var el=document.getElementById('openmock');if(!el
       var h=out.map(function(x){return one(x[1],key)}).filter(Boolean).join('');
       document.getElementById('ombody').innerHTML=h||'<div class="mut">No data for this strike in that range.</div>'})};
   if(PER>1&&!window.SMPHDAYS){fetch(SMPHIST+'index.json?'+Math.floor(Date.now()/600000)).then(function(r){return r.ok?r.json():{days:{}}}).catch(function(){return {days:{}}}).then(function(ix){window.SMPHDAYS=Object.keys(ix.days||{}).sort().reverse();draw()})}else draw()};
-/* Standalone "CPR + opening-range" panel (its own top tab): Index + Strike, shows the CPR breakout trades + chart for today. */
+/* Standalone "LKH" panel (its own top tab): Index + distance (ATM / ±3 / ±5), shows direction + LKH breakout trades + chart. */
 window.SMPcprPanel=function(){var el=document.getElementById('cprtab');if(!el)return;var D=window.SMPOPT&&SMPOPT.d;
   var hd='<h3 style="margin:0 0 2px">LKH — direction</h3><div class="mut" style="font-size:12px;margin:0 0 8px">Pick a distance from ATM. The app reads which side is breaking out (CPR pivot + first-hour range + price action) and shows the <b>direction of trade</b> — a <b>Call (CE)</b> when the market is rising, a <b>Put (PE)</b> when falling — with the trades and chart. Hindsight mock, nothing is ordered.</div>';
   var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(String(o[0])===String(cur)?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
