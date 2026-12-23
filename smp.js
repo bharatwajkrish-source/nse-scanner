@@ -429,8 +429,9 @@ window.SMPtgtLines=function(L){var o=[];
   [['DSMP','DSMP','#b45309'],['Base','B','#9ca3af'],['Short SL','SSL','#6b7280'],['Long SL','LSL','#ea580c'],['Peak','A','#9ca3af'],['SMP','SMP','#6d28d9'],['T1','T1','#0e7490'],['T2','T2','#0e7490'],['T3','T3','#0e7490'],['T4','T4','#0e7490'],['T5','T5','#0e7490'],['T6','T6','#0e7490']].forEach(function(x){var y=L[x[1]];if(y!=null&&isFinite(y))o.push({y:y,n:x[0],col:x[2],dot:(x[0]==='Short SL'||x[0]==='Long SL')?1:0})});
   return o};
 /* collapsible candle chart with target levels + this strategy's entry (▲) / exit (▼) markers */
-window.SMPtradeChart=function(c,L,trades,key,title){if(!c||!c.t||!c.t.length||!trades||!trades.length)return '';
+window.SMPtradeChart=function(c,L,trades,key,title,extra){if(!c||!c.t||!c.t.length||!trades||!trades.length)return '';
   var hh=c.h.filter(function(v){return v!=null}),lv=SMPtgtLines(L);
+  if(extra)lv=lv.concat(extra.filter(function(x){return x&&x.y!=null&&isFinite(x.y)}));
   if(hh.length)lv=lv.concat([{y:Math.max.apply(null,hh),n:'Day high',col:'#067a46'}]);
   var marks=[];trades.forEach(function(g){marks.push({t:g.t,k:'buy',l:String(g.type||'Buy').replace('Re-buy ','Re ').slice(0,14)});if(!g.open&&g.xt)marks.push({t:g.xt,k:'sell',l:'Exit'})});
   return '<details style="margin:4px 0"><summary style="cursor:pointer;font-weight:600;font-size:12px;color:#6d28d9">📈 Chart with target levels'+(title?' — '+title:'')+'</summary><div style="margin-top:4px">'+SMPchart(c,lv,marks,key)+'</div></details>'};
@@ -515,6 +516,38 @@ window.SMPtLadder=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[k
   var rows=trades.map(function(g,i){var px=g.open?g.now:g.exit,pts=px-g.entry,net=pts-SMPfp(g.entry,lot),pnl=net*lot;tot+=pnl;var col=net>=0?'#067a46':'#b03a2e';
     return '<tr style="border-top:1px solid #eee"><td>'+(i+1)+'</td><td>'+g.type+'</td><td>'+g.t+'</td><td style="text-align:right">'+fm(g.entry)+'</td><td>'+(g.open?'open':g.xt)+'</td><td style="text-align:right">'+fm(px)+(g.open?' now':'')+'</td><td style="text-align:right;color:'+col+'">'+(pts>=0?'+':'')+fm(pts)+'</td><td style="text-align:right;font-weight:700;color:'+col+'">'+(pnl>=0?'+':'−')+'₹'+Math.round(Math.abs(pnl)).toLocaleString('en-IN')+'</td><td style="text-align:right">₹'+Math.round(g.entry*lot).toLocaleString('en-IN')+'</td><td style="text-align:right;font-weight:700;color:'+col+'">'+(net>=0?'+':'')+(g.entry?(net/g.entry*100).toFixed(1):'0.0')+'%</td><td class="mut" style="font-size:11px">'+(g.open?'riding · stop '+g.stopName+' '+fm(g.stop):g.why)+'</td></tr>'}).join('');
   return '<div style="font-weight:700;margin:12px 0 2px">'+ttl+' ('+trades.length+' trade'+(trades.length>1?'s':'')+')</div><div class="tw"><table data-share-title="'+ttl+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">#</th><th style="text-align:left">Type</th><th style="text-align:left">In</th><th>Entry</th><th style="text-align:left">Out</th><th>Exit</th><th>Diff pts</th><th>P&amp;L ₹</th><th>Margin ₹</th><th>Return %</th><th style="text-align:left">Status / stop</th></tr>'+rows+'<tr style="border-top:2px solid #ccc;font-weight:700"><td colspan="7">Total</td><td style="text-align:right;color:'+(tot>=0?'#067a46':'#b03a2e')+'">'+(tot>=0?'+':'−')+'₹'+Math.round(Math.abs(tot)).toLocaleString('en-IN')+'</td><td></td><td></td><td></td></tr></table></div><div class="mut" style="font-size:11px;margin-top:2px">Margin = entry premium × '+lot+' (1 lot) · Return % = net points ÷ entry premium. Rule: when the premium closes above T1, buy at T1+'+BUF+'. The stop rides up the targets — it sits at the highest T-level the premium has closed above (T1, then T2, then T3…); you exit at that level only when a candle CLOSES below it (wicks are ignored). Re-enters on a fresh close above T1. '+(AB.manual?'Your':'Automatic')+' Peak/Base. Hindsight; nothing ordered.</div>';};
+/* CPR + opening-range breakout (direction strategy): central pivot P = midpoint of prev-day high (Peak) & low (Base);
+   Initial Balance (IB) = the first hour's range. Entry: a candle CLOSES above BOTH the pivot and the IB high (a confirmed
+   breakout in the option's own direction — CE catches up-moves, PE catches down-moves). Stop starts at the pivot and trails
+   up the targets (highest level the premium has CLOSED above). Exit on a close below the stop; re-enters on a fresh breakout. */
+window.SMPcprTrades=function(c,L,mkt,live){
+  if(!c||!c.t||!c.t.length||!L||L.A==null||L.B==null)return [];
+  var P=(L.A+L.B)/2,I=window.SMPib?SMPib(c,mkt):null,IH=I?I.h:null;if(IH==null)return [];
+  var ibEnd=mkt==='MCX'?'10:00':'10:15',lastEntry=mkt==='MCX'?'23:00':'15:00',closeT=mkt==='MCX'?'23:30':'15:15';
+  var LAD=[['Pivot',P],['IB high',IH],['SMP',L.SMP],['T1',L.T1],['T2',L.T2],['T3',L.T3],['T4',L.T4],['T5',L.T5],['T6',L.T6]].filter(function(x){return x[1]!=null&&isFinite(x[1])}).sort(function(a,b){return a[1]-b[1]});
+  var trig=Math.max(P,IH),n=c.t.length,trades=[],cur=null;
+  for(var i=1;i<n;i++){var t=c.t[i],h=c.h[i],l=c.l[i],cl=c.c[i],pc=c.c[i-1];if(cl==null||h==null||l==null||pc==null)continue;
+    if(cur){if(h>cur.hi)cur.hi=h;
+      for(var k=LAD.length-1;k>=0;k--){if(cl>=LAD[k][1]){if(LAD[k][1]>cur.stop){cur.stop=LAD[k][1];cur.stopName=LAD[k][0]}break}}
+      if(cl<cur.stop){cur.exit=cur.stop;cur.xt=t;cur.why='Closed below '+(cur.stopName||'stop');trades.push(cur);cur=null;continue}
+      if(t>=closeT){cur.exit=cl;cur.xt=t;cur.why=(mkt==='MCX'?'11:30':'3:15')+' close';trades.push(cur);cur=null;continue}
+      continue}
+    if(t<ibEnd||t>lastEntry)continue;
+    if(pc<trig&&cl>=trig)cur={type:'CPR breakout',t:t,entry:Math.round(cl*100)/100,hi:h,stop:Math.round(P*100)/100,stopName:'Pivot'};}
+  if(cur){if(live){cur.open=1;cur.now=c.c[n-1]}else{cur.exit=c.c[n-1];cur.xt=c.t[n-1];cur.why='day close'}trades.push(cur)}
+  return trades};
+/* renders the CPR strategy for one strike: trade table + chart with the pivot / IB lines and entry-exit markers */
+window.SMPcprOut=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[keyFull];if(!L0||!L0.A)return '';
+  var p=keyFull.split('|'),key=p[0],ty=p[1],st=p[2],m=(D.meta||{})[key]||{},lot=SMPLOT[key]||1,td=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}),live=!(m.day&&m.day<td),mkt=(window.MV_FOR==='com'||/^(GOLD|SILVER)/.test(key))?'MCX':'NSE';
+  var AB=SMPeffLv(D,keyFull)||{A:L0.A,B:L0.B,manual:false},L=SMPlvl(AB.A,AB.B);
+  var c5=optDedup((D.c5||{})[keyFull]),c=(c5&&c5.t&&c5.t.length>1?c5:optDedup(D.c[keyFull]));if(!c||!c.t||!c.t.length)return '';
+  var I=window.SMPib?SMPib(c,mkt):null,P=(L.A+L.B)/2,trades=SMPcprTrades(c,L,mkt,live);
+  var nm=SMPixName(key)+' '+st+' '+ty,fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})},tot=0,ttl=nm+' · CPR + opening-range · '+(m.day||td);
+  if(!trades.length)return '<div style="font-weight:700;margin:12px 0 2px">'+ttl+'</div><div class="mut" style="font-size:12px">No breakout yet — needs a candle to CLOSE above the pivot '+fm(P)+(I?' and the IB high '+fm(I.h):'')+'.</div>';
+  var rows=trades.map(function(g,i){var px=g.open?g.now:g.exit,pts=px-g.entry,net=pts-SMPfp(g.entry,lot),pnl=net*lot;tot+=pnl;var col=net>=0?'#067a46':'#b03a2e';
+    return '<tr style="border-top:1px solid #eee"><td>'+(i+1)+'</td><td>'+g.type+'</td><td>'+g.t+'</td><td style="text-align:right">'+fm(g.entry)+'</td><td>'+(g.open?'open':g.xt)+'</td><td style="text-align:right">'+fm(px)+(g.open?' now':'')+'</td><td style="text-align:right;color:'+col+'">'+(pts>=0?'+':'')+fm(pts)+'</td><td style="text-align:right;font-weight:700;color:'+col+'">'+(pnl>=0?'+':'−')+'₹'+Math.round(Math.abs(pnl)).toLocaleString('en-IN')+'</td><td style="text-align:right">₹'+Math.round(g.entry*lot).toLocaleString('en-IN')+'</td><td style="text-align:right;font-weight:700;color:'+col+'">'+(net>=0?'+':'')+(g.entry?(net/g.entry*100).toFixed(1):'0.0')+'%</td><td class="mut" style="font-size:11px">'+(g.open?'riding · stop '+(g.stopName||'')+' '+fm(g.stop):g.why)+'</td></tr>'}).join('');
+  var extra=[{y:P,n:'Pivot',col:'#111827'}];if(I){extra.push({y:I.h,n:'IB high',col:'#0369a1'},{y:I.l,n:'IB low',col:'#0369a1',dot:1})}
+  return '<div style="font-weight:700;margin:12px 0 2px">'+ttl+' ('+trades.length+' trade'+(trades.length>1?'s':'')+')</div><div class="tw"><table data-share-title="'+ttl+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">#</th><th style="text-align:left">Type</th><th style="text-align:left">In</th><th>Entry</th><th style="text-align:left">Out</th><th>Exit</th><th>Diff pts</th><th>P&amp;L ₹</th><th>Margin ₹</th><th>Return %</th><th style="text-align:left">Status / stop</th></tr>'+rows+'<tr style="border-top:2px solid #ccc;font-weight:700"><td colspan="7">Total</td><td style="text-align:right;color:'+(tot>=0?'#067a46':'#b03a2e')+'">'+(tot>=0?'+':'−')+'₹'+Math.round(Math.abs(tot)).toLocaleString('en-IN')+'</td><td></td><td></td><td></td></tr></table></div><div class="mut" style="font-size:11px;margin-top:2px">Pivot '+fm(P)+' = midpoint of prev-day Peak '+fm(L.A)+' / Base '+fm(L.B)+(I?' · IB (first hour) '+fm(I.l)+'–'+fm(I.h):'')+'. Entry = a candle CLOSES above both the pivot and the IB high; stop starts at the pivot and trails up the targets; exit on a close below. '+(AB.manual?'Your':'Automatic')+' Peak/Base. Hindsight; nothing ordered.</div>'+SMPtradeChart(c,L,trades,'cpr:'+keyFull,'',extra);};
 /* Standalone "Buy at open" panel (its own top tab): Index + Strike + Today/Week/Month, shows the open mock per day. */
 window.SMPopenPanel=function(){var el=document.getElementById('openmock');if(!el)return;var D=window.SMPOPT&&SMPOPT.d;
   if(!D||!D.c||!D.meta){el.innerHTML='<h3 style="margin:0 0 8px">If bought at the open</h3><div class="mut">No option data loaded yet.</div>';return}
@@ -542,6 +575,17 @@ window.SMPopenPanel=function(){var el=document.getElementById('openmock');if(!el
       var h=out.map(function(x){return one(x[1],key)}).filter(Boolean).join('');
       document.getElementById('ombody').innerHTML=h||'<div class="mut">No data for this strike in that range.</div>'})};
   if(PER>1&&!window.SMPHDAYS){fetch(SMPHIST+'index.json?'+Math.floor(Date.now()/600000)).then(function(r){return r.ok?r.json():{days:{}}}).catch(function(){return {days:{}}}).then(function(ix){window.SMPHDAYS=Object.keys(ix.days||{}).sort().reverse();draw()})}else draw()};
+/* Standalone "CPR + opening-range" panel (its own top tab): Index + Strike, shows the CPR breakout trades + chart for today. */
+window.SMPcprPanel=function(){var el=document.getElementById('cprtab');if(!el)return;var D=window.SMPOPT&&SMPOPT.d;
+  var hd='<h3 style="margin:0 0 2px">CPR + opening-range</h3><div class="mut" style="font-size:12px;margin:0 0 8px">Buys when a candle CLOSES above both the central pivot (midpoint of the previous day\'s high &amp; low) and the first-hour high — a confirmed breakout in the option\'s own direction: a <b>Call (CE)</b> fires when the market rises, a <b>Put (PE)</b> when it falls. Stop starts at the pivot and trails up the targets. Hindsight mock, nothing is ordered.</div>';
+  if(!D||!D.c||!D.meta){el.innerHTML=hd+'<div class="mut">No option data loaded yet.</div>';return}
+  var IX=window.SMPCPIX||SMPixKeys()[0]||'NIFTY';
+  var strikes=Object.keys(D.c).filter(function(k){return k.indexOf(IX+'|')===0}).sort(function(a,b){var A=a.split('|'),B=b.split('|');return A[1]!==B[1]?(A[1]==='CE'?-1:1):(+A[2]-+B[2])});
+  var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
+  if(!strikes.length){el.innerHTML=hd+'<div>Index '+sel('cpidx',IX,window.SMPINDICES)+'</div><div class="mut" style="margin-top:6px">No strikes for this index today.</div>';var i0=document.getElementById('cpidx');if(i0)i0.onchange=function(){window.SMPCPIX=i0.value;window.SMPCPSTK=null;SMPcprPanel()};return}
+  var STK=window.SMPCPSTK;if(strikes.indexOf(STK)<0)STK=strikes[Math.floor(strikes.length/2)];window.SMPCPSTK=STK;
+  el.innerHTML=hd+'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">Index '+sel('cpidx',IX,window.SMPINDICES)+' Strike '+sel('cpstk',STK,strikes.map(function(k){var a=k.split('|');return [k,a[2]+' '+a[1]]}))+'</div><div id="cpbody">'+(SMPcprOut(D,STK)||'<div class="mut">No data for this strike.</div>')+'</div>';
+  var i=document.getElementById('cpidx'),s=document.getElementById('cpstk');if(i)i.onchange=function(){window.SMPCPIX=i.value;window.SMPCPSTK=null;SMPcprPanel()};if(s)s.onchange=function(){window.SMPCPSTK=s.value;SMPcprPanel()};};
 
 /* Table -> CSV / Excel download (every table that has a Share image button). Cell text keeps its small notes after " · ".
    Numbers such as +12.28, ₹3,307 or −₹878 become real numbers in Excel; the file name comes from the table's title. */
