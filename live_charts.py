@@ -370,7 +370,7 @@ def lkh_trades(c, L, mkt):
                         cur["stop"], cur["stopName"] = LAD[k][1], LAD[k][0]
                     break
             _f50 = (cur["entry"] + cur["hi"]) / 2.0
-            if cur["hi"] > cur["entry"] and _f50 > cur["stop"]:
+            if cur["hi"] >= cur["entry"] * 1.15 and _f50 > cur["stop"]:
                 cur["stop"], cur["stopName"] = _f50, "50% lock"
             if cl < cur["stop"]:
                 cur["exit"], cur["xt"] = cur["stop"], t
