@@ -338,6 +338,18 @@ def lkh_trades(c, L, mkt):
     last_entry = "22:45" if mkt == "MCX" else "14:45"
     close_t = "23:30" if mkt == "MCX" else "15:15"
     LAD = sorted([("Pivot", P), ("IB high", IH)] + [(nm, L[nm]) for nm in ("SMP", "T1", "T2", "T3", "T4", "T5", "T6") if L.get(nm) is not None], key=lambda x: x[1])
+    # extend the ladder above the top target so a big run keeps ratcheting the stop up (retain profit on a reversal)
+    _hh = [v for v in (c.get("h") or []) if v is not None]
+    if _hh:
+        _maxH = max(_hh)
+        _top = LAD[-1][1] if LAD else P
+        _step = (L["T6"] - L["T5"]) if (L.get("T6") is not None and L.get("T5") is not None and L["T6"] > L["T5"]) else max(0.5, (IH - (IL if IL is not None else _top * 0.98)) * 0.3)
+        if _step > 0:
+            _ex, _lab = _top + _step, 7
+            while _ex <= _maxH + _step and _lab < 60:
+                LAD.append(("T%d" % _lab, round(_ex, 2)))
+                _ex += _step
+                _lab += 1
     trig = max(P, IH)
     buf = (IH - IL) * 0.15 if (IL is not None and IH > IL) else max(0.5, trig * 0.0025)
     trig2 = trig + buf
