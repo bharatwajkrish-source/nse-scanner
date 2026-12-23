@@ -271,10 +271,12 @@ window.SMPLOT={NIFTY:65,SENSEX:20,GOLD:100,GOLDM:10,SILVER:30,SILVERM:5};
 window.SMPFR={on:false,spreadPct:0.4,slip:2,costRs:120};
 try{var _fr=JSON.parse(localStorage.getItem('smp-frict')||'null');if(_fr)window.SMPFR=Object.assign(window.SMPFR,_fr)}catch(e){}
 window.SMPfp=function(entry,lot){if(!SMPFR.on||!entry)return 0;return Math.round(((+entry)*(+SMPFR.spreadPct)/100+(+SMPFR.slip)+(+SMPFR.costRs)/(lot||1))*100)/100};
+/* Stop breathing room: a stop only triggers once price is 0.5% beyond the stop level, and the exit is booked at that 0.5%-below price. Applied to every strategy's stop exit so a trade is not chopped by a razor-thin poke (e.g. a re-buy landing 0.5 pt above Short SL). */
+window.SMPSB=0.005;window.SMPsb=function(s){return Math.round((+s)*(1-SMPSB)*100)/100};
 window.SMPlvTrades=function(c,L,live){var T=[],cur=null,n=c.t.length,last=live?n-1:n;if(!L||!L.SMP||n<2)return T;
   var kinds=[['SMP','SMP breakout','LSL',['T1','T2','T3','T4','T5']],['LSL','Long SL entry','SSL',['SMP','T1','T2','T3','T4']],['SSL','Short SL entry','DSMP',['LSL','SMP','T1','T2','T3']]];
   for(var i=1;i<n;i++){var t=c.t[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
-    if(cur){var g=cur;if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why=g.k===0?'Stop':'Trailing stop after '+g.tg[g.k-1];g.path.push([t,g.stop]);T.push(g);cur=null}
+    if(cur){var g=cur;if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why=g.k===0?'Stop':'Trailing stop after '+g.tg[g.k-1];g.path.push([t,g.stop]);T.push(g);cur=null}
       else{while(g.k<g.tg.length&&h>=L[g.tg[g.k]]){g.hit.push(g.tg[g.k]+' '+t);g.k++;var ns=g.k===1?g.entry:L[g.tg[g.k-2]];if(ns>g.stop){g.stop=ns;g.path.push([t,ns])}}
         if(g.k>=g.tg.length){g.exit=L[g.tg[g.tg.length-1]];g.xt=t;g.why='Last target '+g.tg[g.tg.length-1];T.push(g);cur=null}
         else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}}
@@ -296,7 +298,7 @@ window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SM
   var K=[['T1','BT1',function(){return L.T1-3},null],['SMP','BUY',function(){return L.A-0.25},null],['SSL','GRAY BUY',function(){return L.B+1.5},'BLU'],['DSMP','REV-BUY',function(){return L.DSMP-13},'B']];
   var tgtOf=function(k){return k==='B'?L.B+0.5:L[k]};
   for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
-    if(cur){var g=cur;if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop';T.push(g);cur=null}
+    if(cur){var g=cur;if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Stop';T.push(g);cur=null}
       else if(g.tg&&h>=tgtOf(g.tg)){g.exit=tgtOf(g.tg);g.xt=t;g.why='Target '+(g.tg==='BLU'?'BL Up':'B');T.push(g);cur=null}
       else if(!g.tg&&cl<c.l[i-1]){g.exit=cl;g.xt=t;g.why='Closed below the last candle';T.push(g);cur=null}
       else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}
@@ -304,7 +306,7 @@ window.SMPSTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.SM
     if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<K.length;j++){var lv=L[K[j][0]],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:K[j][1],t:t,entry:Math.round(en*100)/100,stop:Math.round(K[j][2]()*100)/100,tg:K[j][3]};
         if(g2.tg&&h>=tgtOf(g2.tg)&&cl>=tgtOf(g2.tg)){g2.exit=tgtOf(g2.tg);g2.xt=t;g2.why='Target';T.push(g2)}
-        else if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
+        else if(cl<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 /* Ladder (AK-style climb): buy as the premium climbs up through each line from Base toward Peak and beyond,
    instead of only above the top like SMPS. Rungs ascending: Short SL, Long SL, Peak, SMP, T1, T2, T3.
@@ -315,13 +317,13 @@ window.SMPLadTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!L.
   var below=function(j){return j>0?R[j-1][1]:L.B};
   for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
     if(cur){var g=cur;
-      if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop';T.push(g);cur=null}
+      if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Stop';T.push(g);cur=null}
       else if(cl<c.l[i-1]){g.exit=cl;g.xt=t;g.why='Closed below the last candle';T.push(g);cur=null}
       else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}
       if(cur||(T.length&&T[T.length-1].xt===t))continue}
     if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<R.length;j++){var nm=R[j][0],lv=R[j][1],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:'LAD '+nm,t:t,entry:Math.round(en*100)/100,stop:Math.round(below(j)*100)/100,rung:nm};
-        if(cl<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
+        if(cl<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 /* Trend-hold (5th): same entries as SMPS (buy the moment price crosses T1 / SMP / Short SL / DSMP),
    but instead of exiting on the next red candle it STAYS IN and trails the stop up the ladder of levels,
@@ -332,12 +334,12 @@ window.SMPTrendTrades=function(c,L,live){var T=[],cur=null,n=c.t.length;if(!L||!
   var trail=function(hi){var idx=-1;for(var j=0;j<rungs.length;j++){if(hi>=rungs[j])idx=j;}return idx>=2?rungs[idx-2]:(idx>=1?rungs[idx-1]:(idx===0?rungs[0]-(L.A-L.B)*0.236:null));};
   for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
     if(cur){var g=cur;if(h>g.hi)g.hi=h;var ts=trail(g.hi);if(ts!=null&&ts>g.stop)g.stop=Math.round(ts*100)/100;
-      if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Trailing stop';T.push(g);cur=null}
+      if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Trailing stop';T.push(g);cur=null}
       else if(t>='15:15'){g.exit=cl;g.xt=t;g.why='3:15 pm close';T.push(g);cur=null}
       if(cur||(T.length&&T[T.length-1].xt===t))continue}
     if(cur||(live&&i>=n-1)||t<'09:15'||t>'15:00')continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<EN.length;j++){var lv=EN[j][2],px=lv+0.5;if(lv!=null&&pc<lv&&h>=px){var en=Math.max(px,o),ini=trail(h),g2={type:'TREND '+EN[j][1],t:t,entry:Math.round(en*100)/100,hi:h,stop:Math.round((ini!=null?ini:L.B)*100)/100};
-        if(l<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Trailing stop';T.push(g2)}else cur=g2;break}}}
+        if(l<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Trailing stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
 /* Built-in SMPS-KS A / B (from the user's AK chart) for days already checked; a value typed on the chart wins */
 window.SMPKS_DEF={'NIFTY|CE|25500|22-12-2026|2026-12-18':{A:279,B:227.25},'NIFTY|CE|25300|22-12-2026|2026-12-18':{A:441.9,B:375.8},'NIFTY|PE|26200|22-12-2026|2026-12-18':{A:597.3,B:542.1}};
@@ -488,16 +490,16 @@ window.SMPopenTrades=function(D,keyFull){if(!D||!D.c||!D.lv)return null;var L0=D
   for(var i=0;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
     if(cur){if(h>cur.hi)cur.hi=h;for(var kk=R.length-1;kk>=0;kk--){if(cl>=R[kk][1]){if(R[kk][1]>cur.stop){cur.stop=R[kk][1];cur.stopName=R[kk][0];cur.stopIdx=kk}break}}
       var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
-      if(cl<cur.stop){cur.exit=cur.stop;cur.xt=t;cur.why='Closed below '+(cur.stopName||'line');trades.push(cur);afterStop(cur.stopIdx!=null?cur.stopIdx:belowIdx(cur.stop));cur=null}
+      if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+(cur.stopName||'line');trades.push(cur);afterStop(cur.stopIdx!=null?cur.stopIdx:belowIdx(cur.stop));cur=null}
       else if(t>='15:15'){cur.exit=cl;cur.xt=t;cur.why='3:15 close';trades.push(cur);rearm=false;needBelow=null;cur=null}
       if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
     if(cur||t<'09:15'||t>'15:00')continue;
     if(!started){started=true;var bi0=belowIdx(Math.min(o,l)),g={type:'Open buy',t:t,entry:Math.round(o*100)/100,hi:h,stop:Math.round((bi0>=0?R[bi0][1]:floor)*100)/100,stopName:bi0>=0?R[bi0][0]:'floor',stopIdx:bi0};
-      if(l<=g.stop){g.exit=g.stop;g.xt=t;g.why='Stop at '+g.stopName;trades.push(g);afterStop(bi0)}else cur=g;continue}
+      if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Stop at '+g.stopName;trades.push(g);afterStop(bi0)}else cur=g;continue}
     if(!rearm){if(needBelow==null||l<=needBelow)rearm=true;else continue}
     var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<R.length;j++){var lv=R[j][1],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:'Re-buy '+R[j][0],t:t,entry:Math.round(en*100)/100,hi:h,stop:Math.round((j>0?R[j-1][1]:floor)*100)/100,stopName:j>0?R[j-1][0]:'floor',stopIdx:j-1};
-      if(l<=g2.stop){g2.exit=g2.stop;g2.xt=t;g2.why='Stop at '+g2.stopName;trades.push(g2);afterStop(j-1)}else cur=g2;break}}}
+      if(l<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Stop at '+g2.stopName;trades.push(g2);afterStop(j-1)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];trades.push(cur)}
   return {trades:trades,lot:lot,c:c,L:L,key:key,ty:ty,st:st,m:m,td:td,nm:SMPixName(key)+' '+st+' '+ty};};
 window.SMPopenRun=function(D,keyFull){var R0=SMPopenTrades(D,keyFull);if(!R0)return '';
@@ -517,7 +519,7 @@ window.SMPtLadder=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[k
   for(var i=0;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
     if(cur){if(cur.hi==null||h>cur.hi)cur.hi=h;for(var k=TL.length-1;k>=0;k--){if(cl>=TL[k][1]){if(TL[k][1]>cur.stop){cur.stop=TL[k][1];cur.stopName=TL[k][0]}break}}
       var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
-      if(cl<cur.stop){cur.exit=cur.stop;cur.xt=t;cur.why='Closed below '+cur.stopName;trades.push(cur);cur=null}
+      if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+cur.stopName;trades.push(cur);cur=null}
       else if(t>='15:15'){cur.exit=cl;cur.xt=t;cur.why='3:15 close';trades.push(cur);cur=null}
       if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
     if(cur||t<'09:15'||t>'15:00')continue;var pc=i>0?c.c[i-1]:null;
@@ -546,7 +548,7 @@ window.SMPcprTrades=function(c,L,mkt,live){
     if(cur){if(h>cur.hi)cur.hi=h;
       for(var k=LAD.length-1;k>=0;k--){if(cl>=LAD[k][1]){if(LAD[k][1]>cur.stop){cur.stop=LAD[k][1];cur.stopName=LAD[k][0]}break}}
       var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
-      if(cl<cur.stop){cur.exit=cur.stop;cur.xt=t;cur.why='Closed below '+(cur.stopName||'stop');consec=cur.exit<cur.entry?consec+1:0;trades.push(cur);cur=null;continue}
+      if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+(cur.stopName||'stop');consec=cur.exit<cur.entry?consec+1:0;trades.push(cur);cur=null;continue}
       if(t>=closeT){cur.exit=cl;cur.xt=t;cur.why=(mkt==='MCX'?'11:30':'3:15')+' close';consec=cur.exit<cur.entry?consec+1:0;trades.push(cur);cur=null;continue}
       continue}
     if(t<ibEnd||t>lastEntry||consec>=MAXL)continue;

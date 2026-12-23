@@ -372,8 +372,9 @@ def lkh_trades(c, L, mkt):
             _f50 = (cur["entry"] + cur["hi"]) / 2.0
             if cur["hi"] >= cur["entry"] * 1.15 and _f50 > cur["stop"]:
                 cur["stop"], cur["stopName"] = _f50, "50% lock"
-            if cl < cur["stop"]:
-                cur["exit"], cur["xt"] = cur["stop"], t
+            _sb = round(cur["stop"] * (1 - 0.005), 2)  # 0.5% stop breathing room (mirrors SMPsb in smp.js)
+            if cl < _sb:
+                cur["exit"], cur["xt"] = _sb, t
                 consec = consec + 1 if cur["exit"] < cur["entry"] else 0
                 trades.append(cur)
                 cur = None
