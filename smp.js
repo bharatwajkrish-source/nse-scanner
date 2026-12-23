@@ -612,6 +612,24 @@ window.SMPcprPanel=function(){var el=document.getElementById('cprtab');if(!el)re
   if(!hasC(showK)){if(showK===ceK&&hasC(peK))showK=peK;else if(showK===peK&&hasC(ceK))showK=ceK}
   el.innerHTML=hd+ctrls+banner+'<div id="cpbody">'+(SMPcprOut(D,showK)||'<div class="mut">Neither '+Number(ceStk).toLocaleString('en-IN')+' CE nor '+Number(peStk).toLocaleString('en-IN')+' PE has traded yet today at this distance.</div>')+'</div><div class="mut" style="font-size:12px;margin-top:6px">Other side — '+otherTxt+'</div>';
   wire();};
+/* "Both sides" tab: pick a Put strike and a Call strike, see each one's open-buy result + the combined day total. */
+window.SMPbothPanel=function(){var el=document.getElementById('bothtab');if(!el)return;var D=window.SMPOPT&&SMPOPT.d;
+  var hd='<h3 style="margin:0 0 2px">Both sides — Call + Put together</h3><div class="mut" style="font-size:12px;margin:0 0 8px">Pick a Put strike and a Call strike to see both open-buy results together and the combined day total — handy for analysing how both sides played out. Hindsight mock, nothing is ordered.</div>';
+  var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
+  var wire=function(){var bi=document.getElementById('bidx'),bp=document.getElementById('bput'),bc=document.getElementById('bcall');if(bi)bi.onchange=function(){window.SMPBIX=bi.value;window.SMPBPUT=null;window.SMPBCALL=null;SMPbothPanel()};if(bp)bp.onchange=function(){window.SMPBPUT=bp.value;SMPbothPanel()};if(bc)bc.onchange=function(){window.SMPBCALL=bc.value;SMPbothPanel()}};
+  if(!D||!D.c||!D.meta){el.innerHTML=hd+'<div class="mut">No option data loaded yet.</div>';return}
+  var IX=window.SMPBIX||SMPixKeys()[0]||'NIFTY';
+  var strikesOf=function(tt){return Object.keys(D.c).filter(function(k){return k.indexOf(IX+'|'+tt+'|')===0}).sort(function(a,b){return (+a.split('|')[2])-(+b.split('|')[2])})};
+  var puts=strikesOf('PE'),calls=strikesOf('CE'),lab=function(k){var a=k.split('|');return [k,Number(a[2]).toLocaleString('en-IN')+' '+a[1]]};
+  if(!puts.length&&!calls.length){el.innerHTML=hd+'<div>Index '+sel('bidx',IX,window.SMPINDICES)+'</div><div class="mut" style="margin-top:6px">No strikes for this index today.</div>';wire();return}
+  var pk=window.SMPBPUT;if(puts.indexOf(pk)<0)pk=puts[Math.floor(puts.length/2)]||null;window.SMPBPUT=pk;
+  var ck=window.SMPBCALL;if(calls.indexOf(ck)<0)ck=calls[Math.floor(calls.length/2)]||null;window.SMPBCALL=ck;
+  var ctrls='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">Index '+sel('bidx',IX,window.SMPINDICES)+' Put '+(puts.length?sel('bput',pk,puts.map(lab)):'—')+' Call '+(calls.length?sel('bcall',ck,calls.map(lab)):'—')+'</div>';
+  var totOf=function(html){var m=html&&html.match(/Total<\/td><td[^>]*>([+\u2212])\u20b9([\d,]+)/);return m?(m[1]==='+'?1:-1)*parseInt(m[2].replace(/,/g,''),10):0};
+  var ph=pk?SMPopenRun(D,pk):'',ch=ck?SMPopenRun(D,ck):'',combined=totOf(ph)+totOf(ch);
+  var cstr=(combined>=0?'+':'−')+'₹'+Math.abs(combined).toLocaleString('en-IN');
+  el.innerHTML=hd+ctrls+'<div style="padding:9px 13px;border-radius:10px;background:'+(combined>=0?'#dcfce7':'#fee2e2')+';color:'+(combined>=0?'#065f46':'#991b1b')+';font-weight:700;margin:0 0 8px">Combined (Put + Call) today: '+cstr+'</div>'+(ph||'<div class="mut">No Put traded yet.</div>')+(ch||'<div class="mut">No Call traded yet.</div>');
+  wire();};
 
 /* Table -> CSV / Excel download (every table that has a Share image button). Cell text keeps its small notes after " · ".
    Numbers such as +12.28, ₹3,307 or −₹878 become real numbers in Excel; the file name comes from the table's title. */
