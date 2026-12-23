@@ -626,9 +626,11 @@ window.SMPbothPanel=function(){var el=document.getElementById('bothtab');if(!el)
   var ck=window.SMPBCALL;if(calls.indexOf(ck)<0)ck=calls[Math.floor(calls.length/2)]||null;window.SMPBCALL=ck;
   var ctrls='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">Index '+sel('bidx',IX,window.SMPINDICES)+' Put '+(puts.length?sel('bput',pk,puts.map(lab)):'—')+' Call '+(calls.length?sel('bcall',ck,calls.map(lab)):'—')+'</div>';
   var totOf=function(html){var m=html&&html.match(/Total<\/td><td[^>]*>([+\u2212])\u20b9([\d,]+)/);return m?(m[1]==='+'?1:-1)*parseInt(m[2].replace(/,/g,''),10):0};
+  var fm=function(v){return Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})};
+  var premLine=function(k){if(!k)return '';var c5=optDedup((D.c5||{})[k]),c=(c5&&c5.t&&c5.t.length>1?c5:optDedup((D.c||{})[k]));if(!c||!c.c)return '';var cc=c.c.filter(function(v){return v!=null}),hh=(c.h||[]).filter(function(v){return v!=null}),ll=(c.l||[]).filter(function(v){return v!=null});if(!cc.length)return '';var lt=cc[cc.length-1],o0=cc[0],chg=o0?(lt/o0-1)*100:0,a=k.split('|');return '<div style="font-size:13px;margin:12px 0 0;padding:7px 11px;border-radius:9px;background:#f8fafc;border:1px solid var(--bd)"><b>'+Number(a[2]).toLocaleString('en-IN')+' '+a[1]+'</b> · LTP <b>'+fm(lt)+'</b> <span style="color:'+(chg>=0?'#067a46':'#b03a2e')+';font-weight:600">'+(chg>=0?'+':'')+chg.toFixed(1)+'%</span> since open · high '+fm(hh.length?Math.max.apply(null,hh):lt)+' · low '+fm(ll.length?Math.min.apply(null,ll):lt)+'</div>'};
   var ph=pk?SMPopenRun(D,pk):'',ch=ck?SMPopenRun(D,ck):'',combined=totOf(ph)+totOf(ch);
   var cstr=(combined>=0?'+':'−')+'₹'+Math.abs(combined).toLocaleString('en-IN');
-  el.innerHTML=hd+ctrls+'<div style="padding:9px 13px;border-radius:10px;background:'+(combined>=0?'#dcfce7':'#fee2e2')+';color:'+(combined>=0?'#065f46':'#991b1b')+';font-weight:700;margin:0 0 8px">Combined (Put + Call) today: '+cstr+'</div>'+(ph||'<div class="mut">No Put traded yet.</div>')+(ch||'<div class="mut">No Call traded yet.</div>');
+  el.innerHTML=hd+ctrls+'<div style="padding:9px 13px;border-radius:10px;background:'+(combined>=0?'#dcfce7':'#fee2e2')+';color:'+(combined>=0?'#065f46':'#991b1b')+';font-weight:700;margin:0 0 8px">Combined (Put + Call) today: '+cstr+'</div>'+premLine(pk)+(ph||'<div class="mut">No Put traded yet.</div>')+premLine(ck)+(ch||'<div class="mut">No Call traded yet.</div>');
   wire();};
 
 /* Table -> CSV / Excel download (every table that has a Share image button). Cell text keeps its small notes after " · ".
