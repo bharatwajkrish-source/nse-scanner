@@ -368,7 +368,7 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
       var strkFor=function(ix){var set={};(ix==='ALL'?SMPixKeys():[ix]).forEach(function(k){Object.assign(set,strkByIdx[k]||{});Object.keys(agg[k]||{}).forEach(function(kk){set[kk]=1})});return Object.keys(set).sort(function(a,b){var A=a.split('|'),B=b.split('|');return A[0]!==B[0]?(A[0]==='CE'?-1:1):(+A[1]-+B[1])})};
       var stkOptHtml=function(ix){return [['ALL','All strikes']].concat(strkFor(ix).map(function(k){var a=k.split('|');return [k,a[1]+' '+a[0]]}))};
       var STRATS=[['smp','SMP',function(o){return o.na},function(o){return o.a},function(o){return true}],['smps','SMPS',function(o){return o.nb},function(o){return o.b},function(o){return true}],['lad','Ladder',function(o){return o.nl},function(o){return o.l},function(o){return true}],['trend','Trend',function(o){return o.ntr},function(o){return o.trp},function(o){return true}]];
-      var tbl=function(idx,nm,fS,fStrat){var g=agg[idx],ks=Object.keys(g).filter(function(k){return fS==='ALL'||k===fS});if(!ks.length)return '';
+      var tbl=function(idx,nm,fS,fStrat,fType){var g=agg[idx],ks=Object.keys(g).filter(function(k){return (fS==='ALL'||k===fS)&&(!fType||fType==='ALL'||k.indexOf(fType+'|')===0)});if(!ks.length)return '';
         ks.sort(function(a,b){var A=g[a],B=g[b];return A.typ!==B.typ?(A.typ==='CE'?-1:1):A.strike-B.strike});
         var cols=STRATS.filter(function(s){return !fStrat||fStrat==='ALL'||s[0]===fStrat}),showKS=false;
         var Tsum={};cols.forEach(function(s){Tsum[s[0]]=0});ks.forEach(function(k){cols.forEach(function(s){Tsum[s[0]]+=s[3](g[k])})});
@@ -378,19 +378,19 @@ window.SMPstratPanel=function(){var el=document.getElementById('smprep');if(!el)
           +'<table data-share-title="'+ttl+'" style="width:100%;border-collapse:collapse;font-size:12px"><tr style="color:#666;text-align:right"><th style="text-align:left">Strike</th><th style="text-align:right">Peak / Base</th>'+(showKS?'<th style="text-align:right">Peak / Base (KS)</th>':'')+cols.map(function(s){return '<th>'+s[1]+'</th><th>'+s[1]+' ₹</th>'}).join('')+'</tr>'
           +ks.map(function(k){var o=g[k];return '<tr style="border-top:1px solid #eee"><td>'+o.strike+' '+o.typ+'</td>'+abc(o.A,o.B)+(showKS?abc(o.kA,o.kB):'')+cols.map(function(s){var has=s[4](o);return '<td style="text-align:right">'+(has?s[2](o):'-')+'</td>'+(has?rs(s[3](o)):'<td class="mut" style="text-align:right">-</td>')}).join('')+'</tr>'}).join('')
           +'<tr style="border-top:2px solid #ccc;font-weight:700"><td>Total</td><td></td>'+(showKS?'<td></td>':'')+cols.map(function(s){return '<td></td>'+rs(Tsum[s[0]])}).join('')+'</table>'};
-      var render=function(){var fI=(document.getElementById('pfidx')||{}).value||'ALL',fS=(document.getElementById('pfstk')||{}).value||'ALL',fStrat=(document.getElementById('pfstrat')||{}).value||'ALL';
+      var render=function(){var fI=(document.getElementById('pfidx')||{}).value||'ALL',fS=(document.getElementById('pfstk')||{}).value||'ALL',fStrat=(document.getElementById('pfstrat')||{}).value||'ALL',fType=(document.getElementById('pftype')||{}).value||'ALL';
         var ixs=fI==='ALL'?SMPixKeys():[fI];
-        var body=ixs.map(function(ix){return tbl(ix,SMPixName(ix),fS,fStrat)}).join('')||'<div class="mut">No trades for this filter.</div>';
+        var body=ixs.map(function(ix){return tbl(ix,SMPixName(ix),fS,fStrat,fType)}).join('')||'<div class="mut">No trades for this filter.</div>';
         if(fStrat!=='ALL'&&fS!=='ALL'&&used.length===1&&window.SMPstratDetail){body+=ixs.map(function(ix){return SMPstratDetail(used[0],ix+'|'+fS,fStrat)}).join('')}
         if(fS!=='ALL'&&window.SMPopenMock){used.forEach(function(dd){body+=ixs.map(function(ix){return SMPopenMock(dd,ix+'|'+fS)}).join('')})}
         document.getElementById('pfbody').innerHTML=body};
       var sel=function(id,cur,list){return '<select id="'+id+'" style="padding:4px 6px;border-radius:8px;border:1px solid var(--bd)">'+list.map(function(o){return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select>'};
       el.innerHTML='<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px"><b>SMP strategies · '+label+'</b><button type="button" id="smprb" style="padding:4px 10px;border-radius:8px;border:1px solid var(--bd);background:#fff">◀ Back</button></div>'
-        +(used.length?'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px">Index '+sel('pfidx',(window.SMPIDX||'ALL'),[['ALL','All']].concat(window.SMPINDICES))+' Strike '+sel('pfstk','ALL',stkOptHtml(window.SMPIDX||'ALL'))+' Strategy '+sel('pfstrat','ALL',[['ALL','All strategies'],['smp','SMP'],['smps','SMPS'],['lad','Ladder'],['trend','Trend']])+'</div><div id="pfbody"></div><div class="mut" style="font-size:11px;margin-top:4px">₹ = 1 lot per strike, summed over '+ndays+' day'+(ndays>1?'s':'')+'.</div>':'<div class="mut">No saved days in this range yet.</div>');
+        +(used.length?'<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px">Index '+sel('pfidx',(window.SMPIDX||'ALL'),[['ALL','All']].concat(window.SMPINDICES))+' Type '+sel('pftype','ALL',[['ALL','Call + Put'],['CE','Call (CE)'],['PE','Put (PE)']])+' Strike '+sel('pfstk','ALL',stkOptHtml(window.SMPIDX||'ALL'))+' Strategy '+sel('pfstrat','ALL',[['ALL','All strategies'],['smp','SMP'],['smps','SMPS'],['lad','Ladder'],['trend','Trend']])+'</div><div id="pfbody"></div><div class="mut" style="font-size:11px;margin-top:4px">₹ = 1 lot per strike, summed over '+ndays+' day'+(ndays>1?'s':'')+'.</div>':'<div class="mut">No saved days in this range yet.</div>');
       var bb=document.getElementById('smprb');if(bb)bb.onclick=function(){SMPstratPanel()};
       var fi=document.getElementById('pfidx'),fs=document.getElementById('pfstk'),fst=document.getElementById('pfstrat');
       var rebuildStk=function(){var ix=(fi&&fi.value)||'ALL';if(fs)fs.innerHTML=stkOptHtml(ix).map(function(o){return '<option value="'+o[0]+'">'+o[1]+'</option>'}).join('')};
-      if(fi)fi.onchange=function(){rebuildStk();render()};if(fs)fs.onchange=render;if(fst)fst.onchange=render;
+      if(fi)fi.onchange=function(){rebuildStk();render()};if(fs)fs.onchange=render;if(fst)fst.onchange=render;var fty=document.getElementById('pftype');if(fty)fty.onchange=render;
       if(used.length)render()})};
   var atm=function(days){
     var show=function(D2,ttl){
