@@ -309,6 +309,130 @@ def smp_alerts(out, now):
                         % (fm(p), tc, fm(L["DT1"]), fm(L["DSMP"]), fm(L["SMP"]), fm(L["T1"]), fm(L["T2"]), fm(L["T3"])))
 
 
+LKH_WATCH = ("NIFTY", "SENSEX", "GOLDM", "SILVERM")   # LKH strategy entry/exit Telegram alerts, on the ATM Call & Put
+
+
+def _ib(c, mkt):
+    """Initial Balance = the first hour's high / low of the option's own candles."""
+    a, b = ("09:00", "10:00") if mkt == "MCX" else ("09:15", "10:15")
+    T, H, Lw = c.get("t") or [], c.get("h") or [], c.get("l") or []
+    hi = lo = None
+    for i in range(min(len(T), len(H), len(Lw))):
+        if T[i] < a or T[i] >= b or H[i] is None or Lw[i] is None:
+            continue
+        hi = H[i] if hi is None else max(hi, H[i])
+        lo = Lw[i] if lo is None else min(lo, Lw[i])
+    return None if hi is None else {"h": hi, "l": lo}
+
+
+def lkh_trades(c, L, mkt):
+    """CPR pivot + opening-range breakout on an option's own candles (same rules as the LKH tab in the app)."""
+    A, B = L.get("A"), L.get("B")
+    if A is None or B is None:
+        return []
+    I = _ib(c, mkt)
+    if not I:
+        return []
+    P, IH = (A + B) / 2.0, I["h"]
+    ib_end = "10:00" if mkt == "MCX" else "10:15"
+    last_entry = "23:00" if mkt == "MCX" else "15:00"
+    close_t = "23:30" if mkt == "MCX" else "15:15"
+    LAD = sorted([("Pivot", P), ("IB high", IH)] + [(nm, L[nm]) for nm in ("SMP", "T1", "T2", "T3", "T4", "T5", "T6") if L.get(nm) is not None], key=lambda x: x[1])
+    trig = max(P, IH)
+    T, H, Lw, C = c.get("t") or [], c.get("h") or [], c.get("l") or [], c.get("c") or []
+    n = min(len(T), len(H), len(Lw), len(C))
+    trades, cur = [], None
+    for i in range(1, n):
+        t, h, l, cl, pc = T[i], H[i], Lw[i], C[i], C[i - 1]
+        if cl is None or h is None or l is None or pc is None:
+            continue
+        if cur:
+            if h > cur["hi"]:
+                cur["hi"] = h
+            for k in range(len(LAD) - 1, -1, -1):
+                if cl >= LAD[k][1]:
+                    if LAD[k][1] > cur["stop"]:
+                        cur["stop"], cur["stopName"] = LAD[k][1], LAD[k][0]
+                    break
+            if cl < cur["stop"]:
+                cur["exit"], cur["xt"] = cur["stop"], t
+                trades.append(cur)
+                cur = None
+                continue
+            if t >= close_t:
+                cur["exit"], cur["xt"] = cl, t
+                trades.append(cur)
+                cur = None
+                continue
+            continue
+        if t < ib_end or t > last_entry:
+            continue
+        if pc < trig and cl >= trig:
+            cur = {"t": t, "entry": round(cl, 2), "hi": h, "stop": round(P, 2), "stopName": "Pivot"}
+    if cur:
+        cur["open"] = True
+        trades.append(cur)
+    return trades
+
+
+def lkh_alerts(out, now):
+    """Telegram when the LKH strategy enters or exits on the ATM Call / Put of the watched contracts (paper info only)."""
+    import notify
+    hm = now.strftime("%H:%M")
+    if now.weekday() > 4:
+        return
+    st = out.setdefault("lkhal", {})
+    day = now.strftime("%Y-%m-%d")
+    if st.get("d") != day:
+        st.clear()
+        st["d"] = day
+    mn = lambda a: int(a[:2]) * 60 + int(a[3:5])
+    recent = lambda t: 0 <= (mn(hm) - mn(t)) <= 8
+    fm = lambda v: "{:,.2f}".format(v).rstrip("0").rstrip(".")
+    nm_of = lambda k: {"NIFTY": "Nifty", "SENSEX": "Sensex", "GOLDM": "Gold mini", "SILVERM": "Silver mini", "GOLD": "Gold", "SILVER": "Silver"}.get(k, k)
+    for key in LKH_WATCH:
+        m = (out.get("meta") or {}).get(key) or {}
+        atm = m.get("atm")
+        if not atm:
+            continue
+        mkt = "MCX" if key in ("GOLD", "GOLDM", "SILVER", "SILVERM") else "NSE"
+        if mkt == "NSE" and not ("09:20" <= hm <= "15:30"):
+            continue
+        if mkt == "MCX" and not ("09:05" <= hm <= "23:35"):
+            continue
+        for t in ("CE", "PE"):
+            name = "%s|%s|%s" % (key, t, atm)
+            L = (out.get("lv") or {}).get(name)
+            c = (out.get("c5") or {}).get(name) or (out.get("c") or {}).get(name)
+            if not L or not L.get("A") or not c or len(c.get("c") or []) < 3:
+                continue
+            trades = lkh_trades(c, L, mkt)
+            if not trades:
+                continue
+            s0 = st.setdefault(name, {})
+            last = trades[-1]
+            etag = last["t"]
+            if s0.get("ein") != etag:
+                if recent(last["t"]):
+                    dirn = "market UP \u2191 (Call buy)" if t == "CE" else "market DOWN \u2193 (Put buy)"
+                    nxt = next((x for x in ("T1", "T2", "T3") if L.get(x) and L[x] > last["entry"]), None)
+                    notify.send("\U0001F7E2 LKH ENTRY \u00b7 %s %s %s\nBuy @ %s \u2014 %s\nStop %s%s\n(paper info only, nothing ordered)" % (
+                        nm_of(key), fm(atm), t, fm(last["entry"]), dirn, fm(last["stop"]),
+                        " \u00b7 next " + nxt + " " + fm(L[nxt]) if nxt else ""))
+                s0["ein"] = etag
+            closed = [g for g in trades if g.get("xt")]
+            if closed:
+                lc = closed[-1]
+                xtag = lc["t"] + ">" + lc["xt"]
+                if s0.get("eout") != xtag:
+                    if recent(lc["xt"]):
+                        pts = lc["exit"] - lc["entry"]
+                        notify.send("\U0001F534 LKH EXIT \u00b7 %s %s %s\nExited @ %s (entered %s @ %s), %s%s pts\n(paper info only)" % (
+                            nm_of(key), fm(atm), t, fm(lc["exit"]), lc["t"], fm(lc["entry"]),
+                            "+" if pts >= 0 else "", fm(pts)))
+                    s0["eout"] = xtag
+
+
 def c5_refresh(out, key, series, hdr, now, last=False):
     """5-minute candles of each option series (for SMPS, the AK-style trades), fetched again only after a new 5-minute candle
     has completed (or once, for a closed day). series: [(name, fyers symbol)]."""
@@ -345,6 +469,7 @@ def option_charts(path, app_id, token, now, items):
         out["c5"], out["c5at"] = old.get("c5") or {}, old.get("c5at") or {}
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
             out["smpal"] = old.get("smpal") or {}
+            out["lkhal"] = old.get("lkhal") or {}
         for k0, m0 in out["meta"].items():
             m0.setdefault("day", str(old.get("asof", ""))[:10])
     except Exception:
@@ -430,6 +555,7 @@ def option_charts(path, app_id, token, now, items):
         print("WARNING: premarket levels:", type(e).__name__, str(e)[:100])
     try:
         smp_alerts(out, now)
+        lkh_alerts(out, now)
     except Exception as e:
         print("WARNING: SMP line alerts:", type(e).__name__, str(e)[:100])
     with open(path, "w") as f:
