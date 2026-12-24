@@ -151,10 +151,27 @@ window.SMPixName=function(key){var f=(window.SMPINDICES||[]).filter(function(x){
 function optSave(){try{localStorage.setItem('smp-optsel',JSON.stringify(SMPOPT.saved))}catch(e){}}
 /* GitHub's branch file link is cached for up to 5 minutes. Ask GitHub which version is newest (an unchanged answer is free),
    then read that exact version, which is never stale. Falls back to the branch link if GitHub says no. */
-/* Fetch the live-branch file straight from raw.githubusercontent with a per-call cache-buster.
-   A unique ?t= returns the freshest commit (verified), so we avoid the GitHub API SHA lookup,
-   whose 60-requests/hour unauthenticated limit was being blown by the 30s polling and left data ~5 min stale. */
-window.SMPliveURL=function(f){return Promise.resolve('https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/live/'+f+'?t='+Date.now())};
+/* raw.githubusercontent caches the live-branch file ~5 min and IGNORES a ?t= query, so the branch URL
+   goes stale in ~5-7 min cycles. A per-commit SHA URL is immutable and always fresh. We look the SHA up
+   via the GitHub API but cache it in localStorage (shared across every tab) with a ~90s TTL, so all tabs
+   together stay well under the 60-requests/hour unauthenticated limit; on any rate-limit we reuse the last
+   known SHA (still a real, fresh commit) rather than the stale branch. Result: data is at most ~90s old. */
+window.SMPliveURL=(function(){
+  var B='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/',
+      API='https://api.github.com/repos/bharatwajkrish-source/nse-scanner/git/ref/heads/live',
+      KEY='smp-live-sha',TTL=90000,bk=0;
+  function cached(){try{var j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&/^[0-9a-f]{40}$/.test(j.sha)&&typeof j.at==='number')return j}catch(e){}return null}
+  function store(sha){try{localStorage.setItem(KEY,JSON.stringify({sha:sha,at:Date.now()}))}catch(e){}}
+  function url(f,sha){return sha?B+sha+'/'+f:B+'live/'+f+'?'+Date.now()}
+  return function(f){
+    var c=cached();
+    if(c&&Date.now()-c.at<TTL)return Promise.resolve(url(f,c.sha));   // recent SHA, shared across tabs
+    if(Date.now()<bk)return Promise.resolve(url(f,c&&c.sha));          // in rate-limit backoff: reuse last SHA
+    return fetch(API,{cache:'no-cache'}).then(function(r){if(!r.ok){bk=Date.now()+120000;return null}return r.json()})
+      .then(function(j){var sha=j&&j.object&&j.object.sha;if(/^[0-9a-f]{40}$/.test(sha||'')){store(sha);return url(f,sha)}return url(f,c&&c.sha)})
+      .catch(function(){bk=Date.now()+120000;return url(f,c&&c.sha)});
+  };
+})();
 window.SMPoptFetch=function(){return SMPliveURL('optlive.json').then(function(u){return fetch(u,{cache:u.indexOf('/live/')>0?'no-store':'default'})}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(!SMPOPT.d||String(j.asof)>=String(SMPOPT.d.asof)))SMPOPT.d=j}).catch(function(){})};
 function optAge(a){a=String(a||'');return '<span class="optclk" style="display:block;font-size:13px;color:var(--fg);margin:2px 0" data-asof="'+a+'">'+optClk(a)+'</span>'}
 function optClk(a){var t=Date.parse(a),now=new Date(),ist=new Date(now.getTime()+(330+now.getTimezoneOffset())*60000),p2=function(n){return (n<10?'0':'')+n},
