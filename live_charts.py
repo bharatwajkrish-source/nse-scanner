@@ -509,7 +509,7 @@ def token_alert(out, now, app_id, token):
         notify.send(
             "\U0001F514 Fyers token looks expired \u2014 today's live charts and alerts are not updating.\n"
             "Fix: run fyers_token.py, paste the new token into the GitHub secret FYERS_TOKEN, then re-start the morning scans.\n"
-            "(" + (err or "") + ")")
+            "(" + (err or "") + ")", owner_only=True)
         st["sent"] = True
 
 

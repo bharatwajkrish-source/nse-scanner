@@ -24,10 +24,15 @@ def state_of(strength, side, sideways):
     return "Call (weak)" if call else "Put (weak)" if put else "Wait"
 
 
-def send(text):
-    """TELEGRAM_CHAT_ID can hold one number or several separated by commas (you, family members...)."""
+def send(text, owner_only=False):
+    """TELEGRAM_CHAT_ID can hold one number or several separated by commas (you, family members...).
+       owner_only=True sends to just the owner — TELEGRAM_OWNER_ID if that secret is set, otherwise the first id
+       in TELEGRAM_CHAT_ID (you) — for private maintenance notes like an expired Fyers token."""
     tok, chats = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     ids = [c.strip() for c in chats.replace(";", ",").split(",") if c.strip()]
+    if owner_only:
+        own = os.environ.get("TELEGRAM_OWNER_ID", "").strip()
+        ids = [own] if own else ids[:1]
     if not (tok and ids):
         return False
     ok = False
