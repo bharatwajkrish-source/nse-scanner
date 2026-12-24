@@ -439,7 +439,7 @@ def lkh_alerts(out, now):
                     nxt = next((x for x in ("T1", "T2", "T3") if L.get(x) and L[x] > last["entry"]), None)
                     notify.send("\U0001F7E2 LKH ENTRY \u00b7 %s %s %s\nBuy @ %s \u2014 %s\nStop %s%s\n(paper info only, nothing ordered)" % (
                         nm_of(key), fm(atm), t, fm(last["entry"]), dirn, fm(last["stop"]),
-                        " \u00b7 next " + nxt + " " + fm(L[nxt]) if nxt else ""))
+                        " \u00b7 next " + nxt + " " + fm(L[nxt]) if nxt else ""), owner_only=True)
                 s0["ein"] = etag
             closed = [g for g in trades if g.get("xt")]
             if closed:
@@ -450,7 +450,7 @@ def lkh_alerts(out, now):
                         pts = lc["exit"] - lc["entry"]
                         notify.send("\U0001F534 LKH EXIT \u00b7 %s %s %s\nExited @ %s (entered %s @ %s), %s%s pts\n(paper info only)" % (
                             nm_of(key), fm(atm), t, fm(lc["exit"]), lc["t"], fm(lc["entry"]),
-                            "+" if pts >= 0 else "", fm(pts)))
+                            "+" if pts >= 0 else "", fm(pts)), owner_only=True)
                     s0["eout"] = xtag
 
 
