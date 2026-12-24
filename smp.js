@@ -281,7 +281,7 @@ window.SMPlvTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length,last=live
     if(cur){var g=cur;if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why=g.k===0?'Stop':'Trailing stop after '+g.tg[g.k-1];g.path.push([t,g.stop]);T.push(g);cur=null}
       else{while(g.k<g.tg.length&&h>=L[g.tg[g.k]]){g.hit.push(g.tg[g.k]+' '+t);g.k++;var ns=g.k===1?g.entry:L[g.tg[g.k-2]];if(ns>g.stop){g.stop=ns;g.path.push([t,ns])}}
         if(g.k>=g.tg.length){g.exit=L[g.tg[g.tg.length-1]];g.xt=t;g.why='Last target '+g.tg[g.tg.length-1];T.push(g);cur=null}
-        else if(t>=(S&&S.mcx?'23:30':'15:15')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'3:15')+' pm close';T.push(g);cur=null}}
+        else if(t>=(S&&S.mcx?'23:30':'14:45')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'2:45')+' pm close';T.push(g);cur=null}}
       continue}
     if(i>=last||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'14:45')||T.length>=3)continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<kinds.length;j++){var K=kinds[j],lv0=L[K[0]];if(pc<=lv0&&cl>lv0){cur={type:K[1],lvl:K[0],t:t,entry:cl,stop:L[K[2]],stop0:L[K[2]],tg:K[3],k:0,hit:[],path:[[t,L[K[2]]]]};break}}}
@@ -303,9 +303,9 @@ window.SMPSTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length;if(!L||!L.
     if(cur){var g=cur;if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Stop';T.push(g);cur=null}
       else if(g.tg&&h>=tgtOf(g.tg)){g.exit=tgtOf(g.tg);g.xt=t;g.why='Target '+(g.tg==='BLU'?'BL Up':'B');T.push(g);cur=null}
       else if(!g.tg&&cl<c.l[i-1]){g.exit=cl;g.xt=t;g.why='Closed below the last candle';T.push(g);cur=null}
-      else if(t>=(S&&S.mcx?'23:30':'15:15')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'3:15')+' pm close';T.push(g);cur=null}
+      else if(t>=(S&&S.mcx?'23:30':'14:45')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'2:45')+' pm close';T.push(g);cur=null}
       if(cur||T.length&&T[T.length-1].xt===t)continue}
-    if(cur||(live&&i>=n-1)||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'15:00'))continue;var pc=c.c[i-1];if(pc==null)continue;
+    if(cur||(live&&i>=n-1)||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'14:45'))continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<K.length;j++){var lv=L[K[j][0]],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:K[j][1],t:t,entry:Math.round(en*100)/100,stop:Math.round(K[j][2]()*100)/100,tg:K[j][3]};
         if(g2.tg&&h>=tgtOf(g2.tg)&&cl>=tgtOf(g2.tg)){g2.exit=tgtOf(g2.tg);g2.xt=t;g2.why='Target';T.push(g2)}
         else if(cl<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
@@ -321,9 +321,9 @@ window.SMPLadTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length;if(!L||!
     if(cur){var g=cur;
       if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Stop';T.push(g);cur=null}
       else if(cl<c.l[i-1]){g.exit=cl;g.xt=t;g.why='Closed below the last candle';T.push(g);cur=null}
-      else if(t>=(S&&S.mcx?'23:30':'15:15')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'3:15')+' pm close';T.push(g);cur=null}
+      else if(t>=(S&&S.mcx?'23:30':'14:45')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'2:45')+' pm close';T.push(g);cur=null}
       if(cur||(T.length&&T[T.length-1].xt===t))continue}
-    if(cur||(live&&i>=n-1)||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'15:00'))continue;var pc=c.c[i-1];if(pc==null)continue;
+    if(cur||(live&&i>=n-1)||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'14:45'))continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<R.length;j++){var nm=R[j][0],lv=R[j][1],px=lv+0.5;if(pc<lv&&h>=px){var en=Math.max(px,o),g2={type:'LAD '+nm,t:t,entry:Math.round(en*100)/100,stop:Math.round(below(j)*100)/100,rung:nm};
         if(cl<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
@@ -337,9 +337,9 @@ window.SMPTrendTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length;if(!L|
   for(var i=1;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
     if(cur){var g=cur;if(h>g.hi)g.hi=h;var ts=trail(g.hi);if(ts!=null&&ts>g.stop)g.stop=Math.round(ts*100)/100;
       if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Trailing stop';T.push(g);cur=null}
-      else if(t>=(S&&S.mcx?'23:30':'15:15')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'3:15')+' pm close';T.push(g);cur=null}
+      else if(t>=(S&&S.mcx?'23:30':'14:45')){g.exit=cl;g.xt=t;g.why=(S&&S.mcx?'11:30':'2:45')+' pm close';T.push(g);cur=null}
       if(cur||(T.length&&T[T.length-1].xt===t))continue}
-    if(cur||(live&&i>=n-1)||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'15:00'))continue;var pc=c.c[i-1];if(pc==null)continue;
+    if(cur||(live&&i>=n-1)||t<(S&&S.mcx?'09:00':'09:15')||t>(S&&S.mcx?'22:45':'14:45'))continue;var pc=c.c[i-1];if(pc==null)continue;
     for(var j=0;j<EN.length;j++){var lv=EN[j][2],px=lv+0.5;if(lv!=null&&pc<lv&&h>=px){var en=Math.max(px,o),ini=trail(h),g2={type:'TREND '+EN[j][1],t:t,entry:Math.round(en*100)/100,hi:h,stop:Math.round((ini!=null?ini:L.B)*100)/100};
         if(l<=SMPsb(g2.stop)){g2.exit=SMPsb(g2.stop);g2.xt=t;g2.why='Trailing stop';T.push(g2)}else cur=g2;break}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];T.push(cur)}return T};
@@ -493,9 +493,9 @@ window.SMPopenTrades=function(D,keyFull){if(!D||!D.c||!D.lv)return null;var L0=D
     if(cur){if(h>cur.hi)cur.hi=h;for(var kk=R.length-1;kk>=0;kk--){if(cl>=R[kk][1]){if(R[kk][1]>cur.stop){cur.stop=R[kk][1];cur.stopName=R[kk][0];cur.stopIdx=kk}break}}
       var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
       if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+(cur.stopName||'line');trades.push(cur);afterStop(cur.stopIdx!=null?cur.stopIdx:belowIdx(cur.stop));cur=null}
-      else if(t>=(S.mcx?S.c:'15:15')){cur.exit=cl;cur.xt=t;cur.why=(S.mcx?S.lbl:'3:15')+' close';trades.push(cur);rearm=false;needBelow=null;cur=null}
+      else if(t>=(S.mcx?S.c:'14:45')){cur.exit=cl;cur.xt=t;cur.why=(S.mcx?S.lbl:'2:45')+' close';trades.push(cur);rearm=false;needBelow=null;cur=null}
       if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
-    if(cur||t<(S.mcx?S.o:'09:15')||t>(S.mcx?S.e:'15:00'))continue;
+    if(cur||t<(S.mcx?S.o:'09:15')||t>(S.mcx?S.e:'14:45'))continue;
     if(!started){started=true;var bi0=belowIdx(Math.min(o,l)),g={type:'Open buy',t:t,entry:Math.round(o*100)/100,hi:h,stop:Math.round((bi0>=0?R[bi0][1]:floor)*100)/100,stopName:bi0>=0?R[bi0][0]:'floor',stopIdx:bi0};
       if(l<=SMPsb(g.stop)){g.exit=SMPsb(g.stop);g.xt=t;g.why='Stop at '+g.stopName;trades.push(g);afterStop(bi0)}else cur=g;continue}
     if(!rearm){if(needBelow==null||l<=needBelow)rearm=true;else continue}
@@ -522,9 +522,9 @@ window.SMPtLadder=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[k
     if(cur){if(cur.hi==null||h>cur.hi)cur.hi=h;for(var k=TL.length-1;k>=0;k--){if(cl>=TL[k][1]){if(TL[k][1]>cur.stop){cur.stop=TL[k][1];cur.stopName=TL[k][0]}break}}
       var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
       if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+cur.stopName;trades.push(cur);cur=null}
-      else if(t>=(S.mcx?S.c:'15:15')){cur.exit=cl;cur.xt=t;cur.why=(S.mcx?S.lbl:'3:15')+' close';trades.push(cur);cur=null}
+      else if(t>=(S.mcx?S.c:'14:45')){cur.exit=cl;cur.xt=t;cur.why=(S.mcx?S.lbl:'2:45')+' close';trades.push(cur);cur=null}
       if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
-    if(cur||t<(S.mcx?S.o:'09:15')||t>(S.mcx?S.e:'15:00'))continue;var pc=i>0?c.c[i-1]:null;
+    if(cur||t<(S.mcx?S.o:'09:15')||t>(S.mcx?S.e:'14:45'))continue;var pc=i>0?c.c[i-1]:null;
     if(cl>=L.T1&&pc!=null&&pc<L.T1&&h>=L.T1+BUF){cur={type:'Enter T1+'+BUF,t:t,entry:Math.round((L.T1+BUF)*100)/100,stop:Math.round(L.T1*100)/100,stopName:'T1'};
       for(var kk=TL.length-1;kk>=0;kk--){if(cl>=TL[kk][1]){if(TL[kk][1]>cur.stop){cur.stop=TL[kk][1];cur.stopName=TL[kk][0]}break}}}}
   if(cur){cur.open=1;cur.now=c.c[n-1];trades.push(cur)}
@@ -540,7 +540,7 @@ window.SMPtLadder=function(D,keyFull){if(!D||!D.c||!D.lv)return '';var L0=D.lv[k
 window.SMPcprTrades=function(c,L,mkt,live){
   if(!c||!c.t||!c.t.length||!L||L.A==null||L.B==null)return [];
   var P=(L.A+L.B)/2,I=window.SMPib?SMPib(c,mkt):null,IH=I?I.h:null,IL=I?I.l:null;if(IH==null)return [];
-  var ibEnd=mkt==='MCX'?'10:00':'10:15',lastEntry=mkt==='MCX'?'22:45':'14:45',closeT=mkt==='MCX'?'23:30':'15:15';
+  var ibEnd=mkt==='MCX'?'10:00':'10:15',lastEntry=mkt==='MCX'?'22:45':'14:45',closeT=mkt==='MCX'?'23:30':'14:45';
   var LAD=[['Pivot',P],['IB high',IH],['SMP',L.SMP],['T1',L.T1],['T2',L.T2],['T3',L.T3],['T4',L.T4],['T5',L.T5],['T6',L.T6]].filter(function(x){return x[1]!=null&&isFinite(x[1])}).sort(function(a,b){return a[1]-b[1]});
   // extend the ladder above the top target so a big run keeps ratcheting the stop up (retain profit on a reversal)
   var _hh=c.h.filter(function(v){return v!=null}),_maxH=_hh.length?Math.max.apply(null,_hh):null,_top=LAD.length?LAD[LAD.length-1][1]:P,_step=(L.T6!=null&&L.T5!=null&&L.T6>L.T5)?(L.T6-L.T5):Math.max(0.5,(IH-(IL!=null?IL:_top*0.98))*0.3);
@@ -551,7 +551,7 @@ window.SMPcprTrades=function(c,L,mkt,live){
       for(var k=LAD.length-1;k>=0;k--){if(cl>=LAD[k][1]){if(LAD[k][1]>cur.stop){cur.stop=LAD[k][1];cur.stopName=LAD[k][0]}break}}
       var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
       if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+(cur.stopName||'stop');consec=cur.exit<cur.entry?consec+1:0;trades.push(cur);cur=null;continue}
-      if(t>=closeT){cur.exit=cl;cur.xt=t;cur.why=(mkt==='MCX'?'11:30':'3:15')+' close';consec=cur.exit<cur.entry?consec+1:0;trades.push(cur);cur=null;continue}
+      if(t>=closeT){cur.exit=cl;cur.xt=t;cur.why=(mkt==='MCX'?'11:30':'2:45')+' close';consec=cur.exit<cur.entry?consec+1:0;trades.push(cur);cur=null;continue}
       continue}
     if(t<ibEnd||t>lastEntry||consec>=MAXL)continue;
     if(pc<trig2&&cl>=trig2)cur={type:'LKH breakout',t:t,entry:Math.round(cl*100)/100,hi:h,stop:Math.round(P*100)/100,stopName:'Pivot'};}
