@@ -511,10 +511,10 @@ window.SMPopenTrades=function(D,keyFull){if(!D||!D.c||!D.lv)return null;var L0=D
   var n=c.t.length,trades=[],cur=null,started=false,rearm=true,needBelow=null,S=SMPses(key);
   var afterStop=function(si){if(si<0){needBelow=null;rearm=false;return}var vs=R[si][1],vd=si>0?R[si-1][1]:floor,gap=vs-vd;needBelow=vs-0.3*gap;rearm=false};
   for(var i=0;i<n;i++){var t=c.t[i],o=c.o[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
-    if(cur){if(h>cur.hi)cur.hi=h;for(var kk=R.length-1;kk>=0;kk--){if(cl>=R[kk][1]){if(R[kk][1]>cur.stop){cur.stop=R[kk][1];cur.stopName=R[kk][0];cur.stopIdx=kk}break}}
-      var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}
-      if(cl<SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Closed below '+(cur.stopName||'line');trades.push(cur);afterStop(cur.stopIdx!=null?cur.stopIdx:belowIdx(cur.stop));cur=null}
+    if(cur){
+      if(l<=SMPsb(cur.stop)){cur.exit=SMPsb(cur.stop);cur.xt=t;cur.why='Stop hit '+(cur.stopName||'line');trades.push(cur);afterStop(cur.stopIdx!=null?cur.stopIdx:belowIdx(cur.stop));cur=null}  // touch-based: the premium dipped to the stop this candle
       else if(t>=(S.mcx?S.c:'14:45')){cur.exit=cl;cur.xt=t;cur.why=(S.mcx?S.lbl:'2:45')+' close';trades.push(cur);rearm=false;needBelow=null;cur=null}
+      else{if(h>cur.hi)cur.hi=h;for(var kk=R.length-1;kk>=0;kk--){if(cl>=R[kk][1]){if(R[kk][1]>cur.stop){cur.stop=R[kk][1];cur.stopName=R[kk][0];cur.stopIdx=kk}break}}var _f50=(cur.entry+cur.hi)/2;if(cur.hi>=cur.entry*1.15&&_f50>cur.stop){cur.stop=_f50;cur.stopName='50% lock'}}  // survived: climb the stop on the close for the next candle
       if(cur||(trades.length&&trades[trades.length-1].xt===t))continue}
     if(cur||t<(S.mcx?S.o:'09:15')||t>(S.mcx?S.e:'14:45'))continue;
     if(!started){started=true;var bi0=belowIdx(Math.min(o,l)),g={type:'Open buy',t:t,entry:Math.round(o*100)/100,hi:h,stop:Math.round((bi0>=0?R[bi0][1]:floor)*100)/100,stopName:bi0>=0?R[bi0][0]:'floor',stopIdx:bi0};
