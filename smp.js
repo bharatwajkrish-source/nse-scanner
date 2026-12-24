@@ -151,9 +151,10 @@ window.SMPixName=function(key){var f=(window.SMPINDICES||[]).filter(function(x){
 function optSave(){try{localStorage.setItem('smp-optsel',JSON.stringify(SMPOPT.saved))}catch(e){}}
 /* GitHub's branch file link is cached for up to 5 minutes. Ask GitHub which version is newest (an unchanged answer is free),
    then read that exact version, which is never stale. Falls back to the branch link if GitHub says no. */
-window.SMPliveURL=(function(){var sha=null,at=0,B='https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/';
-  return function(f){var go=Date.now()-at<25000?Promise.resolve(sha):fetch('https://api.github.com/repos/bharatwajkrish-source/nse-scanner/git/ref/heads/live',{cache:'no-cache'}).then(function(r){if(!r.ok){at=Date.now()+300000;sha=null;return null}return r.json()}).then(function(j){if(!j)return null;at=Math.max(at,Date.now());sha=j&&j.object&&j.object.sha||null;return sha}).catch(function(){at=Date.now();sha=null;return null});
-    return go.then(function(h){return h?B+h+'/'+f:B+'live/'+f+'?'+Date.now()})}})();
+/* Fetch the live-branch file straight from raw.githubusercontent with a per-call cache-buster.
+   A unique ?t= returns the freshest commit (verified), so we avoid the GitHub API SHA lookup,
+   whose 60-requests/hour unauthenticated limit was being blown by the 30s polling and left data ~5 min stale. */
+window.SMPliveURL=function(f){return Promise.resolve('https://raw.githubusercontent.com/bharatwajkrish-source/nse-scanner/live/'+f+'?t='+Date.now())};
 window.SMPoptFetch=function(){return SMPliveURL('optlive.json').then(function(u){return fetch(u,{cache:u.indexOf('/live/')>0?'no-store':'default'})}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&(!SMPOPT.d||String(j.asof)>=String(SMPOPT.d.asof)))SMPOPT.d=j}).catch(function(){})};
 function optAge(a){a=String(a||'');return '<span class="optclk" style="display:block;font-size:13px;color:var(--fg);margin:2px 0" data-asof="'+a+'">'+optClk(a)+'</span>'}
 function optClk(a){var t=Date.parse(a),now=new Date(),ist=new Date(now.getTime()+(330+now.getTimezoneOffset())*60000),p2=function(n){return (n<10?'0':'')+n},
@@ -681,7 +682,11 @@ document.addEventListener('change',function(e){var x=e.target;
 function alertless(w,t){var s=w.querySelector('.aberr');if(!s){s=document.createElement('b');s.className='aberr';s.style.color='#b03a2e';w.appendChild(s)}s.textContent=t}
 window.SMPoptBox=function(key,a){SMPOPT.args[key]=a||{};return '<div class="optbox" id="optbox-'+key+'" style="margin-top:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px">'+optInner(key)+'</div>'};
 // every 30 seconds: fresh option candles, redrawn in place (the rest of the page keeps its own 1-minute refresh)
-setInterval(function(){if(document.hidden||!document.querySelector('.optbox'))return;SMPoptFetch().then(function(){document.querySelectorAll('.optbox').forEach(function(b){var k=b.id.replace('optbox-','');if(SMPOPT.args[k])b.innerHTML=optInner(k)})})},30000);
+setInterval(function(){if(document.hidden)return;SMPoptFetch().then(function(){document.querySelectorAll('.optbox').forEach(function(b){var k=b.id.replace('optbox-','');if(SMPOPT.args[k])b.innerHTML=optInner(k)});
+  var ae=document.activeElement;if(ae&&ae.tagName==='SELECT')return;      // don't rebuild while a dropdown is open
+  var vis=function(id){var e=document.getElementById(id);return e&&e.offsetParent!==null};  // only the visible live tab, and these keep their selection in window vars
+  try{if(vis('bothtab'))SMPbothPanel()}catch(e){}
+  try{if(vis('cprtab'))SMPcprPanel()}catch(e){}})},30000);
 document.addEventListener('change',function(e){var k=e.target&&e.target.dataset&&e.target.dataset.optk;if(!k||e.target.tagName!=='SELECT')return;e.stopPropagation();var c0=SMPOPT.sel[k]||{},t0=c0.t||'CE',u={k:+e.target.value};u['k'+t0]=+e.target.value;SMPOPT.sel[k]=Object.assign({},c0,u);SMPOPT.saved[k]=Object.assign({},SMPOPT.sel[k]);optSave();var b=document.getElementById('optbox-'+k);if(b)b.innerHTML=optInner(k)},true);
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button[data-optt]');if(!b)return;var k=b.dataset.optk,c0=SMPOPT.sel[k]||{},t1=b.dataset.optt,u={t:t1};if(c0.k&&!c0['k'+(c0.t||'CE')])u['k'+(c0.t||'CE')]=c0.k;if(c0['k'+t1])u.k=c0['k'+t1];SMPOPT.sel[k]=Object.assign({},c0,u);SMPOPT.saved[k]=Object.assign({},SMPOPT.sel[k]);optSave();var x=document.getElementById('optbox-'+k);if(x)x.innerHTML=optInner(k)});
 window.SMPchartRaw=function(c,lv,marks,ud){if(!c||!c.t||!c.t.length)return'';
