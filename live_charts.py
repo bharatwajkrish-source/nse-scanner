@@ -476,6 +476,43 @@ def c5_refresh(out, key, series, hdr, now, last=False):
         at[key] = ("last " if last else "") + stamp
 
 
+def token_alert(out, now, app_id, token):
+    """Once a day, during market hours, if the Fyers token keeps getting rejected (so charts/alerts can't update),
+       Telegram the owner so they can refresh it. Sent to TELEGRAM_CHAT_ID only (the owner)."""
+    import notify
+    hm = now.strftime("%H:%M")
+    if now.weekday() > 4 or not (("09:15" <= hm <= "15:30") or ("09:00" <= hm <= "23:30")):
+        return
+    st = out.setdefault("tokal", {})
+    day = now.strftime("%Y-%m-%d")
+    if st.get("d") != day:
+        st.clear()
+        st["d"] = day
+    if st.get("sent"):
+        return
+    sym = next((cfg["fy_index"] for cfg in O.INDICES.values()), None)
+    if not sym:
+        return
+    err = None
+    try:
+        lp = O.fy_quotes([sym], app_id, token).get(sym, {}).get("lp")
+        if lp is not None:
+            st["fail"] = 0      # token is working
+            return
+        err = "no quote returned"
+    except RuntimeError as e:   # fy_quotes raises when Fyers rejects the request (e.g. expired token)
+        err = str(e)[:160]
+    except Exception:
+        return                  # network / transient: do not count as a token failure
+    st["fail"] = st.get("fail", 0) + 1
+    if st["fail"] >= 3:         # ~3 rounds (a couple of minutes) of no authenticated data
+        notify.send(
+            "\U0001F514 Fyers token looks expired \u2014 today's live charts and alerts are not updating.\n"
+            "Fix: run fyers_token.py, paste the new token into the GitHub secret FYERS_TOKEN, then re-start the morning scans.\n"
+            "(" + (err or "") + ")")
+        st["sent"] = True
+
+
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
     Puts (nearest expiry); MCX Gold and Silver, ATM ± 5 strikes, both Calls and Puts, on their strike grid. Refreshed with the live charts (about every minute)."""
@@ -577,6 +614,7 @@ def option_charts(path, app_id, token, now, items):
     except Exception as e:
         print("WARNING: premarket levels:", type(e).__name__, str(e)[:100])
     try:
+        token_alert(out, now, app_id, token)
         smp_alerts(out, now)
         lkh_alerts(out, now)
     except Exception as e:
