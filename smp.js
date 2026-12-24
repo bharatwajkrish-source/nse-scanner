@@ -147,7 +147,7 @@ window.SMPoptStrengthHtml=function(R,type,sold,undName){if(!R)return'';var col={
 window.SMPOPT={d:null,sel:{},args:{},saved:(function(){try{return JSON.parse(localStorage.getItem('smp-optsel')||'{}')||{}}catch(e){return {}}})()};
 window.SMPINDICES=window.SMPINDICES||[['NIFTY','Nifty'],['SENSEX','Sensex']];
 window.SMPixKeys=function(){return (window.SMPINDICES||[]).map(function(x){return x[0]})};
-window.SMPixName=function(key){var f=(window.SMPINDICES||[]).filter(function(x){return x[0]===key})[0];return f?f[1]:SMPixName(key)};
+window.SMPixName=function(key){var f=(window.SMPINDICES||[]).filter(function(x){return x[0]===key})[0];return f?f[1]:(key==='NIFTY'?'Nifty':key==='SENSEX'?'Sensex':key)};
 function optSave(){try{localStorage.setItem('smp-optsel',JSON.stringify(SMPOPT.saved))}catch(e){}}
 /* GitHub's branch file link is cached for up to 5 minutes. Ask GitHub which version is newest (an unchanged answer is free),
    then read that exact version, which is never stale. Falls back to the branch link if GitHub says no. */
