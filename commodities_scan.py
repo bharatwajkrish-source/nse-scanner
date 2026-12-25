@@ -388,6 +388,7 @@ RENKO_BRICK = {"GOLD": 100, "GOLDM": 100, "GOLDPETAL": 10, "SILVER": 150, "SILVE
 COOLDOWN_MIN = 15          # Trend-break and Renko: no new entry within 15 minutes of the last one
 LAST_ENTRY = "23:00"
 OPT_TIME_EXIT = "23:15"      # commodity options: every open trade is closed at the premium of the first scan at or after 11:15 pm
+FUT_TIME_EXIT = "23:30"      # commodity futures: every open trade is closed at the price of the first scan at or after 11:30 pm (MCX session end)
 OPT_LAST_ENTRY = "23:00"     # commodity options: no new trade after 11 pm (any tracker)
 
 
@@ -417,6 +418,9 @@ def step_leg(g, side, p, hm):
     if st not in ("Active", "T1 hit", "T2 hit", "T3 hit") or g.get("exit_price") is not None:
         return
     if "t4" not in g:
+        if hm >= FUT_TIME_EXIT:        # session end: close any still-open futures trade at the current price
+            g["status"], g["exit_at"], g["exit_price"] = "Day close (11:30pm)", hm, p
+            return
         if st == "T3 hit":
             return
         if fav(g["t3"]):

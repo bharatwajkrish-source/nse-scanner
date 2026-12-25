@@ -22,7 +22,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
 .chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
 .card{scroll-margin-top:56px}#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}#nav .sb{color:var(--up);border-color:var(--up)}#nav .ss{color:var(--dn);border-color:var(--dn)}.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
-</style><link rel="stylesheet" href="smp.css?v=202612241853"><script src="smp.js?v=202612241853" defer></script><script>window.MV_FOR='com';window.MV_PAGE='com'</script><script src="morning.js?v=202612241853" defer></script></head><body>
+</style><link rel="stylesheet" href="smp.css?v=202612250655"><script src="smp.js?v=202612250655" defer></script><script>window.MV_FOR='com';window.MV_PAGE='com'</script><script src="morning.js?v=202612250655" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>Commodity Helper (MCX futures)</h1><div id="up">Loading…</div>
 <a class="nav" href="mcxoptions.html"><b>Commodity options (gold and silver) →</b> ATM 1 to ATM 4, three trackers, Buy / Sell, premium charts</a>
@@ -151,6 +151,7 @@ function cfOpenDraw(){const el=$('cfopen');if(!el||!D)return;const its=D.items||
   if(!cs||!cs.t||!cs.t.length||A==null||B==null){body='<div class="mut">No opening-range or candle data for '+it.label+' yet (forms through the first hour).</div>';}
   else{const kf=it.key+'|FUT|0',D2={meta:{},lv:{},c:{},c5:{}};D2.meta[it.key]={day:today};D2.lv[kf]={A:A,B:B};D2.c[kf]=cs;
     let R=null;var _sb=window.SMPSB;window.SMPSB=0.002;try{R=SMPopenTrades(D2,kf);}catch(e){R=null;}window.SMPSB=_sb;  // futures stop buffer 0.2% (tighter than the 0.5% used on option premiums)
+    if(it.day_closed&&R&&R.trades&&R.trades.length){var _lt=R.trades[R.trades.length-1];if(_lt.open){_lt.open=0;if(_lt.exit==null)_lt.exit=(_lt.now!=null?_lt.now:_lt.entry);_lt.xt=_lt.xt||'11:30pm';_lt.why='Day close (11:30pm)';}}  // session over: close the still-open trade
     var _ch='';try{if(R&&R.c&&R.L&&window.SMPtradeChart)_ch=SMPtradeChart(R.c,R.L,R.trades,it.key,it.label+' · buy at open');}catch(e){_ch='';}
     if(!R||!R.trades||!R.trades.length){body='<div class="mut">No buy-at-open trades for '+it.label+' today yet.</div>'+_ch;}
     else{let tot=0;const rows=R.trades.map((g,i)=>{const open=g.open?1:0,px=open?(g.now!=null?g.now:g.exit):g.exit,net=px-g.entry,pnl=net*mult*lots,mg=mgPer*lots,ret=mgPer?net*mult/mgPer*100:null,col=net>=0?'#0a7a3d':'#c0392b';tot+=pnl;
@@ -177,8 +178,10 @@ const cPts=(g,side)=>{const sg=side==='SELL'?-1:1;if(g.exit_price!=null)return(g
 const cAt=g=>g.exit_at||g.t3_at||g.stop_at||'';
 function ctRows(){const rows=[],lots=Math.max(1,Math.floor(+CT.lots)||1);
   (D.items||[]).forEach(it=>{if(!inGrp(CT.k,it.key))return;const S=(D[CT.w]&&D[CT.w][it.key])||[];
+    const _today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
     S.forEach(sg=>{if(CT.side!=='ALL'&&sg.side!==CT.side)return;let g=sg.leg;if(!g)return;if(cpCustom())g=cSim(it,sg);const pp=cPts(g,sg.side),q=it.mult*lots,mg=cfMg(it)*lots;
-      rows.push({k:it.key,label:it.label,sym:(it.symbol||'').replace('MCX:',''),date:sg.date||'',time:sg.time,side:sg.side,entry:g.entry,now:g.exit_price!=null?g.exit_price:g.now,stop:g.stop,t1:g.t1,t2:g.t2,t3:g.t3,status:g.status,sell:g.entry+pp*(sg.side==='SELL'?-1:1),sat:cAt(g),closed:cDone(g),pts:pp,rs:pp*q,pct:g.entry?pp/g.entry*100:null,fund:g.entry*q,mg,pctm:mg?pp*q/mg*100:null,lots,mult:it.mult})})});
+      const _ended=sg.date&&sg.date<_today,_closed=cDone(g)||_ended,_status=(_ended&&!cDone(g))?'Day close (11:30pm)':g.status;
+      rows.push({k:it.key,label:it.label,sym:(it.symbol||'').replace('MCX:',''),date:sg.date||'',time:sg.time,side:sg.side,entry:g.entry,now:g.exit_price!=null?g.exit_price:g.now,stop:g.stop,t1:g.t1,t2:g.t2,t3:g.t3,status:_status,sell:g.entry+pp*(sg.side==='SELL'?-1:1),sat:cAt(g),closed:_closed,pts:pp,rs:pp*q,pct:g.entry?pp/g.entry*100:null,fund:g.entry*q,mg,pctm:mg?pp*q/mg*100:null,lots,mult:it.mult})})});
   rows.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));return rows}
 function ctDraw(){const el=$('ctab');if(!el||!D)return;
   const opt=(v,t,c)=>`<option value="${v}"${c==v?' selected':''}>${t}</option>`,rows=ctRows(),one=!!item(CT.k);
