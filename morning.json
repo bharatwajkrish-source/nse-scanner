@@ -1,0 +1,411 @@
+{
+ "updated": "2026-12-26T20:58:01+05:30",
+ "now_ist": "26/12/2026, 20:58:01",
+ "items": [
+  {
+   "label": "GIFT Nifty",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 25397.5,
+   "prev": 25447.0,
+   "chg": -0.19,
+   "time": "26 Dec 02:44",
+   "symbol": "NSE website 29-Dec-2026"
+  },
+  {
+   "label": "Nifty 50",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 25280.4,
+   "prev": 25526.0,
+   "chg": -0.96,
+   "time": "26 Dec 20:58",
+   "symbol": "NSE website"
+  },
+  {
+   "label": "Bank Nifty",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 62977.1,
+   "prev": 62990.5,
+   "chg": -0.02,
+   "time": "26 Dec 20:58",
+   "symbol": "NSE website"
+  },
+  {
+   "label": "S&P 500",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 7432.9,
+   "prev": 7378.44,
+   "chg": 0.74,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Nasdaq",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 25190.58,
+   "prev": 25028.96,
+   "chg": 0.65,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Dow Jones",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 50536.18,
+   "prev": 50106.46,
+   "chg": 0.86,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "FTSE 100 (UK)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 10946.32,
+   "prev": 10907.4,
+   "chg": 0.36,
+   "time": "24 Dec 17:55"
+  },
+  {
+   "label": "DAX (Germany)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 26314.42,
+   "prev": 25939.93,
+   "chg": 1.44,
+   "time": "23 Dec 21:55"
+  },
+  {
+   "label": "CAC 40 (France)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 8382.2,
+   "prev": 8355.68,
+   "chg": 0.32,
+   "time": "24 Dec 21:55"
+  },
+  {
+   "label": "Euro Stoxx 50",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 6241.82,
+   "prev": 6173.03,
+   "chg": 1.11,
+   "time": "23 Dec 21:55"
+  },
+  {
+   "label": "Nikkei (Japan)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 60280.1,
+   "prev": 60615.39,
+   "chg": -0.55,
+   "time": "25 Dec 11:55"
+  },
+  {
+   "label": "Hang Seng (HK)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 22674.88,
+   "prev": 22593.49,
+   "chg": 0.36,
+   "time": "24 Dec 09:30"
+  },
+  {
+   "label": "KOSPI (Korea)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 5262.06,
+   "prev": 5223.44,
+   "chg": 0.74,
+   "time": "24 Dec 11:25"
+  },
+  {
+   "label": "Taiwan",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 38078.38,
+   "prev": 37271.13,
+   "chg": 2.17,
+   "time": "24 Dec 10:55"
+  },
+  {
+   "label": "Shanghai (China)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 3561.19,
+   "prev": 3583.72,
+   "chg": -0.63,
+   "time": "25 Dec 12:25"
+  },
+  {
+   "label": "ASX 200 (Australia)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 9026.9,
+   "prev": 8968.5,
+   "chg": 0.65,
+   "time": "24 Dec 10:15"
+  },
+  {
+   "label": "Singapore STI",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 4813.76,
+   "prev": 4806.12,
+   "chg": 0.16,
+   "time": "24 Dec 09:25"
+  },
+  {
+   "label": "S&P 500 futures",
+   "group": "US futures (live)",
+   "use": [
+    "opt"
+   ],
+   "price": 7496.5,
+   "prev": 7441.5,
+   "chg": 0.74,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Nasdaq futures",
+   "group": "US futures (live)",
+   "use": [
+    "opt"
+   ],
+   "price": 28277.0,
+   "prev": 28142.5,
+   "chg": 0.48,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "US 10-yr yield",
+   "group": "Risk gauges",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 5.032,
+   "prev": 5.028,
+   "chg": 0.08,
+   "time": "25 Dec 00:25",
+   "bp": 0.4
+  },
+  {
+   "label": "US VIX (fear)",
+   "group": "Risk gauges",
+   "use": [
+    "opt"
+   ],
+   "price": 14.82,
+   "prev": 15.68,
+   "chg": -5.48,
+   "time": "24 Dec 23:45"
+  },
+  {
+   "label": "Brent crude",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 87.73,
+   "prev": 90.65,
+   "chg": -3.22,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "WTI crude",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 80.53,
+   "prev": 81.29,
+   "chg": -0.93,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Gold (COMEX)",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 3644.8,
+   "prev": 3618.6,
+   "chg": 0.72,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Silver (COMEX)",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 42.65,
+   "prev": 41.46,
+   "chg": 2.86,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Natural gas",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 3.12,
+   "prev": 3.54,
+   "chg": -11.91,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Copper",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 5.51,
+   "prev": 5.41,
+   "chg": 1.79,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "Dollar index",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 106.06,
+   "prev": 106.37,
+   "chg": -0.29,
+   "time": "24 Dec 23:25"
+  },
+  {
+   "label": "USD / INR",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 92.93,
+   "prev": 92.85,
+   "chg": 0.09,
+   "time": "25 Dec 09:00"
+  },
+  {
+   "label": "USD / JPY",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 161.8,
+   "prev": 161.61,
+   "chg": 0.12,
+   "time": "25 Dec 13:45"
+  },
+  {
+   "label": "India VIX",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 12.69,
+   "prev": 13.07,
+   "chg": -2.87,
+   "time": "24 Dec 15:25"
+  }
+ ],
+ "warnings": [
+  "Fyers said: {'message': 'Please provide valid token', 'code': -15, 's': 'error'} (token expired?)"
+ ],
+ "fii": {
+  "dii": 2211.2,
+  "date": "24-Dec-2026",
+  "fii": -1855.15
+ },
+ "preopen": null,
+ "events": [],
+ "gift_last": {
+  "label": "GIFT Nifty",
+  "group": "India",
+  "use": [
+   "opt"
+  ],
+  "price": 25397.5,
+  "prev": 25447.0,
+  "chg": -0.19,
+  "time": "26 Dec 02:44",
+  "symbol": "NSE website 29-Dec-2026"
+ },
+ "prestate": {
+  "d": "2026-12-25"
+ },
+ "newsstate": {
+  "try": "2026-12-26T19:53:31+05:30",
+  "ev": [
+   [
+    "2026-12-23T19:00+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: Core PCE Price Index m/m"
+   ],
+   [
+    "2026-12-23T19:00+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: Final GDP q/q"
+   ],
+   [
+    "2026-12-24T09:14+05:30",
+    "\ud83c\uddef\ud83c\uddf5 Japan: BOJ Gov Ueda Speaks"
+   ]
+  ],
+  "ev_at": "2026-12-26T19:53:31+05:30",
+  "sent": [
+   "2026-12-24T06:35+05:30 \ud83c\uddef\ud83c\uddf5 Japan: BOJ Gov Ueda Speaks"
+  ],
+  "list_d": "2026-12-25"
+ },
+ "worldstate": {
+  "d": "2026-12-26",
+  "DAX (Germany)+": 1,
+  "Silver (COMEX)+": 1,
+  "Brent crude-": 1
+ }
+}
