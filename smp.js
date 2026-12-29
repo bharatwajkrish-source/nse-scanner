@@ -296,6 +296,30 @@ window.SMPses=function(key){return {mcx:(window.MV_FOR==='com'||/^(GOLD|SILVER)/
 /* Freshest known premium for a strike: the latest-timestamped close across the 3-min and 5-min series
    (the engine runs on 5-min bars, but the 3-min series is usually a few minutes fresher for the live 'now'). */
 window.SMPlastPx=function(D,keyFull){var pick=null;[(D&&D.c||{})[keyFull],(D&&D.c5||{})[keyFull]].forEach(function(raw){var cc=raw&&optDedup(raw);if(cc&&cc.t&&cc.t.length){var i=cc.t.length-1;if(cc.c[i]!=null&&(!pick||cc.t[i]>pick.t))pick={px:cc.c[i],t:cc.t[i]}}});return pick};
+
+/* ---- Live market depth (via the Cloudflare Worker; see depth-worker/SETUP.md) ---- */
+function SMPf2(n){return (n==null||isNaN(n))?'':Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function SMPqy(n){return (n==null)?'':Number(n).toLocaleString('en-IN')}
+window.SMPdepthURL=function(v){try{if(v!==undefined)localStorage.setItem('smp-depth-url',(v||'').trim());return (localStorage.getItem('smp-depth-url')||'').trim().replace(/\/+$/,'')}catch(e){return ''}};
+window.SMPdepthState={sym:null,label:'',last:null};
+window.SMPdepthBox=function(){return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>Live depth</b><input id="smpdepth-url" placeholder="paste your depth Worker URL" value="'+SMPdepthURL()+'" style="flex:1;min-width:200px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd)"><span class="mut" style="font-size:11px">live \u00b7 updates ~3s</span></div><div id="smpdepth-body"></div>'};
+window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body');if(!el)return;var S=SMPdepthState,url=SMPdepthURL();
+  if(!url){el.innerHTML='<div class="mut" style="font-size:12px">Paste your depth Worker URL above to go live (one-time, see SETUP.md).</div>';return}
+  if(!S.sym){el.innerHTML='<div class="mut" style="font-size:12px">Pick an instrument to see its live order book.</div>';return}
+  var d=S.last;if(!d){el.innerHTML='<div class="mut" style="font-size:12px">Loading '+(S.label||S.sym)+' \u2026</div>';return}
+  if(d.s!=='ok'){el.innerHTML='<div class="mut" style="font-size:12px">'+((d.msg||'No depth')+' \u00b7 '+(S.label||S.sym))+'</div>';return}
+  var bk=d.book||{},bids=bk.bids||[],ask=bk.ask||[],rows='';
+  for(var i=0;i<5;i++){var b=bids[i]||{},a=ask[i]||{};rows+='<tr><td style="text-align:right;color:#0a7a3d">'+SMPqy(b.q)+'</td><td style="text-align:right;font-weight:600;color:#0a7a3d">'+SMPf2(b.p)+'</td><td style="width:12px"></td><td style="font-weight:600;color:#c0392b">'+SMPf2(a.p)+'</td><td style="color:#c0392b">'+SMPqy(a.q)+'</td></tr>'}
+  var tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
+  el.innerHTML='<div style="font-weight:700;margin-bottom:3px">'+(S.label||S.sym)+(bk.ltp!=null?' \u00b7 LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?' <span style="color:'+(bk.chp>=0?'#0a7a3d':'#c0392b')+'">'+(bk.chp>=0?'+':'')+bk.chp+'%</span>':'')+'</div>'+
+    '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:#888"><th style="text-align:right">Bid qty</th><th style="text-align:right">Bid</th><th></th><th style="text-align:left">Ask</th><th style="text-align:left">Ask qty</th></tr>'+rows+'</table>'+
+    '<div style="margin-top:6px"><div style="display:flex;height:16px;border-radius:4px;overflow:hidden"><div style="width:'+bp+'%;background:#0a7a3d"></div><div style="width:'+(100-bp)+'%;background:#c0392b"></div></div><div class="mut" style="font-size:11px;display:flex;justify-content:space-between"><span>Buyers '+SMPqy(tb)+' ('+bp+'%)</span><span>Sellers '+SMPqy(ts)+' ('+(100-bp)+'%)</span></div></div>'+
+    '<div class="mut" style="font-size:10px;margin-top:3px">live \u00b7 '+new Date(d.ts||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+'</div>'};
+window.SMPdepthPoll=function(){var S=SMPdepthState,url=SMPdepthURL();if(!url||!S.sym)return;
+  fetch(url+'/depth?symbol='+encodeURIComponent(S.sym)+'&t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){SMPdepthState.last=j;SMPdepthRender()}).catch(function(){})};
+window.SMPdepthSet=function(sym,label){var S=SMPdepthState;if(sym!==S.sym){S.sym=sym||null;S.label=label||sym||'';S.last=null}SMPdepthRender();if(SMPdepthURL()&&S.sym)SMPdepthPoll()};
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='smpdepth-url'){SMPdepthURL(e.target.value);SMPdepthState.last=null;SMPdepthRender();SMPdepthPoll()}});
+if(!window.SMPdepthTimer){window.SMPdepthTimer=setInterval(function(){if(!document.hidden)SMPdepthPoll()},3000)}
 window.SMPlvTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length,last=live?n-1:n;if(!L||!L.SMP||n<2)return T;
   var kinds=[['SMP','SMP breakout','LSL',['T1','T2','T3','T4','T5']],['LSL','Long SL entry','SSL',['SMP','T1','T2','T3','T4']],['SSL','Short SL entry','DSMP',['LSL','SMP','T1','T2','T3']]];
   for(var i=1;i<n;i++){var t=c.t[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;

@@ -22,7 +22,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 .row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.row label{display:block}
 .chips span{display:inline-block;margin:2px 8px 2px 0;font-size:13px}.chips .n{color:var(--mut)}
 .card{scroll-margin-top:56px}#nav{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:6px 0;margin-bottom:8px}#nav button{white-space:nowrap}#nav .sb{color:var(--up);border-color:var(--up)}#nav .ss{color:var(--dn);border-color:var(--dn)}.ic{outline:2px solid var(--up);border-radius:12px}.ic.sell{outline-color:var(--dn)}
-</style><link rel="stylesheet" href="smp.css?v=202612250655"><script src="smp.js?v=202612250655" defer></script><script>window.MV_FOR='com';window.MV_PAGE='com'</script><script src="morning.js?v=202612250655" defer></script></head><body>
+</style><link rel="stylesheet" href="smp.css?v=202612292119"><script src="smp.js?v=202612292119" defer></script><script>window.MV_FOR='com';window.MV_PAGE='com'</script><script src="morning.js?v=202612292119" defer></script></head><body>
 <div class="smp-note">For learning and <b>paper trading</b> only. Not investment advice or a recommendation to buy or sell. Trading carries risk of loss; data can be late or wrong. Check everything yourself.</div>
 <h1>Commodity Helper (MCX futures)</h1><div id="up">Loading…</div>
 <a class="nav" href="mcxoptions.html"><b>Commodity options (gold and silver) →</b> ATM 1 to ATM 4, three trackers, Buy / Sell, premium charts</a>
@@ -30,6 +30,7 @@ input{width:90px}button{cursor:pointer;padding:6px 12px;border-radius:8px;border
 <div id="nav"></div>
 <div id="app"></div>
 <div class="card" id="cfopen"></div>
+<div class="card" id="smpdepthcard"></div>
 <div class="card" id="ctab"></div>
 <div class="card" id="bk"></div>
 <div class="card mut"><b>How the call is made:</b> five checks on the 3-minute chart of the most traded contract: above/below the opening range (first 30 minutes of the session, from 9:00), above/below VWAP, 3-minute trend (EMA9 vs EMA20), RSI(14), and above/below the previous close. <b>BUY</b> needs at least 3 bullish checks and at most 1 bearish; <b>SELL</b> is the opposite; <b>strong</b> means 4 or more, <b>weak</b> exactly 3. Nothing is shown before 9:30 AM or after 11:15 PM. <b>Plan:</b> stop = 0.60% of your entry price (the same for every commodity); T1 = 0.60%, T2 = 0.90%, T3 = 1.20% above the entry for a BUY, below it for a SELL (above the entry for a BUY, below for a SELL). You can edit every level in My trades. Crude oil and gold often move most when the US markets open (about 6:30 to 8:30 PM India time), so the evening signals matter.</div>
@@ -144,6 +145,7 @@ const OB=Object.assign({k:'GOLDPETAL',lots:1},rd('cob'));
 function cfMgRate(k){k=k||'';if(/^GOLD/.test(k))return 0.10;if(/^SILVER/.test(k))return 0.12;if(/^CRUDE/.test(k))return 0.20;if(/^NATURAL/.test(k))return 0.35;if(k==='COPPER')return 0.11;if(k==='ZINC')return 0.12;return 0.12}
 function cfAutoMg(it){if(!it||it.lp==null)return 0;return Math.round(cfMgRate(it.key)*it.lp*(it.mult||1))}
 function cfMg(it){return (+CMG[it.key]||cfAutoMg(it))}
+function cfDepthDraw(){const el=$('smpdepthcard');if(!el||!window.SMPdepthBox)return;if(!document.getElementById('smpdepth-body'))el.innerHTML='<h2 style="margin:0 0 6px">Live market depth</h2>'+SMPdepthBox();const it=item(OB.k)||(D&&D.items||[])[0];if(it&&it.symbol)SMPdepthSet(it.symbol,it.label);}
 function cfOpenDraw(){const el=$('cfopen');if(!el||!D)return;const its=D.items||[];if(!its.length){el.innerHTML='';return;}
   const it=item(OB.k)||its[0];OB.k=it.key;const lots=Math.max(1,Math.floor(+OB.lots)||1),mult=it.mult||1,mgAuto=cfAutoMg(it),mgPer=+CMG[it.key]||mgAuto,mgIsAuto=!(+CMG[it.key]);
   const cs=it.candles,A=it.orh,B=it.orl,today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
@@ -197,7 +199,7 @@ document.addEventListener('change',e=>{const d=e.target.dataset||{};if(d.foc){FO
 document.addEventListener('click',e=>{if(e.target.closest('[data-cpreset]')){Object.assign(CP,{sl:'',t1:'',t2:'',t3:''});sv('cpct',CP);ctDraw();return}if(!e.target.closest('[data-ctdl]')||!D)return;const rows=ctRows(),day=dayOf();
   csv('commodity-trades-'+CT.k+'-'+CT.w+'-'+CT.side+'-'+day+'.csv','Date,Commodity,Futures contract,Tracker,Entry time,Side,Lots,Rs per point per lot,Entry,Now/Exit,Stop,T1,T2,T3,Status,Sell rate,Sell time,Sell state,PL pts,Profit Rs,Profit % on contract value,Contract value Rs,Margin Rs,Profit % on margin',rows.map(r=>[r.date,r.label,r.sym,CTN[CT.w],r.time,r.side,r.lots,r.mult,r.entry,r.now==null?'':r.now,r.stop,r.t1,r.t2,r.t3,r.status,r.sell.toFixed(2),r.closed?r.sat:'',r.closed?'Closed':'Open (latest)',r.pts.toFixed(2),r.rs.toFixed(0),r.pct==null?'':r.pct.toFixed(2),r.fund.toFixed(0),r.mg?r.mg.toFixed(0):'',r.pctm==null?'':r.pctm.toFixed(2)].join(',')))});
 function draw(){if(!D)return;const its=D.items.filter(i=>!FOC.on||isG(i.key)||isS(i.key)).slice().sort((a,b)=>(b.signal!=='WAIT')-(a.signal!=='WAIT')||(b.strength==='strong')-(a.strength==='strong'));
-  try{update()}catch(e){}$('app').innerHTML='<div class="card"><label><input type="checkbox" data-foc="1" '+(FOC.on?'checked':'')+' style="width:auto"> <b>Focus: show only gold and silver</b></label> <span class="mut">(untick to see all 14 commodities again)</span></div>'+its.map(card).join('');navDraw();ctDraw();bookDraw();try{cfOpenDraw()}catch(e){}}
+  try{update()}catch(e){}$('app').innerHTML='<div class="card"><label><input type="checkbox" data-foc="1" '+(FOC.on?'checked':'')+' style="width:auto"> <b>Focus: show only gold and silver</b></label> <span class="mut">(untick to see all 14 commodities again)</span></div>'+its.map(card).join('');navDraw();ctDraw();bookDraw();try{cfOpenDraw()}catch(e){}try{cfDepthDraw()}catch(e){}}
 async function load(){try{let r=await fetch(RAW+'?'+Date.now());if(!r.ok)r=await fetch('commodities.json?'+Date.now());D=await r.json();
   const a=document.activeElement;if(!(a&&a.closest&&(a.closest('#bk')||a.closest('#ctab'))&&/INPUT|SELECT/.test(a.tagName)))draw();
   const age=Math.round((Date.now()-new Date(D.updated))/60000);$('up').textContent='Updated '+D.now_ist+' IST ('+(age<60?age+' min ago':Math.round(age/60)+' h ago')+')'+(D.warnings&&D.warnings.length?' · not available: '+D.warnings.map(w=>w.split(':')[0]).join(', '):'')}

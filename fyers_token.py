@@ -29,7 +29,22 @@ r = requests.post(f"{BASE}/validate-authcode", json={
     "code": m.group(1)}, timeout=30)
 j = r.json()
 if j.get("access_token"):
+    token = j["access_token"]
     print("\nACCESS TOKEN (copy all of it into the GitHub secret FYERS_TOKEN):\n")
-    print(j["access_token"])
+    print(token)
+    # Optional: if depth-worker.txt exists (line 1 = Worker URL, line 2 = admin secret),
+    # also push today's token to the live-depth Worker so it stays authenticated. See depth-worker/SETUP.md.
+    try:
+        import os
+        cfg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "depth-worker.txt")
+        if os.path.exists(cfg):
+            lines = [x.strip() for x in open(cfg) if x.strip()]
+            if len(lines) >= 2:
+                wr = requests.post(lines[0].rstrip("/") + "/token",
+                                   headers={"x-admin": lines[1]},
+                                   json={"app_id": app_id, "token": token}, timeout=20)
+                print("\n\u2713 Sent to live-depth Worker." if wr.ok else f"\n\u26a0 Depth Worker said: {wr.status_code} {wr.text[:120]}")
+    except Exception as e:
+        print(f"\n\u26a0 Could not reach the depth Worker ({e}); market depth will be stale until this works.")
 else:
     sys.exit(f"Failed: {j}")
