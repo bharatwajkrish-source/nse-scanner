@@ -354,6 +354,10 @@ function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(
     var vw=IX.vwap!=null?(IX.spot>=IX.vwap?', above VWAP':', below VWAP'):'';
     brk='<div style="font-size:12px;margin:2px 0 4px"><b>'+SMPdepthNm(k)+' '+Math.round(IX.spot)+'</b>: '+pos+vw+'</div>';
   }
+  if(IX.spot!=null&&IX.ph!=null&&IX.pl!=null){
+    var pc=IX.spot>IX.ph?'now above its high \u2014 <b style="color:#0a7a3d">buyers pushing</b>':IX.spot<IX.pl?'now below its low \u2014 <b style="color:#c0392b">sellers pushing</b>':'still inside \u2014 no push yet';
+    brk+='<div class="mut" style="font-size:12px;margin:0 0 4px">Last 3-min candle '+Math.round(IX.pl)+'\u2013'+Math.round(IX.ph)+': '+pc+'</div>';
+  }
   box.innerHTML=brk+'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>';
   var key=k+'|'+t+'|'+s,sym=(D.sym||{})[key],lbl=SMPdepthNm(k)+' '+(t==='CE'?'Call':'Put')+' '+s;
   if(sym){SMPdepthSet(sym,lbl)}else{SMPdepthState.sym=null;SMPdepthState.last=null;var b=document.getElementById('smpdepth-body');if(b)b.innerHTML='<div class="mut" style="font-size:12px">'+lbl+' \u2014 waiting for the scan to publish this strike\u2019s symbol.</div>'}
