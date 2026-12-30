@@ -513,6 +513,58 @@ def token_alert(out, now, app_id, token):
         st["sent"] = True
 
 
+def depth_alert(out, now, hdr):
+    """Telegram alert when an ATM Call or Put order book is >=70% one-sided (Nifty / Sensex), reading total pending
+    buy vs sell quantity. Fires when it flips into strong, then every 30 minutes while it stays strong, and resets
+    when it falls back. Broadcasts to all recipients. Display info only; nothing is ordered."""
+    import notify
+    import requests
+    hm = now.strftime("%H:%M")
+    if not (now.weekday() < 5 and "09:15" <= hm <= "15:30"):
+        return
+    st = out.setdefault("depthal", {})
+    for key, nm in (("NIFTY", "Nifty"), ("SENSEX", "Sensex")):
+        atm = ((out.get("meta") or {}).get(key) or {}).get("atm")
+        if not atm:
+            continue
+        for t, tn in (("CE", "CALL"), ("PE", "PUT")):
+            sym = (out.get("sym") or {}).get(f"{key}|{t}|{atm}")
+            if not sym:
+                continue
+            try:
+                j = requests.get("https://api-t1.fyers.in/data/depth", headers=hdr, timeout=15,
+                                 params={"symbol": sym, "ohlcv_flag": "1"}).json()
+                q = ((j.get("d") or {}).get(sym)) or {}
+                b, s = float(q.get("totalbuyqty") or 0), float(q.get("totalsellqty") or 0)
+                ltp = q.get("ltp")
+            except Exception as e:
+                print(f"NOTE: depth alert {sym}: {str(e)[:70]}")
+                continue
+            tot = b + s
+            if tot <= 0:
+                continue
+            bp = round(b / tot * 100)
+            side = "Buyers" if bp >= 70 else "Sellers" if bp <= 30 else None
+            sk = f"{key}|{t}"
+            prev = st.get(sk)
+            if not side:
+                if prev:
+                    st[sk] = None
+                continue
+            fire = not prev or prev.get("side") != side
+            if not fire:
+                try:
+                    fire = (now - datetime.fromisoformat(prev["t"])).total_seconds() >= 1800
+                except Exception:
+                    fire = True
+            if fire:
+                pct = bp if side == "Buyers" else 100 - bp
+                arrow = "UP \u2191" if side == "Buyers" else "DOWN \u2193"
+                notify.send("\U0001F4CA Depth \u00b7 %s %s %s\n%s %d%% of the book \u2014 premium pressure %s%s\n(live snapshot, paper info only)" % (
+                    nm, atm, tn, side, pct, arrow, ("\nLTP %s" % ltp) if ltp is not None else ""))
+                st[sk] = {"side": side, "t": now.isoformat(timespec="seconds")}
+
+
 def option_charts(path, app_id, token, now, items):
     """Option charts for the strike dropdowns: Nifty and Sensex, 15 strikes at 100-point steps around the money, Calls and
     Puts (nearest expiry); MCX Gold and Silver, ATM ± 5 strikes, both Calls and Puts, on their strike grid. Refreshed with the live charts (about every minute)."""
@@ -526,6 +578,7 @@ def option_charts(path, app_id, token, now, items):
         out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
         out["c5"], out["c5at"] = old.get("c5") or {}, old.get("c5at") or {}
         out["sym"] = old.get("sym") or {}      # Fyers symbol for each strike key (for the live-depth panel)
+        out["depthal"] = old.get("depthal") or {}      # depth-alert state per ATM Call/Put (Telegram)
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
             out["smpal"] = old.get("smpal") or {}
             out["lkhal"] = old.get("lkhal") or {}
@@ -630,6 +683,7 @@ def option_charts(path, app_id, token, now, items):
         token_alert(out, now, app_id, token)
         smp_alerts(out, now)
         lkh_alerts(out, now)
+        depth_alert(out, now, hdr)
     except Exception as e:
         print("WARNING: SMP line alerts:", type(e).__name__, str(e)[:100])
     with open(path, "w") as f:
