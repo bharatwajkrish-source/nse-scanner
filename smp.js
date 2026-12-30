@@ -348,7 +348,13 @@ function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(
   var idx=keys.length>1?keys.map(function(x){return seg('k',x,SMPdepthNm(x),x===k)}).join(' '):'<b>'+SMPdepthNm(k)+'</b>';
   var typ=seg('t','CE','Call',t==='CE')+' '+seg('t','PE','Put',t==='PE');
   var str='<select onchange="SMPdepthOptPick(\'s\',this.value)" style="'+off+'">'+strikes.map(function(x){return '<option value="'+x+'" '+(x===s?'selected':'')+'>'+x+(x===m.atm?' \u00b7 ATM':'')+'</option>'}).join('')+'</select>';
-  box.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>';
+  var IX=(window.SMPdepthIndex||{})[k]||{},brk='';
+  if(IX.spot!=null&&IX.orh!=null&&IX.orl!=null){
+    var pos=IX.spot>IX.orh?'above opening-range high '+Math.round(IX.orh)+' \u2014 <b style="color:#0a7a3d">breakout up</b>':IX.spot<IX.orl?'below opening-range low '+Math.round(IX.orl)+' \u2014 <b style="color:#c0392b">breakdown</b>':'inside opening range '+Math.round(IX.orl)+'\u2013'+Math.round(IX.orh)+' \u2014 no break yet';
+    var vw=IX.vwap!=null?(IX.spot>=IX.vwap?', above VWAP':', below VWAP'):'';
+    brk='<div style="font-size:12px;margin:2px 0 4px"><b>'+SMPdepthNm(k)+' '+Math.round(IX.spot)+'</b>: '+pos+vw+'</div>';
+  }
+  box.innerHTML=brk+'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>';
   var key=k+'|'+t+'|'+s,sym=(D.sym||{})[key],lbl=SMPdepthNm(k)+' '+(t==='CE'?'Call':'Put')+' '+s;
   if(sym){SMPdepthSet(sym,lbl)}else{SMPdepthState.sym=null;SMPdepthState.last=null;var b=document.getElementById('smpdepth-body');if(b)b.innerHTML='<div class="mut" style="font-size:12px">'+lbl+' \u2014 waiting for the scan to publish this strike\u2019s symbol.</div>'}
 }
