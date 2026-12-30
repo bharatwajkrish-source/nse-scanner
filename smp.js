@@ -367,17 +367,19 @@ function SMPdepthPicker(O,fn,keys,meta,D){var k=keys.indexOf(O.k)>=0?O.k:keys[0]
   var str='<select onchange="'+fn+'(\'s\',this.value)" style="'+SMPdOff+'">'+strikes.map(function(x){return '<option value="'+x+'" '+(x===s?'selected':'')+'>'+x+(x===m.atm?' \u00b7 ATM':'')+'</option>'}).join('')+'</select>';
   return {html:'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>',sym:(D.sym||{})[k+'|'+t+'|'+s]||null,label:SMPdepthNm(k)+' '+(t==='CE'?'Call':'Put')+' '+s,k:k};
 }
+function SMPdepthBreak(k){var IX=(window.SMPdepthIndex||{})[k]||{},brk='';
+  if(IX.spot!=null&&IX.orh!=null&&IX.orl!=null){var pos=IX.spot>IX.orh?'above opening-range high '+Math.round(IX.orh)+' \u2014 <b style="color:#0a7a3d">breakout up</b>':IX.spot<IX.orl?'below opening-range low '+Math.round(IX.orl)+' \u2014 <b style="color:#c0392b">breakdown</b>':'inside opening range '+Math.round(IX.orl)+'\u2013'+Math.round(IX.orh)+' \u2014 no break yet';var vw=IX.vwap!=null?(IX.spot>=IX.vwap?', above VWAP':', below VWAP'):'';brk='<div style="font-size:12px;margin:2px 0 4px"><b>'+SMPdepthNm(k)+' '+Math.round(IX.spot)+'</b>: '+pos+vw+'</div>'}
+  if(IX.spot!=null&&IX.ph!=null&&IX.pl!=null){var pc=IX.spot>IX.ph?'now above its high \u2014 <b style="color:#0a7a3d">buyers pushing</b>':IX.spot<IX.pl?'now below its low \u2014 <b style="color:#c0392b">sellers pushing</b>':'still inside \u2014 no push yet';brk+='<div class="mut" style="font-size:12px;margin:0 0 4px">Last 3-min candle '+Math.round(IX.pl)+'\u2013'+Math.round(IX.ph)+': '+pc+'</div>'}
+  return brk}
 function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(!box)return;var D=(typeof SMPOPT!=='undefined'&&SMPOPT.d)||{},meta=D.meta||{},box2=document.getElementById('smpdepth-optsel2');
   var keys=(window.SMPdepthOptKeys||[]).filter(function(k){return meta[k]&&(meta[k].strikes||[]).length});
   if(!keys.length){box.innerHTML='<div class="mut" style="font-size:12px">Waiting for the scan to list strikes (during market hours).</div>';SMPdepthSet(null,'');if(box2)box2.innerHTML='';SMPdepth2Set(null,'');return}
-  var A=SMPdepthPicker(window.SMPdepthOpt,'SMPdepthOptPick',keys,meta,D),IX=(window.SMPdepthIndex||{})[A.k]||{},brk='';
-  if(IX.spot!=null&&IX.orh!=null&&IX.orl!=null){var pos=IX.spot>IX.orh?'above opening-range high '+Math.round(IX.orh)+' \u2014 <b style="color:#0a7a3d">breakout up</b>':IX.spot<IX.orl?'below opening-range low '+Math.round(IX.orl)+' \u2014 <b style="color:#c0392b">breakdown</b>':'inside opening range '+Math.round(IX.orl)+'\u2013'+Math.round(IX.orh)+' \u2014 no break yet';var vw=IX.vwap!=null?(IX.spot>=IX.vwap?', above VWAP':', below VWAP'):'';brk='<div style="font-size:12px;margin:2px 0 4px"><b>'+SMPdepthNm(A.k)+' '+Math.round(IX.spot)+'</b>: '+pos+vw+'</div>'}
-  if(IX.spot!=null&&IX.ph!=null&&IX.pl!=null){var pc=IX.spot>IX.ph?'now above its high \u2014 <b style="color:#0a7a3d">buyers pushing</b>':IX.spot<IX.pl?'now below its low \u2014 <b style="color:#c0392b">sellers pushing</b>':'still inside \u2014 no push yet';brk+='<div class="mut" style="font-size:12px;margin:0 0 4px">Last 3-min candle '+Math.round(IX.pl)+'\u2013'+Math.round(IX.ph)+': '+pc+'</div>'}
-  box.innerHTML=brk+A.html;SMPdepthSet(A.sym,A.label);
+  var A=SMPdepthPicker(window.SMPdepthOpt,'SMPdepthOptPick',keys,meta,D);
+  box.innerHTML=SMPdepthBreak(A.k)+A.html;SMPdepthSet(A.sym,A.label);
   if(box2){
     if(!window.SMPdepthOpt.cmp){box2.innerHTML='<button type="button" style="'+SMPdOff+';margin-top:2px" onclick="SMPdepthCmp(1)">+ Compare another book</button>';SMPdepth2Set(null,'')}
     else{var B=SMPdepthPicker(window.SMPdepthOptB,'SMPdepthOptPickB',keys,meta,D);
-      box2.innerHTML='<div style="border-top:1px dashed var(--bd);margin-top:10px;padding-top:6px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Compare with</b><span style="display:flex;gap:6px"><button type="button" class="smp-share" onclick="SMPdepthShare(this,\'smpdepth-body2\')">\ud83d\udcf7 Share image</button><button type="button" style="'+SMPdOff+'" onclick="SMPdepthCmp(0)">\u2715 close</button></span></div>'+B.html;SMPdepth2Set(B.sym,B.label)}
+      box2.innerHTML='<div style="border-top:1px dashed var(--bd);margin-top:10px;padding-top:6px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Compare with</b><span style="display:flex;gap:6px"><button type="button" class="smp-share" onclick="SMPdepthShare(this,\'smpdepth-body2\')">\ud83d\udcf7 Share image</button><button type="button" style="'+SMPdOff+'" onclick="SMPdepthCmp(0)">\u2715 close</button></span></div>'+SMPdepthBreak(B.k)+B.html;SMPdepth2Set(B.sym,B.label)}
   }
 }
 window.SMPdepthOptCard=function(elId,keys){var el=document.getElementById(elId);if(!el||!window.SMPdepthBox)return;window.SMPdepthOptKeys=keys;
