@@ -339,7 +339,9 @@ function SMPdepthNm(k){return {NIFTY:'Nifty',SENSEX:'Sensex',GOLD:'Gold',GOLDM:'
 function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(!box)return;var D=(typeof SMPOPT!=='undefined'&&SMPOPT.d)||{},meta=D.meta||{};
   var keys=(window.SMPdepthOptKeys||[]).filter(function(k){return meta[k]&&(meta[k].strikes||[]).length});
   if(!keys.length){box.innerHTML='<div class="mut" style="font-size:12px">Waiting for the scan to list strikes (during market hours).</div>';SMPdepthSet(null,'');return}
-  var O=window.SMPdepthOpt,k=keys.indexOf(O.k)>=0?O.k:keys[0],m=meta[k]||{},strikes=(m.strikes||[]).slice().sort(function(a,b){return a-b});
+  var O=window.SMPdepthOpt,k=keys.indexOf(O.k)>=0?O.k:keys[0],m=meta[k]||{};
+  var symo=D.sym||{},sset={};for(var kk in symo){var pp=kk.split('|');if(pp[0]===k&&(pp[1]==='CE'||pp[1]==='PE'))sset[+pp[2]]=1}
+  var strikes=Object.keys(sset).map(Number);strikes=strikes.length?strikes.sort(function(a,b){return a-b}):(m.strikes||[]).slice().sort(function(a,b){return a-b});
   var t=O.t==='PE'?'PE':'CE',s=(O.s&&strikes.indexOf(+O.s)>=0)?+O.s:(strikes.indexOf(m.atm)>=0?m.atm:strikes[Math.floor(strikes.length/2)]);
   var off='padding:4px 9px;border-radius:7px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);cursor:pointer;font-size:12px',on='padding:4px 9px;border-radius:7px;border:1px solid #1a56db;background:#1a56db;color:#fff;cursor:pointer;font-size:12px';
   var seg=function(f,v,lbl,act){return '<button style="'+(act?on:off)+'" onclick="SMPdepthOptPick(\''+f+'\',\''+v+'\')">'+lbl+'</button>'};

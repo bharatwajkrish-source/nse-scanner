@@ -598,7 +598,7 @@ def option_charts(path, app_id, token, now, items):
             if nse_fill and key in out["meta"] and has5(key) and not stale(key):
                 continue
             try:
-                rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=20)
+                rows, exps = O.fy_chain(cfg["fy_index"], app_id, token, count=25)
                 spot = O.fy_quotes([cfg["fy_index"]], app_id, token).get(cfg["fy_index"], {}).get("lp")
                 if not rows or not spot:
                     continue
@@ -621,9 +621,10 @@ def option_charts(path, app_id, token, now, items):
                 out.setdefault("sym", {})
                 for k0 in [k0 for k0 in out["sym"] if k0.startswith(key + "|")]:
                     del out["sym"][k0]
-                for kk in newc:
-                    _p, _t, _k = kk.split("|")
-                    out["sym"][kk] = sym[(_t, int(_k))]
+                for k in [atm + 100 * i for i in range(-10, 11)]:      # publish ATM ± 10 strike symbols for the live-depth picker (not only the charted strikes)
+                    for t in ("CE", "PE"):
+                        if (t, k) in sym:
+                            out["sym"][f"{key}|{t}|{k}"] = sym[(t, k)]
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None,
                                     "day": (next(iter(newc.values())).get("d") if nse_fill else None) or now.strftime("%Y-%m-%d")}
                 ref = now
@@ -666,9 +667,9 @@ def option_charts(path, app_id, token, now, items):
                 out.setdefault("sym", {})
                 for k0 in [k0 for k0 in out["sym"] if k0.startswith(key + "|")]:
                     del out["sym"][k0]
-                for kk in newc:
-                    _p, _t, _k = kk.split("|")
-                    out["sym"][kk] = f"{pre}{_k}{_t}"
+                for k in [atm + g * i for i in range(-10, 11)]:      # ATM ± 10 strike symbols for the live-depth picker
+                    for t in ("CE", "PE"):
+                        out["sym"][f"{key}|{t}|{k}"] = f"{pre}{k}{t}"
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry"), "day": now.strftime("%Y-%m-%d")}
                 if o.get("fut"):
                     swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for t, k in pairs], hdr, now, "MCX")
