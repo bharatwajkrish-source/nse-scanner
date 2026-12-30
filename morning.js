@@ -72,6 +72,7 @@
       if(NI.vwap)lt.push('Nifty is **'+(NI.spot>=NI.vwap?'above':'below')+' its day average** (VWAP '+f(NI.vwap)+'), '+(NI.spot>=NI.vwap?'**buyers in control.**':'**sellers in control.**'));
       if(NI.orh!=null&&NI.orl!=null)lt.push(NI.spot>NI.orh?'It is above the opening range high ('+f(NI.orh)+'): **breakout up.**':NI.spot<NI.orl?'It is below the opening range low ('+f(NI.orl)+'): **breakdown.**':'It is inside the opening range ('+f(NI.orl)+' to '+f(NI.orh)+'): **no breakout yet.**');
       var BY=NI.buyers;if(BY&&BY.score!=null){LV.by=BY.score;lt.push('**Buyers vs sellers: '+BY.score+'/100, '+BY.label.toLowerCase()+'** ('+[BY.vol?'volume '+BY.vol.pct+'% buying in the last 30 min':'',BY.breadth?BY.breadth.up+' of 50 stocks up':'',BY.oi&&BY.oi.pcr!=null?'put-call ratio '+BY.oi.pcr:''].filter(Boolean).join(', ')+')'+(BY.score>=60?': **dips are likely to be bought.**':BY.score<=40?': **rises are likely to be sold.**':': **no side in control yet.**'))}
+      if(NI.depth6&&NI.depth6.line){var D6=NI.depth6;lt.push('**Option depth:** ATM Call book '+(D6.call!=null?Math.round(D6.call)+'% buy':'n/a')+' vs Put '+(D6.put!=null?Math.round(D6.put)+'% buy':'n/a')+(D6.bias==='bullish'?': **more demand on calls \u2192 bullish lean.**':D6.bias==='bearish'?': **more demand on puts \u2192 bearish lean.**':': **balanced, no clear lean.**'))}
       if(gift)lt.push('Overnight signal was '+pct(gift.chg)+' (GIFT Nifty); the market is now '+((gift.chg<0)===(lc<0)?'moving the same way as expected.':'moving against that signal.'));
       if(NI.vwap)lt=lt.concat(readLines({name:'Nifty',px:NI.spot,vwap:NI.vwap,orh:NI.orh,orl:NI.orl,sc:BY&&BY.score},NIH,PAGE==='stk'?'Buy side':'Calls side',PAGE==='stk'?'Sell side':'Puts side'));
       L=lt.concat(L)}
@@ -165,7 +166,7 @@
       o.push(x.label+' **'+g+(side&&x.strength?' '+x.strength:'')+'** ('+(side?(g==='BUY'?x.bull:x.bear)+'/5':(x.bull||0)+'↑ '+(x.bear||0)+'↓')+(x.sideways?', sideways':'')+')'+(x.stale?' [closed]':''))});
     return o.length?'**Signal now:** '+o.join(' · ')+'.':''}
   function isKey(x){var t=String(x).replace(/\*\*/g,'');
-    return /^(Nifty|Gold|Silver|Crude|Gold mini|Silver mini|Crude oil)[^:]{0,20}: (buyers are|sellers are|neither|the signs)/.test(t)||/^What would change it/.test(t)||/^Buyers vs sellers:/.test(t)||/^Fall risk:/.test(t)||
+    return /^(Nifty|Gold|Silver|Crude|Gold mini|Silver mini|Crude oil)[^:]{0,20}: (buyers are|sellers are|neither|the signs)/.test(t)||/^What would change it/.test(t)||/^Buyers vs sellers:/.test(t)||/^Fall risk:/.test(t)||/^Option depth:/.test(t)||
       /opening is likely/.test(t)||/suggests a typical Nifty move/.test(t)||/plan:/.test(t)||/^Live read/.test(t)||/^Events:/.test(t)||/^Expected MCX move/.test(t)}
   function keyLines(all){var s0=sigLine(),k=all.filter(isKey),live=NI&&!NI.stale&&FOR==='opt';
     if(live)k=k.filter(function(x){return !/opening is likely/.test(String(x).replace(/\*\*/g,''))});      // after the open the gap guess is old news
