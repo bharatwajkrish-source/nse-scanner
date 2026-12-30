@@ -832,6 +832,33 @@ def main():
                     print(f"{key}: buyer strength {r['buyers'].get('score')} ({r['buyers'].get('label')})")
                 except Exception as e:
                     print(f"NOTE: buyers vs sellers for {key}: {e}")
+                try:      # 6th factor (show only): ATM Call vs Put order-book demand + the signalled side's own book
+                    if r.get("atm") and not r.get("stale"):
+                        hdr2, atm0 = {"Authorization": f"{app_id}:{token}"}, r["atm"]
+                        allr = ALL_ROWS.get(key) or []
+
+                        def _atm_sym(tp):
+                            m = [x for x in allr if x.get("type") == tp and x.get("strike") and abs(x["strike"] - atm0) < 1e-6 and x.get("symbol")]
+                            return m[0]["symbol"] if m else None
+                        cb = strength.book(_atm_sym("CE"), hdr2) if _atm_sym("CE") else None
+                        pb = strength.book(_atm_sym("PE"), hdr2) if _atm_sym("PE") else None
+                        cp = cb.get("pct") if cb else None
+                        pp = pb.get("pct") if pb else None
+                        if cp is not None or pp is not None:
+                            bias = None
+                            if cp is not None and pp is not None:
+                                bias = "bullish" if cp - pp >= 10 else "bearish" if pp - cp >= 10 else "balanced"
+                            if cp is not None and pp is not None:
+                                body = "Call book %.0f%% buy vs Put %.0f%% buy" % (cp, pp)
+                            else:
+                                body = "Call book %.0f%% buy" % cp if cp is not None else "Put book %.0f%% buy" % pp
+                            tail = (" \u2192 %s lean" % bias) if bias in ("bullish", "bearish") else (" \u2192 balanced" if bias else "")
+                            line = "Option depth (ATM %s): %s%s" % (int(atm0), body, tail)
+                            r["depth6"] = {"call": cp, "put": pp, "atm": atm0, "bias": bias, "line": line}
+                            sign = "+" if bias == "bullish" else "-" if bias == "bearish" else "0"
+                            r.setdefault("why", []).insert(0, (sign, line))      # shown at the top of the checks; does not change the vote
+                except Exception as e:
+                    print(f"NOTE: option depth factor for {key}: {e}")
             do = dopen.setdefault(key, {})
             for x in ALL_ROWS.get(key) or []:      # remember the first premium seen today for every strike
                 if x.get("ltp"):
@@ -1083,7 +1110,7 @@ def main():
             del out[h][d]
     try:      # phone alert when the market state changes (needs the Telegram secrets; otherwise does nothing)
         import notify
-        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers")), notify.log_line((out.get("sig_hist") or {}).get(r["key"])), notify.gap_line(r.get("spot"), r.get("vwap"))) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
+        out["alertstate"] = notify.check(oldal, [(r["key"], r.get("name") or r["key"], not r.get("stale"), notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), notify.buyers_line(r.get("buyers")), notify.log_line((out.get("sig_hist") or {}).get(r["key"])), notify.gap_line(r.get("spot"), r.get("vwap")), (r.get("depth6") or {}).get("line") or "") for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"), now, True)
         out["spikestate"] = notify.spike(oldsp, [(r["key"], r.get("name") or r["key"], not r.get("stale") and "09:15" <= now.strftime("%H:%M") <= "15:30", r.get("candles"), r.get("vwap"), r.get("spot")) for r in out["indices"] if r["key"] not in notify.MUTED], "Options", now.strftime("%H:%M"))
         out["anstate"] = notify.analysis(oldan, [dict(name=r.get("name") or r["key"], price=r.get("spot"), chg_pct=r.get("change_pct"), state=notify.state_of(r.get("strength"), r.get("direction"), r.get("sideways")), buyers=r.get("buyers"), candles=r.get("candles"), vwap=r.get("vwap"), log=(out.get("sig_hist") or {}).get(r["key"])) for r in out["indices"] if r["key"] not in notify.MUTED and not r.get("stale")], "Options", now)
     except Exception as e:

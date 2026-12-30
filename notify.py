@@ -130,7 +130,8 @@ def check(old, items, tag, hm, now=None, greet=False):
         if c >= 2:
             ex2 = it[5] if len(it) > 5 and it[5] else ""
             ex3 = it[6] if len(it) > 6 and it[6] else ""
-            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + ("\n" + ex2 if ex2 else "") + ("\n" + ex3 if ex3 else "") + "\n(" + tag + ", paper trading info only)")
+            ex4 = it[7] if len(it) > 7 and it[7] else ""
+            send("%s %s: %s\n%s  %s → %s %s" % (ICON.get(s, ""), n, s, hm, p, s, ICON.get(s, "")) + ("\n" + extra if extra else "") + ("\n" + ex2 if ex2 else "") + ("\n" + ex3 if ex3 else "") + ("\n" + ex4 if ex4 else "") + "\n(" + tag + ", paper trading info only)")
             prev[k] = s
             pend.pop(k, None)
     return {"prev": prev, "pend": pend, "hello_n": hello, "gm": gm}
