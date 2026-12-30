@@ -320,11 +320,18 @@ window.SMPdepthBook=function(S,shareAttr){var url=SMPdepthURL();
   for(var i=0;i<5;i++){var b=bids[i]||{},a=ask[i]||{};rows+='<tr><td style="text-align:right;color:#0a7a3d">'+SMPqy(b.q)+'</td><td style="text-align:right;font-weight:600;color:#0a7a3d">'+SMPf2(b.p)+'</td><td style="width:12px"></td><td style="font-weight:600;color:#c0392b">'+SMPf2(a.p)+'</td><td style="color:#c0392b">'+SMPqy(a.q)+'</td></tr>'}
   var tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
   var an=bp>=60?'buyers dominate the book \u2014 upward pressure on this price.':bp>=54?'buyers leaning ahead \u2014 mild upward pressure.':bp>=47?'book is balanced \u2014 no clear pressure either way.':bp>=41?'sellers leaning ahead \u2014 mild downward pressure.':'sellers dominate the book \u2014 downward pressure on this price.';
+  var ltp=bk.ltp,hi=bk.h,lo=bk.l,prc='';
+  if(ltp!=null&&hi!=null&&lo!=null&&hi>lo){var pp2=Math.round((ltp-lo)/(hi-lo)*100),vrd;
+    if(pp2>=67)vrd='near today\u2019s <b style="color:#c0392b">high \u2014 pricey, avoid chasing</b>';
+    else if(pp2<=33)vrd=(bp>=54?'at the <b style="color:#0a7a3d">low end + buyers stepping in \u2014 good buy zone</b>':bp<=46?'at the low end but sellers in control \u2014 wait for a turn':'at the <b style="color:#0a7a3d">low end</b> \u2014 cheap, demand unclear');
+    else vrd=(bp>=54?'<b style="color:#0a7a3d">mid-range + buying demand \u2014 can take a chance</b>':bp<=46?'mid-range, sellers ahead \u2014 wait':'mid-range \u2014 no clear demand, wait');
+    prc='<div style="font-size:11px;margin-top:4px"><b>Price check:</b> premium at '+pp2+'% of today\u2019s range ('+SMPf2(lo)+'\u2013'+SMPf2(hi)+'), '+vrd+'</div>';
+  }
   return '<div style="font-weight:700;margin-bottom:3px">'+(S.label||S.sym)+(bk.ltp!=null?' \u00b7 LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?' <span style="color:'+(bk.chp>=0?'#0a7a3d':'#c0392b')+'">'+(bk.chp>=0?'+':'')+bk.chp+'%</span>':'')+'</div>'+
     '<table data-noshareimg="1" '+(shareAttr||'')+' style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:#888"><th style="text-align:right">Bid qty</th><th style="text-align:right">Bid</th><th></th><th style="text-align:left">Ask</th><th style="text-align:left">Ask qty</th></tr>'+rows+'</table>'+
     '<div style="margin-top:6px"><div style="display:flex;height:16px;border-radius:4px;overflow:hidden"><div style="width:'+bp+'%;background:#0a7a3d"></div><div style="width:'+(100-bp)+'%;background:#c0392b"></div></div><div class="mut" style="font-size:11px;display:flex;justify-content:space-between"><span>Buyers '+SMPqy(tb)+' ('+bp+'%)</span><span>Sellers '+SMPqy(ts)+' ('+(100-bp)+'%)</span></div></div>'+
-    '<div style="font-size:11px;margin-top:5px"><b>Analysis:</b> '+an+'</div>'+
-    '<div class="mut" style="font-size:10px;margin-top:3px">More green = buyers (demand), more red = sellers (supply). live \u00b7 '+new Date(d.ts||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+'</div>'};
+    '<div style="font-size:11px;margin-top:5px"><b>Analysis:</b> '+an+'</div>'+prc+
+    '<div class="mut" style="font-size:10px;margin-top:3px">Price check uses today\u2019s premium range; paper info, not advice. More green = buyers, more red = sellers. live \u00b7 '+new Date(d.ts||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+'</div>'};
 window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body');
   if(el)el.innerHTML=SMPdepthBook(SMPdepthState,'data-share-title="'+((SMPdepthState.label||SMPdepthState.sym||'')+' \u00b7 live depth')+'" data-share-lines="SMPdepthShareLines"');
   var el2=document.getElementById('smpdepth-body2');if(el2)el2.innerHTML=SMPdepth2.sym?SMPdepthBook(SMPdepth2,''):''};
