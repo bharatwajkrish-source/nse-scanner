@@ -603,7 +603,7 @@ def option_charts(path, app_id, token, now, items):
                 if not rows or not spot:
                     continue
                 atm = int(round(float(spot) / 100.0) * 100)
-                strikes = [atm + 100 * i for i in range(-7, 8)]      # 15 strikes: ATM and 7 on each side (16 Dec 2026)
+                strikes = [atm + 100 * i for i in range(-10, 11)]      # 21 strikes: ATM and 10 on each side (30 Dec 2026, to match the live-depth picker)
                 sym = {(r["type"], int(r["strike"])): r["symbol"] for r in rows if r.get("symbol")}
                 got, newc = [], {}
                 for k in strikes:
