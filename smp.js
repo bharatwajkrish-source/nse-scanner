@@ -310,60 +310,64 @@ window.SMPdepthShareLines=function(){var S=SMPdepthState,d=S.last;if(!d||d.s!=='
     {t:'Analysis: '+an,b:true}]};
 window.SMPdepthShare=function(btn){var tb=document.querySelector('#smpdepth-body table');if(!tb||!window.smpTableImage)return;var o=btn?btn.textContent:'';if(btn)btn.textContent='Making\u2026';
   try{var cv=window.smpTableImage(tb);cv.toBlob(function(b){if(btn)btn.textContent=o;if(b&&window.SMPdeliver)SMPdeliver(b,'live-depth.png','Live depth')},'image/png')}catch(e){if(btn)btn.textContent=o}};
-window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body');if(!el)return;var S=SMPdepthState,url=SMPdepthURL();
-  if(!url){el.innerHTML='<div class="mut" style="font-size:12px">Paste your depth Worker URL above to go live (one-time, see SETUP.md).</div>';return}
-  if(!S.sym){el.innerHTML='<div class="mut" style="font-size:12px">Pick an instrument to see its live order book.</div>';return}
-  var d=S.last;if(!d){el.innerHTML='<div class="mut" style="font-size:12px">Loading '+(S.label||S.sym)+' \u2026</div>';return}
-  if(d.s!=='ok'){el.innerHTML='<div class="mut" style="font-size:12px">'+((d.msg||'No depth')+' \u00b7 '+(S.label||S.sym))+'</div>';return}
+window.SMPdepth2={sym:null,label:'',last:null};
+window.SMPdepthBook=function(S,shareAttr){var url=SMPdepthURL();
+  if(!url)return '<div class="mut" style="font-size:12px">Paste your depth Worker URL above to go live (one-time, see SETUP.md).</div>';
+  if(!S.sym)return '<div class="mut" style="font-size:12px">Pick an instrument to see its live order book.</div>';
+  var d=S.last;if(!d)return '<div class="mut" style="font-size:12px">Loading '+(S.label||S.sym)+' \u2026</div>';
+  if(d.s!=='ok')return '<div class="mut" style="font-size:12px">'+((d.msg||'No depth')+' \u00b7 '+(S.label||S.sym))+'</div>';
   var bk=d.book||{},bids=bk.bids||[],ask=bk.ask||[],rows='';
   for(var i=0;i<5;i++){var b=bids[i]||{},a=ask[i]||{};rows+='<tr><td style="text-align:right;color:#0a7a3d">'+SMPqy(b.q)+'</td><td style="text-align:right;font-weight:600;color:#0a7a3d">'+SMPf2(b.p)+'</td><td style="width:12px"></td><td style="font-weight:600;color:#c0392b">'+SMPf2(a.p)+'</td><td style="color:#c0392b">'+SMPqy(a.q)+'</td></tr>'}
   var tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
   var an=bp>=60?'buyers dominate the book \u2014 upward pressure on this price.':bp>=54?'buyers leaning ahead \u2014 mild upward pressure.':bp>=47?'book is balanced \u2014 no clear pressure either way.':bp>=41?'sellers leaning ahead \u2014 mild downward pressure.':'sellers dominate the book \u2014 downward pressure on this price.';
-  el.innerHTML='<div style="font-weight:700;margin-bottom:3px">'+(S.label||S.sym)+(bk.ltp!=null?' \u00b7 LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?' <span style="color:'+(bk.chp>=0?'#0a7a3d':'#c0392b')+'">'+(bk.chp>=0?'+':'')+bk.chp+'%</span>':'')+'</div>'+
-    '<table data-noshareimg="1" data-share-title="'+((S.label||S.sym||'')+' \u00b7 live depth')+'" data-share-lines="SMPdepthShareLines" style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:#888"><th style="text-align:right">Bid qty</th><th style="text-align:right">Bid</th><th></th><th style="text-align:left">Ask</th><th style="text-align:left">Ask qty</th></tr>'+rows+'</table>'+
+  return '<div style="font-weight:700;margin-bottom:3px">'+(S.label||S.sym)+(bk.ltp!=null?' \u00b7 LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?' <span style="color:'+(bk.chp>=0?'#0a7a3d':'#c0392b')+'">'+(bk.chp>=0?'+':'')+bk.chp+'%</span>':'')+'</div>'+
+    '<table data-noshareimg="1" '+(shareAttr||'')+' style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:#888"><th style="text-align:right">Bid qty</th><th style="text-align:right">Bid</th><th></th><th style="text-align:left">Ask</th><th style="text-align:left">Ask qty</th></tr>'+rows+'</table>'+
     '<div style="margin-top:6px"><div style="display:flex;height:16px;border-radius:4px;overflow:hidden"><div style="width:'+bp+'%;background:#0a7a3d"></div><div style="width:'+(100-bp)+'%;background:#c0392b"></div></div><div class="mut" style="font-size:11px;display:flex;justify-content:space-between"><span>Buyers '+SMPqy(tb)+' ('+bp+'%)</span><span>Sellers '+SMPqy(ts)+' ('+(100-bp)+'%)</span></div></div>'+
-    '<div style="font-size:11px;margin-top:5px"><b>Analysis:</b> '+an+' <span class="mut">(a live snapshot \u2014 confirm with the chart/signal, not alone)</span></div>'+
-    '<div class="mut" style="font-size:10px;margin-top:3px">More green = buyers (demand) in control, more red = sellers (supply); watch which way the bar drifts for pressure.</div>'+
-    '<div class="mut" style="font-size:10px;margin-top:3px">live \u00b7 '+new Date(d.ts||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+'</div>'};
-window.SMPdepthPoll=function(){var S=SMPdepthState,url=SMPdepthURL();if(!url||!S.sym)return;
-  fetch(url+'/depth?symbol='+encodeURIComponent(S.sym)+'&t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){SMPdepthState.last=j;SMPdepthRender()}).catch(function(){})};
+    '<div style="font-size:11px;margin-top:5px"><b>Analysis:</b> '+an+'</div>'+
+    '<div class="mut" style="font-size:10px;margin-top:3px">More green = buyers (demand), more red = sellers (supply). live \u00b7 '+new Date(d.ts||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+'</div>'};
+window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body');
+  if(el)el.innerHTML=SMPdepthBook(SMPdepthState,'data-share-title="'+((SMPdepthState.label||SMPdepthState.sym||'')+' \u00b7 live depth')+'" data-share-lines="SMPdepthShareLines"');
+  var el2=document.getElementById('smpdepth-body2');if(el2)el2.innerHTML=SMPdepth2.sym?SMPdepthBook(SMPdepth2,''):''};
+window.SMPdepthPoll=function(){var url=SMPdepthURL();if(!url)return;[SMPdepthState,SMPdepth2].forEach(function(S){if(S&&S.sym)fetch(url+'/depth?symbol='+encodeURIComponent(S.sym)+'&t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){S.last=j;SMPdepthRender()}).catch(function(){})})};
 window.SMPdepthSet=function(sym,label){var S=SMPdepthState;if(sym!==S.sym){S.sym=sym||null;S.label=label||sym||'';S.last=null}SMPdepthRender();if(SMPdepthURL()&&S.sym)SMPdepthPoll()};
-document.addEventListener('input',function(e){if(e.target&&e.target.id==='smpdepth-url'){SMPdepthURL(e.target.value);SMPdepthState.last=null;SMPdepthRender();SMPdepthPoll()}});
+window.SMPdepth2Set=function(sym,label){var S=SMPdepth2;if(sym!==S.sym){S.sym=sym||null;S.label=label||sym||'';S.last=null}SMPdepthRender();if(SMPdepthURL()&&S.sym)SMPdepthPoll()};
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='smpdepth-url'){SMPdepthURL(e.target.value);SMPdepthState.last=null;SMPdepth2.last=null;SMPdepthRender();SMPdepthPoll()}});
 if(!window.SMPdepthTimer){window.SMPdepthTimer=setInterval(function(){if(!document.hidden)SMPdepthPoll()},3000)}
 
 /* Options live-depth card: Call/Put + strike picker, reads the scan's symbol map (SMPOPT.d.sym). */
-window.SMPdepthOpt={k:null,t:null,s:null};try{window.SMPdepthOpt=Object.assign(window.SMPdepthOpt,JSON.parse(localStorage.getItem('smp-depth-opt')||'{}'))}catch(e){}
+window.SMPdepthOpt={k:null,t:null,s:null,cmp:false};try{window.SMPdepthOpt=Object.assign(window.SMPdepthOpt,JSON.parse(localStorage.getItem('smp-depth-opt')||'{}'))}catch(e){}
+window.SMPdepthOptB={k:null,t:'PE',s:null};try{window.SMPdepthOptB=Object.assign(window.SMPdepthOptB,JSON.parse(localStorage.getItem('smp-depth-opt-b')||'{}'))}catch(e){}
 window.SMPdepthOptKeys=[];
 window.SMPdepthOptPick=function(f,v){var O=window.SMPdepthOpt;O[f]=v;if(f==='k')O.s=null;try{localStorage.setItem('smp-depth-opt',JSON.stringify(O))}catch(e){}SMPdepthOptSel()};
+window.SMPdepthOptPickB=function(f,v){var O=window.SMPdepthOptB;O[f]=v;if(f==='k')O.s=null;try{localStorage.setItem('smp-depth-opt-b',JSON.stringify(O))}catch(e){}SMPdepthOptSel()};
+window.SMPdepthCmp=function(on){window.SMPdepthOpt.cmp=!!on;try{localStorage.setItem('smp-depth-opt',JSON.stringify(window.SMPdepthOpt))}catch(e){}SMPdepthOptSel()};
 function SMPdepthNm(k){return {NIFTY:'Nifty',SENSEX:'Sensex',GOLD:'Gold',GOLDM:'Gold mini',SILVER:'Silver',SILVERM:'Silver mini'}[k]||k}
-function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(!box)return;var D=(typeof SMPOPT!=='undefined'&&SMPOPT.d)||{},meta=D.meta||{};
-  var keys=(window.SMPdepthOptKeys||[]).filter(function(k){return meta[k]&&(meta[k].strikes||[]).length});
-  if(!keys.length){box.innerHTML='<div class="mut" style="font-size:12px">Waiting for the scan to list strikes (during market hours).</div>';SMPdepthSet(null,'');return}
-  var O=window.SMPdepthOpt,k=keys.indexOf(O.k)>=0?O.k:keys[0],m=meta[k]||{};
+var SMPdOff='padding:4px 9px;border-radius:7px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);cursor:pointer;font-size:12px',SMPdOn='padding:4px 9px;border-radius:7px;border:1px solid #1a56db;background:#1a56db;color:#fff;cursor:pointer;font-size:12px';
+function SMPdepthPicker(O,fn,keys,meta,D){var k=keys.indexOf(O.k)>=0?O.k:keys[0],m=meta[k]||{};
   var symo=D.sym||{},sset={};for(var kk in symo){var pp=kk.split('|');if(pp[0]===k&&(pp[1]==='CE'||pp[1]==='PE'))sset[+pp[2]]=1}
   var strikes=Object.keys(sset).map(Number);strikes=strikes.length?strikes.sort(function(a,b){return a-b}):(m.strikes||[]).slice().sort(function(a,b){return a-b});
   var t=O.t==='PE'?'PE':'CE',s=(O.s&&strikes.indexOf(+O.s)>=0)?+O.s:(strikes.indexOf(m.atm)>=0?m.atm:strikes[Math.floor(strikes.length/2)]);
-  var off='padding:4px 9px;border-radius:7px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);cursor:pointer;font-size:12px',on='padding:4px 9px;border-radius:7px;border:1px solid #1a56db;background:#1a56db;color:#fff;cursor:pointer;font-size:12px';
-  var seg=function(f,v,lbl,act){return '<button style="'+(act?on:off)+'" onclick="SMPdepthOptPick(\''+f+'\',\''+v+'\')">'+lbl+'</button>'};
+  var seg=function(f,v,lbl,act){return '<button type="button" style="'+(act?SMPdOn:SMPdOff)+'" onclick="'+fn+'(\''+f+'\',\''+v+'\')">'+lbl+'</button>'};
   var idx=keys.length>1?keys.map(function(x){return seg('k',x,SMPdepthNm(x),x===k)}).join(' '):'<b>'+SMPdepthNm(k)+'</b>';
   var typ=seg('t','CE','Call',t==='CE')+' '+seg('t','PE','Put',t==='PE');
-  var str='<select onchange="SMPdepthOptPick(\'s\',this.value)" style="'+off+'">'+strikes.map(function(x){return '<option value="'+x+'" '+(x===s?'selected':'')+'>'+x+(x===m.atm?' \u00b7 ATM':'')+'</option>'}).join('')+'</select>';
-  var IX=(window.SMPdepthIndex||{})[k]||{},brk='';
-  if(IX.spot!=null&&IX.orh!=null&&IX.orl!=null){
-    var pos=IX.spot>IX.orh?'above opening-range high '+Math.round(IX.orh)+' \u2014 <b style="color:#0a7a3d">breakout up</b>':IX.spot<IX.orl?'below opening-range low '+Math.round(IX.orl)+' \u2014 <b style="color:#c0392b">breakdown</b>':'inside opening range '+Math.round(IX.orl)+'\u2013'+Math.round(IX.orh)+' \u2014 no break yet';
-    var vw=IX.vwap!=null?(IX.spot>=IX.vwap?', above VWAP':', below VWAP'):'';
-    brk='<div style="font-size:12px;margin:2px 0 4px"><b>'+SMPdepthNm(k)+' '+Math.round(IX.spot)+'</b>: '+pos+vw+'</div>';
+  var str='<select onchange="'+fn+'(\'s\',this.value)" style="'+SMPdOff+'">'+strikes.map(function(x){return '<option value="'+x+'" '+(x===s?'selected':'')+'>'+x+(x===m.atm?' \u00b7 ATM':'')+'</option>'}).join('')+'</select>';
+  return {html:'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>',sym:(D.sym||{})[k+'|'+t+'|'+s]||null,label:SMPdepthNm(k)+' '+(t==='CE'?'Call':'Put')+' '+s,k:k};
+}
+function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(!box)return;var D=(typeof SMPOPT!=='undefined'&&SMPOPT.d)||{},meta=D.meta||{},box2=document.getElementById('smpdepth-optsel2');
+  var keys=(window.SMPdepthOptKeys||[]).filter(function(k){return meta[k]&&(meta[k].strikes||[]).length});
+  if(!keys.length){box.innerHTML='<div class="mut" style="font-size:12px">Waiting for the scan to list strikes (during market hours).</div>';SMPdepthSet(null,'');if(box2)box2.innerHTML='';SMPdepth2Set(null,'');return}
+  var A=SMPdepthPicker(window.SMPdepthOpt,'SMPdepthOptPick',keys,meta,D),IX=(window.SMPdepthIndex||{})[A.k]||{},brk='';
+  if(IX.spot!=null&&IX.orh!=null&&IX.orl!=null){var pos=IX.spot>IX.orh?'above opening-range high '+Math.round(IX.orh)+' \u2014 <b style="color:#0a7a3d">breakout up</b>':IX.spot<IX.orl?'below opening-range low '+Math.round(IX.orl)+' \u2014 <b style="color:#c0392b">breakdown</b>':'inside opening range '+Math.round(IX.orl)+'\u2013'+Math.round(IX.orh)+' \u2014 no break yet';var vw=IX.vwap!=null?(IX.spot>=IX.vwap?', above VWAP':', below VWAP'):'';brk='<div style="font-size:12px;margin:2px 0 4px"><b>'+SMPdepthNm(A.k)+' '+Math.round(IX.spot)+'</b>: '+pos+vw+'</div>'}
+  if(IX.spot!=null&&IX.ph!=null&&IX.pl!=null){var pc=IX.spot>IX.ph?'now above its high \u2014 <b style="color:#0a7a3d">buyers pushing</b>':IX.spot<IX.pl?'now below its low \u2014 <b style="color:#c0392b">sellers pushing</b>':'still inside \u2014 no push yet';brk+='<div class="mut" style="font-size:12px;margin:0 0 4px">Last 3-min candle '+Math.round(IX.pl)+'\u2013'+Math.round(IX.ph)+': '+pc+'</div>'}
+  box.innerHTML=brk+A.html;SMPdepthSet(A.sym,A.label);
+  if(box2){
+    if(!window.SMPdepthOpt.cmp){box2.innerHTML='<button type="button" style="'+SMPdOff+';margin-top:2px" onclick="SMPdepthCmp(1)">+ Compare another book</button>';SMPdepth2Set(null,'')}
+    else{var B=SMPdepthPicker(window.SMPdepthOptB,'SMPdepthOptPickB',keys,meta,D);
+      box2.innerHTML='<div style="border-top:1px dashed var(--bd);margin-top:10px;padding-top:6px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Compare with</b><button type="button" style="'+SMPdOff+'" onclick="SMPdepthCmp(0)">\u2715 close</button></div>'+B.html;SMPdepth2Set(B.sym,B.label)}
   }
-  if(IX.spot!=null&&IX.ph!=null&&IX.pl!=null){
-    var pc=IX.spot>IX.ph?'now above its high \u2014 <b style="color:#0a7a3d">buyers pushing</b>':IX.spot<IX.pl?'now below its low \u2014 <b style="color:#c0392b">sellers pushing</b>':'still inside \u2014 no push yet';
-    brk+='<div class="mut" style="font-size:12px;margin:0 0 4px">Last 3-min candle '+Math.round(IX.pl)+'\u2013'+Math.round(IX.ph)+': '+pc+'</div>';
-  }
-  box.innerHTML=brk+'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>';
-  var key=k+'|'+t+'|'+s,sym=(D.sym||{})[key],lbl=SMPdepthNm(k)+' '+(t==='CE'?'Call':'Put')+' '+s;
-  if(sym){SMPdepthSet(sym,lbl)}else{SMPdepthState.sym=null;SMPdepthState.last=null;var b=document.getElementById('smpdepth-body');if(b)b.innerHTML='<div class="mut" style="font-size:12px">'+lbl+' \u2014 waiting for the scan to publish this strike\u2019s symbol.</div>'}
 }
 window.SMPdepthOptCard=function(elId,keys){var el=document.getElementById(elId);if(!el||!window.SMPdepthBox)return;window.SMPdepthOptKeys=keys;
-  if(!document.getElementById('smpdepth-body'))el.innerHTML='<h2 style="margin:0 0 6px">Live market depth</h2>'+SMPdepthBox().replace('<div id="smpdepth-body"></div>','<div id="smpdepth-optsel"></div><div id="smpdepth-body"></div>');
+  if(!document.getElementById('smpdepth-body'))el.innerHTML='<h2 style="margin:0 0 6px">Live market depth</h2>'+SMPdepthBox().replace('<div id="smpdepth-body"></div>','<div id="smpdepth-optsel"></div><div id="smpdepth-body"></div><div id="smpdepth-optsel2"></div><div id="smpdepth-body2"></div>');
   SMPdepthOptSel()
 };
 window.SMPlvTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length,last=live?n-1:n;if(!L||!L.SMP||n<2)return T;
