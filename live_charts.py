@@ -525,6 +525,7 @@ def option_charts(path, app_id, token, now, items):
         out["meta"], out["c"] = old.get("meta") or {}, old.get("c") or {}
         out["sw"], out["lv"] = old.get("sw") or {}, old.get("lv") or {}
         out["c5"], out["c5at"] = old.get("c5") or {}, old.get("c5at") or {}
+        out["sym"] = old.get("sym") or {}      # Fyers symbol for each strike key (for the live-depth panel)
         if str(old.get("asof", ""))[:10] == now.strftime("%Y-%m-%d"):
             out["smpal"] = old.get("smpal") or {}
             out["lkhal"] = old.get("lkhal") or {}
@@ -564,6 +565,12 @@ def option_charts(path, app_id, token, now, items):
                 for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
                     del out["c"][k0]
                 out["c"].update(newc)
+                out.setdefault("sym", {})
+                for k0 in [k0 for k0 in out["sym"] if k0.startswith(key + "|")]:
+                    del out["sym"][k0]
+                for kk in newc:
+                    _p, _t, _k = kk.split("|")
+                    out["sym"][kk] = sym[(_t, int(_k))]
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": round(float(spot), 2), "expiry": exps[0] if exps else None,
                                     "day": (next(iter(newc.values())).get("d") if nse_fill else None) or now.strftime("%Y-%m-%d")}
                 ref = now
@@ -603,6 +610,12 @@ def option_charts(path, app_id, token, now, items):
                 for k0 in [k0 for k0 in out["c"] if k0.startswith(key + "|")]:
                     del out["c"][k0]
                 out["c"].update(newc)
+                out.setdefault("sym", {})
+                for k0 in [k0 for k0 in out["sym"] if k0.startswith(key + "|")]:
+                    del out["sym"][k0]
+                for kk in newc:
+                    _p, _t, _k = kk.split("|")
+                    out["sym"][kk] = f"{pre}{_k}{_t}"
                 out["meta"][key] = {"atm": atm, "strikes": sorted(set(got)), "spot": ref, "expiry": o.get("expiry"), "day": now.strftime("%Y-%m-%d")}
                 if o.get("fut"):
                     swing_levels(out, key, o["fut"], [(f"{key}|{t}|{k}", f"{pre}{k}{t}") for t, k in pairs], hdr, now, "MCX")

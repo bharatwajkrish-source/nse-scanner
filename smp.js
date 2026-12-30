@@ -320,6 +320,30 @@ window.SMPdepthPoll=function(){var S=SMPdepthState,url=SMPdepthURL();if(!url||!S
 window.SMPdepthSet=function(sym,label){var S=SMPdepthState;if(sym!==S.sym){S.sym=sym||null;S.label=label||sym||'';S.last=null}SMPdepthRender();if(SMPdepthURL()&&S.sym)SMPdepthPoll()};
 document.addEventListener('input',function(e){if(e.target&&e.target.id==='smpdepth-url'){SMPdepthURL(e.target.value);SMPdepthState.last=null;SMPdepthRender();SMPdepthPoll()}});
 if(!window.SMPdepthTimer){window.SMPdepthTimer=setInterval(function(){if(!document.hidden)SMPdepthPoll()},3000)}
+
+/* Options live-depth card: Call/Put + strike picker, reads the scan's symbol map (SMPOPT.d.sym). */
+window.SMPdepthOpt={k:null,t:null,s:null};try{window.SMPdepthOpt=Object.assign(window.SMPdepthOpt,JSON.parse(localStorage.getItem('smp-depth-opt')||'{}'))}catch(e){}
+window.SMPdepthOptKeys=[];
+window.SMPdepthOptPick=function(f,v){var O=window.SMPdepthOpt;O[f]=v;if(f==='k')O.s=null;try{localStorage.setItem('smp-depth-opt',JSON.stringify(O))}catch(e){}SMPdepthOptSel()};
+function SMPdepthNm(k){return {NIFTY:'Nifty',SENSEX:'Sensex',GOLD:'Gold',GOLDM:'Gold mini',SILVER:'Silver',SILVERM:'Silver mini'}[k]||k}
+function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(!box)return;var D=(typeof SMPOPT!=='undefined'&&SMPOPT.d)||{},meta=D.meta||{};
+  var keys=(window.SMPdepthOptKeys||[]).filter(function(k){return meta[k]&&(meta[k].strikes||[]).length});
+  if(!keys.length){box.innerHTML='<div class="mut" style="font-size:12px">Waiting for the scan to list strikes (during market hours).</div>';SMPdepthSet(null,'');return}
+  var O=window.SMPdepthOpt,k=keys.indexOf(O.k)>=0?O.k:keys[0],m=meta[k]||{},strikes=(m.strikes||[]).slice().sort(function(a,b){return a-b});
+  var t=O.t==='PE'?'PE':'CE',s=(O.s&&strikes.indexOf(+O.s)>=0)?+O.s:(strikes.indexOf(m.atm)>=0?m.atm:strikes[Math.floor(strikes.length/2)]);
+  var off='padding:4px 9px;border-radius:7px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);cursor:pointer;font-size:12px',on='padding:4px 9px;border-radius:7px;border:1px solid #1a56db;background:#1a56db;color:#fff;cursor:pointer;font-size:12px';
+  var seg=function(f,v,lbl,act){return '<button style="'+(act?on:off)+'" onclick="SMPdepthOptPick(\''+f+'\',\''+v+'\')">'+lbl+'</button>'};
+  var idx=keys.length>1?keys.map(function(x){return seg('k',x,SMPdepthNm(x),x===k)}).join(' '):'<b>'+SMPdepthNm(k)+'</b>';
+  var typ=seg('t','CE','Call',t==='CE')+' '+seg('t','PE','Put',t==='PE');
+  var str='<select onchange="SMPdepthOptPick(\'s\',this.value)" style="'+off+'">'+strikes.map(function(x){return '<option value="'+x+'" '+(x===s?'selected':'')+'>'+x+(x===m.atm?' \u00b7 ATM':'')+'</option>'}).join('')+'</select>';
+  box.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0">'+idx+' <span style="flex-basis:8px"></span>'+typ+' '+str+'</div>';
+  var key=k+'|'+t+'|'+s,sym=(D.sym||{})[key],lbl=SMPdepthNm(k)+' '+(t==='CE'?'Call':'Put')+' '+s;
+  if(sym){SMPdepthSet(sym,lbl)}else{SMPdepthState.sym=null;SMPdepthState.last=null;var b=document.getElementById('smpdepth-body');if(b)b.innerHTML='<div class="mut" style="font-size:12px">'+lbl+' \u2014 waiting for the scan to publish this strike\u2019s symbol.</div>'}
+}
+window.SMPdepthOptCard=function(elId,keys){var el=document.getElementById(elId);if(!el||!window.SMPdepthBox)return;window.SMPdepthOptKeys=keys;
+  if(!document.getElementById('smpdepth-body'))el.innerHTML='<h2 style="margin:0 0 6px">Live market depth</h2>'+SMPdepthBox().replace('<div id="smpdepth-body"></div>','<div id="smpdepth-optsel"></div><div id="smpdepth-body"></div>');
+  SMPdepthOptSel()
+};
 window.SMPlvTrades=function(c,L,live,S){var T=[],cur=null,n=c.t.length,last=live?n-1:n;if(!L||!L.SMP||n<2)return T;
   var kinds=[['SMP','SMP breakout','LSL',['T1','T2','T3','T4','T5']],['LSL','Long SL entry','SSL',['SMP','T1','T2','T3','T4']],['SSL','Short SL entry','DSMP',['LSL','SMP','T1','T2','T3']]];
   for(var i=1;i<n;i++){var t=c.t[i],h=c.h[i],l=c.l[i],cl=c.c[i];if(h==null||l==null||cl==null)continue;
