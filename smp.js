@@ -303,12 +303,19 @@ function SMPqy(n){return (n==null)?'':Number(n).toLocaleString('en-IN')}
 window.SMPdepthURL=function(v){try{if(v!==undefined)localStorage.setItem('smp-depth-url',(v||'').trim());return (localStorage.getItem('smp-depth-url')||'').trim().replace(/\/+$/,'')}catch(e){return ''}};
 window.SMPdepthState={sym:null,label:'',last:null};
 window.SMPdepthBox=function(){return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>Live depth</b><input id="smpdepth-url" placeholder="paste your depth Worker URL" value="'+SMPdepthURL()+'" style="flex:1;min-width:200px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd)"><span class="mut" style="font-size:11px">live \u00b7 updates ~3s</span><button type="button" class="smp-share" style="margin-left:auto" onclick="SMPdepthShare(this)">\ud83d\udcf7 Share image</button></div><div id="smpdepth-body"></div>'};
-window.SMPdepthShareLines=function(){var S=SMPdepthState,d=S.last;if(!d||d.s!=='ok')return [];var bk=d.book||{},tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
+function SMPdepthLinesFor(S){var d=S&&S.last;if(!d||d.s!=='ok')return [];var bk=d.book||{},tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
   var an=bp>=60?'buyers dominate the book \u2014 upward pressure':bp>=54?'buyers leaning ahead \u2014 mild upward pressure':bp>=47?'balanced \u2014 no clear pressure':bp>=41?'sellers leaning ahead \u2014 mild downward pressure':'sellers dominate the book \u2014 downward pressure';
-  return [{t:(S.label||S.sym||'')+(bk.ltp!=null?'   \u00b7   LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?'   ('+(bk.chp>=0?'+':'')+bk.chp+'%)':''),b:true,c:(bk.chp>=0?'#0a7a3d':'#c0392b')},
+  var L=[{t:(S.label||S.sym||'')+(bk.ltp!=null?'   \u00b7   LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?'   ('+(bk.chp>=0?'+':'')+bk.chp+'%)':''),b:true,c:(bk.chp>=0?'#0a7a3d':'#c0392b')},
     {t:'Buyers '+SMPqy(tb)+' ('+bp+'%)    vs    Sellers '+SMPqy(ts)+' ('+(100-bp)+'%)',b:false},
-    {t:'Analysis: '+an,b:true}]};
-window.SMPdepthShare=function(btn){var tb=document.querySelector('#smpdepth-body table');if(!tb||!window.smpTableImage)return;var o=btn?btn.textContent:'';if(btn)btn.textContent='Making\u2026';
+    {t:'Analysis: '+an,b:true}];
+  var ltp=bk.ltp,hi=bk.h,lo=bk.l;
+  if(ltp!=null&&hi!=null&&lo!=null&&hi>lo){var pp2=Math.round((ltp-lo)/(hi-lo)*100),vrd=pp2>=67?'near today\u2019s high \u2014 pricey, avoid chasing':pp2<=33?(bp>=54?'low end + buyers \u2014 good buy zone':bp<=46?'low end but sellers in control \u2014 wait':'low end \u2014 cheap, demand unclear'):(bp>=54?'mid-range + buying demand \u2014 can take a chance':bp<=46?'mid-range, sellers ahead \u2014 wait':'mid-range \u2014 no clear demand, wait');
+    L.push({t:'Price check: '+pp2+'% of today\u2019s range ('+SMPf2(lo)+'\u2013'+SMPf2(hi)+') \u2014 '+vrd,b:true});}
+  L.push({t:'As at '+new Date(d.ts||Date.now()).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+' IST \u00b7 paper info, not advice',b:false,c:'#64748b'});
+  return L;}
+window.SMPdepthShareLines=function(){return SMPdepthLinesFor(SMPdepthState)};
+window.SMPdepth2ShareLines=function(){return SMPdepthLinesFor(window.SMPdepth2)};
+window.SMPdepthShare=function(btn,bodyId){var tb=document.querySelector('#'+(bodyId||'smpdepth-body')+' table');if(!tb||!window.smpTableImage)return;var o=btn?btn.textContent:'';if(btn)btn.textContent='Making\u2026';
   try{var cv=window.smpTableImage(tb);cv.toBlob(function(b){if(btn)btn.textContent=o;if(b&&window.SMPdeliver)SMPdeliver(b,'live-depth.png','Live depth')},'image/png')}catch(e){if(btn)btn.textContent=o}};
 window.SMPdepth2={sym:null,label:'',last:null};
 window.SMPdepthBook=function(S,shareAttr){var url=SMPdepthURL();
@@ -334,7 +341,7 @@ window.SMPdepthBook=function(S,shareAttr){var url=SMPdepthURL();
     '<div class="mut" style="font-size:10px;margin-top:3px">Price check uses today\u2019s premium range; paper info, not advice. More green = buyers, more red = sellers. live \u00b7 '+new Date(d.ts||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'})+'</div>'};
 window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body');
   if(el)el.innerHTML=SMPdepthBook(SMPdepthState,'data-share-title="'+((SMPdepthState.label||SMPdepthState.sym||'')+' \u00b7 live depth')+'" data-share-lines="SMPdepthShareLines"');
-  var el2=document.getElementById('smpdepth-body2');if(el2)el2.innerHTML=SMPdepth2.sym?SMPdepthBook(SMPdepth2,''):''};
+  var el2=document.getElementById('smpdepth-body2');if(el2)el2.innerHTML=SMPdepth2.sym?SMPdepthBook(SMPdepth2,'data-share-title="'+((SMPdepth2.label||SMPdepth2.sym||'')+' \u00b7 live depth')+'" data-share-lines="SMPdepth2ShareLines"'):''};
 window.SMPdepthPoll=function(){var url=SMPdepthURL();if(!url)return;[SMPdepthState,SMPdepth2].forEach(function(S){if(S&&S.sym)fetch(url+'/depth?symbol='+encodeURIComponent(S.sym)+'&t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){S.last=j;SMPdepthRender()}).catch(function(){})})};
 window.SMPdepthSet=function(sym,label){var S=SMPdepthState;if(sym!==S.sym){S.sym=sym||null;S.label=label||sym||'';S.last=null}SMPdepthRender();if(SMPdepthURL()&&S.sym)SMPdepthPoll()};
 window.SMPdepth2Set=function(sym,label){var S=SMPdepth2;if(sym!==S.sym){S.sym=sym||null;S.label=label||sym||'';S.last=null}SMPdepthRender();if(SMPdepthURL()&&S.sym)SMPdepthPoll()};
@@ -370,7 +377,7 @@ function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(
   if(box2){
     if(!window.SMPdepthOpt.cmp){box2.innerHTML='<button type="button" style="'+SMPdOff+';margin-top:2px" onclick="SMPdepthCmp(1)">+ Compare another book</button>';SMPdepth2Set(null,'')}
     else{var B=SMPdepthPicker(window.SMPdepthOptB,'SMPdepthOptPickB',keys,meta,D);
-      box2.innerHTML='<div style="border-top:1px dashed var(--bd);margin-top:10px;padding-top:6px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Compare with</b><button type="button" style="'+SMPdOff+'" onclick="SMPdepthCmp(0)">\u2715 close</button></div>'+B.html;SMPdepth2Set(B.sym,B.label)}
+      box2.innerHTML='<div style="border-top:1px dashed var(--bd);margin-top:10px;padding-top:6px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">Compare with</b><span style="display:flex;gap:6px"><button type="button" class="smp-share" onclick="SMPdepthShare(this,\'smpdepth-body2\')">\ud83d\udcf7 Share image</button><button type="button" style="'+SMPdOff+'" onclick="SMPdepthCmp(0)">\u2715 close</button></span></div>'+B.html;SMPdepth2Set(B.sym,B.label)}
   }
 }
 window.SMPdepthOptCard=function(elId,keys){var el=document.getElementById(elId);if(!el||!window.SMPdepthBox)return;window.SMPdepthOptKeys=keys;
