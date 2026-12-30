@@ -302,7 +302,14 @@ function SMPf2(n){return (n==null||isNaN(n))?'':Number(n).toLocaleString('en-IN'
 function SMPqy(n){return (n==null)?'':Number(n).toLocaleString('en-IN')}
 window.SMPdepthURL=function(v){try{if(v!==undefined)localStorage.setItem('smp-depth-url',(v||'').trim());return (localStorage.getItem('smp-depth-url')||'').trim().replace(/\/+$/,'')}catch(e){return ''}};
 window.SMPdepthState={sym:null,label:'',last:null};
-window.SMPdepthBox=function(){return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>Live depth</b><input id="smpdepth-url" placeholder="paste your depth Worker URL" value="'+SMPdepthURL()+'" style="flex:1;min-width:200px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd)"><span class="mut" style="font-size:11px">live \u00b7 updates ~3s</span></div><div id="smpdepth-body"></div>'};
+window.SMPdepthBox=function(){return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b>Live depth</b><input id="smpdepth-url" placeholder="paste your depth Worker URL" value="'+SMPdepthURL()+'" style="flex:1;min-width:200px;padding:4px 8px;border-radius:8px;border:1px solid var(--bd)"><span class="mut" style="font-size:11px">live \u00b7 updates ~3s</span><button type="button" class="smp-share" style="margin-left:auto" onclick="SMPdepthShare(this)">\ud83d\udcf7 Share image</button></div><div id="smpdepth-body"></div>'};
+window.SMPdepthShareLines=function(){var S=SMPdepthState,d=S.last;if(!d||d.s!=='ok')return [];var bk=d.book||{},tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
+  var an=bp>=60?'buyers dominate the book \u2014 upward pressure':bp>=54?'buyers leaning ahead \u2014 mild upward pressure':bp>=47?'balanced \u2014 no clear pressure':bp>=41?'sellers leaning ahead \u2014 mild downward pressure':'sellers dominate the book \u2014 downward pressure';
+  return [{t:(S.label||S.sym||'')+(bk.ltp!=null?'   \u00b7   LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?'   ('+(bk.chp>=0?'+':'')+bk.chp+'%)':''),b:true,c:(bk.chp>=0?'#0a7a3d':'#c0392b')},
+    {t:'Buyers '+SMPqy(tb)+' ('+bp+'%)    vs    Sellers '+SMPqy(ts)+' ('+(100-bp)+'%)',b:false},
+    {t:'Analysis: '+an,b:true}]};
+window.SMPdepthShare=function(btn){var tb=document.querySelector('#smpdepth-body table');if(!tb||!window.smpTableImage)return;var o=btn?btn.textContent:'';if(btn)btn.textContent='Making\u2026';
+  try{var cv=window.smpTableImage(tb);cv.toBlob(function(b){if(btn)btn.textContent=o;if(b&&window.SMPdeliver)SMPdeliver(b,'live-depth.png','Live depth')},'image/png')}catch(e){if(btn)btn.textContent=o}};
 window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body');if(!el)return;var S=SMPdepthState,url=SMPdepthURL();
   if(!url){el.innerHTML='<div class="mut" style="font-size:12px">Paste your depth Worker URL above to go live (one-time, see SETUP.md).</div>';return}
   if(!S.sym){el.innerHTML='<div class="mut" style="font-size:12px">Pick an instrument to see its live order book.</div>';return}
@@ -313,7 +320,7 @@ window.SMPdepthRender=function(){var el=document.getElementById('smpdepth-body')
   var tb=+bk.totbuy||0,ts=+bk.totsell||0,tot=tb+ts,bp=tot?Math.round(tb/tot*100):50;
   var an=bp>=60?'buyers dominate the book \u2014 upward pressure on this price.':bp>=54?'buyers leaning ahead \u2014 mild upward pressure.':bp>=47?'book is balanced \u2014 no clear pressure either way.':bp>=41?'sellers leaning ahead \u2014 mild downward pressure.':'sellers dominate the book \u2014 downward pressure on this price.';
   el.innerHTML='<div style="font-weight:700;margin-bottom:3px">'+(S.label||S.sym)+(bk.ltp!=null?' \u00b7 LTP '+SMPf2(bk.ltp):'')+(bk.chp!=null?' <span style="color:'+(bk.chp>=0?'#0a7a3d':'#c0392b')+'">'+(bk.chp>=0?'+':'')+bk.chp+'%</span>':'')+'</div>'+
-    '<table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:#888"><th style="text-align:right">Bid qty</th><th style="text-align:right">Bid</th><th></th><th style="text-align:left">Ask</th><th style="text-align:left">Ask qty</th></tr>'+rows+'</table>'+
+    '<table data-noshareimg="1" data-share-title="'+((S.label||S.sym||'')+' \u00b7 live depth')+'" data-share-lines="SMPdepthShareLines" style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:#888"><th style="text-align:right">Bid qty</th><th style="text-align:right">Bid</th><th></th><th style="text-align:left">Ask</th><th style="text-align:left">Ask qty</th></tr>'+rows+'</table>'+
     '<div style="margin-top:6px"><div style="display:flex;height:16px;border-radius:4px;overflow:hidden"><div style="width:'+bp+'%;background:#0a7a3d"></div><div style="width:'+(100-bp)+'%;background:#c0392b"></div></div><div class="mut" style="font-size:11px;display:flex;justify-content:space-between"><span>Buyers '+SMPqy(tb)+' ('+bp+'%)</span><span>Sellers '+SMPqy(ts)+' ('+(100-bp)+'%)</span></div></div>'+
     '<div style="font-size:11px;margin-top:5px"><b>Analysis:</b> '+an+' <span class="mut">(a live snapshot \u2014 confirm with the chart/signal, not alone)</span></div>'+
     '<div class="mut" style="font-size:10px;margin-top:3px">More green = buyers (demand) in control, more red = sellers (supply); watch which way the bar drifts for pressure.</div>'+
@@ -1002,7 +1009,7 @@ window.SMPdeliver=function(png,name,title){
   function scan(){
     css();
     [].forEach.call(document.querySelectorAll('table'),function(t){
-      if(t.closest('.smp-img'))return;
+      if(t.closest('.smp-img')||t.getAttribute('data-noshareimg'))return;
       var w=t.closest('.tw')||t,p=w.previousElementSibling,vis=t.offsetParent!==null&&t.rows.length>1;
       var has=p&&p.classList&&p.classList.contains('smp-img');
       if(vis&&!has){var d=document.createElement('div');d.className='smp-img';var b=document.createElement('button');b.type='button';b.textContent='📷 Share image';b.onclick=function(){share(t,b)};d.appendChild(b);
