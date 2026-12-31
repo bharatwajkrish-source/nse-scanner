@@ -1309,6 +1309,20 @@ def main():
             update_top5(a.top5, df, bars, signal_label)
         except Exception as e:
             print(f"WARNING: Top 5 paper trades not updated ({type(e).__name__}: {e})")
+        try:      # ₹50,000 intraday "best buy" fund: rides the Triggered-5 buys, depth-confirmed, with owner alerts
+            import json as _json, intraday50, notify
+            _t5 = _json.load(open(a.top5)) if os.path.exists(a.top5) else {}
+            _hdr = {"Authorization": f"{fy_id}:{fy_tok}"} if (fy_id and fy_tok) else None
+            _s50, _al50 = intraday50.update("intraday50.json", _t5, _hdr)
+            for _m in _al50:
+                try:
+                    notify.send(_m, owner_only=True)
+                except Exception:
+                    pass
+            if _al50:
+                print(f"Rs50k fund: {len(_al50)} alert(s); equity {_s50.get('equity')}")
+        except Exception as e:
+            print(f"WARNING: Rs50k fund not updated ({type(e).__name__}: {e})")
 
     if a.swing:
         try:
