@@ -3,9 +3,8 @@
 Rides the Triggered-5 best-buy stocks (top5.json, BUY side), confirmed by the live order book, and manages a
 fixed ₹50,000 of capital on top of them:
 
-  - Up to ~5 positions at once, ≈₹10,000 cap per stock, added one at a time as new best buys appear and cash allows.
-  - Quantity is risk-based (risk ≈₹500 per trade = ₹500 ÷ (entry − stop)) but never more than the ₹10k cap or the cash left,
-    whole shares only.
+  - Holds at most MAX_SLOTS stocks at once; the ₹50,000 is split equally across the slots (each new buy takes the remaining
+    cash ÷ the remaining free slots, whole shares only). So 3 slots ≈ ₹16,700 each; extra best buys wait for a free slot.
   - A stock is only bought if the live order book has buyers ≥ 55%% (depth confirm).
   - It rides each pick's own trailing stop and R-based targets. When a position hits its stop or a target (the source
     trade exits), the money returns to the pool and the next scan fills the freed slot with the next best buy.
@@ -24,8 +23,7 @@ except Exception:                                      # pragma: no cover
     IST = None
 
 BUDGET = 50000          # total capital
-PER_STOCK_CAP = 10000   # most rupees in a single stock (so ~5 can run at once)
-RISK_PER_TRADE = 500    # rupees risked per trade (≈1% of the fund); qty = this ÷ (entry − stop)
+MAX_SLOTS = 3           # hold at most this many stocks at once; the fund is split equally across them (≈₹16.7k each)
 MIN_BUYERS_PCT = 55     # depth confirm: the book's buyers must be at least this %
 OPEN_T, STOP_NEW_T = "09:30", "15:00"   # add new buys only inside this window (exits still handled all day)
 
@@ -107,7 +105,10 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
         held = {h["sym"] for h in st["pos"]}
         # best buys first by the source order (rank of trigger)
         for sym, t in trig.items():
-            if sym in held or st["cash"] < 1000:
+            free = MAX_SLOTS - len(st["pos"])
+            if free <= 0:
+                break                                   # cap reached — extra best buys wait for a free slot
+            if sym in held or st["cash"] < 500:
                 continue
             if t.get("exit") is not None or t.get("status") != "Active":
                 continue
@@ -118,9 +119,8 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
             bp = buyers_pct(sym, hdr)
             if bp is not None and bp < MIN_BUYERS_PCT:      # book disagrees → skip (unknown book is allowed through)
                 continue
-            qty_risk = int(RISK_PER_TRADE // (entry - stop))
-            qty_cap = int(min(PER_STOCK_CAP, st["cash"]) // entry)
-            qty = min(qty_risk, qty_cap)
+            per = st["cash"] / free                     # equal share of the remaining cash across the remaining free slots
+            qty = int(per // entry)
             if qty < 1:
                 continue
             inv = round(qty * entry, 2)
