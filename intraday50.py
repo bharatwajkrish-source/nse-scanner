@@ -125,8 +125,9 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
                 continue
             inv = round(qty * entry, 2)
             st["cash"] = round(st["cash"] - inv, 2)
+            why = "Triggered-5 best buy \u00b7 broke its opening range @ \u20b9%.2f" % entry + ((" \u00b7 book %s%% buyers" % bp) if bp is not None else "")
             st["pos"].append(dict(sym=sym, side="BUY", qty=qty, entry=round(entry, 2), stop=t.get("stop"),
-                                  t=t.get("t"), now=round(entry, 2), inv=inv, at=hm, buyers=bp))
+                                  t=t.get("t"), now=round(entry, 2), inv=inv, at=hm, buyers=bp, why=why))
             held.add(sym)
             alerts.append("\U0001F7E2 Bought %s \u00b7 %d sh @ \u20b9%.2f (\u20b9%.0f, book %s)  \u2014 \u20b950k fund" % (
                 sym, qty, entry, inv, ("%s%% buy" % bp if bp is not None else "n/a")))
