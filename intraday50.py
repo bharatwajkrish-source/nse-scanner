@@ -94,7 +94,7 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
             st["done"].append(dict(h, exit=round(px, 2), exit_at=src.get("exit_time", hm),
                                    status=src.get("status", "Closed"), pnl=pnl, kind=kind))
             icon = "\u2705" if kind == "target" else ("\u26d4" if kind == "stop" else "\U0001F514")
-            alerts.append("%s %s \u00b7 %s: %d sh @ \u20b9%.2f \u2192 \u20b9%.2f  (P&L \u20b9%+.0f)  \u2014 \u20b950k fund" % (
+            alerts.append("%s %s \u00b7 %s: %d sh @ \u20b9%.2f \u2192 \u20b9%.2f  (P&L \u20b9%+.0f)  \u2014 Smart Fund" % (
                 icon, h["sym"], src.get("status", "Closed"), h["qty"], h["entry"], px, pnl))
         else:
             still.append(h)
@@ -129,7 +129,7 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
             st["pos"].append(dict(sym=sym, side="BUY", qty=qty, entry=round(entry, 2), stop=t.get("stop"),
                                   t=t.get("t"), now=round(entry, 2), inv=inv, at=hm, buyers=bp, why=why))
             held.add(sym)
-            alerts.append("\U0001F7E2 Bought %s \u00b7 %d sh @ \u20b9%.2f (\u20b9%.0f, book %s)  \u2014 \u20b950k fund" % (
+            alerts.append("\U0001F7E2 Bought %s \u00b7 %d sh @ \u20b9%.2f (\u20b9%.0f, book %s)  \u2014 Smart Fund" % (
                 sym, qty, entry, inv, ("%s%% buy" % bp if bp is not None else "n/a")))
 
     # 3) totals
