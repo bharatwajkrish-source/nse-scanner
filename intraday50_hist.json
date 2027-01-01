@@ -1,0 +1,31 @@
+{
+ "days": [
+  {
+   "date": "2026-12-31",
+   "equity": 50612,
+   "booked": 612.0,
+   "day_pnl": 612.0,
+   "charges": 30.09,
+   "net": 581.91,
+   "closed": 3,
+   "wins": 3,
+   "losses": 0,
+   "open": 0,
+   "asof": "15:30"
+  },
+  {
+   "date": "2027-01-01",
+   "equity": 50904.4,
+   "booked": 904.4,
+   "day_pnl": 904.4,
+   "charges": 18.11,
+   "net": 886.29,
+   "closed": 1,
+   "wins": 1,
+   "losses": 0,
+   "open": 0,
+   "asof": "18:15"
+  }
+ ],
+ "updated": "18:15"
+}
