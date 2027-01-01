@@ -376,19 +376,19 @@ function SMPdepthBreak(k){var IX=(window.SMPdepthIndex||{})[k]||{},brk='';
    (CALL/PUT for index & MCX options, BUY/SELL for commodities). */
 window.SMPdirBanner=function(o){o=o||{};var f=function(v){return v==null||!isFinite(v)?'-':Math.round(v).toLocaleString('en-IN')};
   var spot=o.spot,orh=o.orh,orl=o.orl,vw=o.vwap,dh=o.dayHigh,dl=o.dayLow,up=o.up||'CALL',dn=o.dn||'PUT',nm=o.name||'';
-  if(spot==null||!isFinite(spot))return '<div style="padding:3px 0;font-size:13px;color:var(--mut)">'+nm+': no price yet</div>';
+  if(spot==null||!isFinite(spot))return '<tr style="border-top:1px solid var(--bd)"><td style="white-space:nowrap"><b>'+nm+'</b></td><td style="color:var(--mut)">no price yet</td></tr>';
   var vwTxt=(vw!=null&&isFinite(vw))?(spot>=vw?'above VWAP':'below VWAP'):'';
   var brokeUp=orh!=null&&spot>orh, brokeDn=orl!=null&&spot<orl;
   var failUp=orh!=null&&dh!=null&&dh>orh&&spot<=orh, failDn=orl!=null&&dl!=null&&dl<orl&&spot>=orl;
   var icon,col,verdict,detail;
   if(brokeUp){icon='\u25b2';col='#0a7a3d';verdict='Breaking up \u2014 favours '+up;detail='above opening-range high '+f(orh)+(vwTxt?', '+vwTxt:'');}
   else if(brokeDn){icon='\u25bc';col='#c0392b';verdict='Breaking down \u2014 favours '+dn;detail='below opening-range low '+f(orl)+(vwTxt?', '+vwTxt:'');}
-  else if(failUp){icon='\u26a0\ufe0f';col='#b45309';verdict='Failed break up \u2014 watch for reversal down';detail='poked '+f(dh)+' above the range then fell back inside'+(vwTxt?', now '+vwTxt:'');}
-  else if(failDn){icon='\u26a0\ufe0f';col='#b45309';verdict='Failed break down \u2014 watch for reversal up';detail='dipped '+f(dl)+' below the range then came back inside'+(vwTxt?', now '+vwTxt:'');}
-  else {icon='\u27a1\ufe0f';col='#6b7280';verdict='Inside opening range \u2014 no break yet';detail='range '+f(orl)+'\u2013'+f(orh)+(vwTxt?', '+vwTxt:'');}
-  return '<div style="display:flex;gap:7px;align-items:baseline;flex-wrap:wrap;padding:3px 0;font-size:13px;border-top:1px solid var(--bd)"><span>'+icon+'</span><b style="min-width:92px">'+nm+' '+f(spot)+'</b><span style="color:'+col+';font-weight:600">'+verdict+'</span> <span style="color:var(--mut)">\u00b7 '+detail+'</span></div>'};
+  else if(failUp){icon='\u26a0';col='#b45309';verdict='Failed break up \u2014 watch for reversal down';detail='poked '+f(dh)+' above the range then fell back inside'+(vwTxt?', now '+vwTxt:'');}
+  else if(failDn){icon='\u26a0';col='#b45309';verdict='Failed break down \u2014 watch for reversal up';detail='dipped '+f(dl)+' below the range then came back inside'+(vwTxt?', now '+vwTxt:'');}
+  else {icon='\u27a1';col='#6b7280';verdict='Inside opening range \u2014 no break yet';detail='range '+f(orl)+'\u2013'+f(orh)+(vwTxt?', '+vwTxt:'');}
+  return '<tr style="border-top:1px solid var(--bd)"><td style="white-space:nowrap;vertical-align:top;padding:4px 8px 4px 0"><b>'+icon+' '+nm+' '+f(spot)+'</b></td><td style="padding:4px 0"><span style="color:'+col+';font-weight:600">'+verdict+'</span><br><span style="color:var(--mut);font-size:12px">'+detail+'</span></td></tr>'};
 window.SMPdirStrip=function(list,note){list=(list||[]).filter(Boolean);if(!list.length)return '';
-  return '<div class="card" style="border-left:4px solid var(--up);padding:10px 12px;margin-bottom:10px"><div style="font-weight:700">Market direction \u2014 break or fail</div>'+list.map(function(o){return SMPdirBanner(o)}).join('')+'<div style="color:var(--mut);font-size:11px;margin-top:5px;border-top:1px solid var(--bd);padding-top:4px">'+(note||'Above the first-hour (opening) range = breakout in that direction; a poke past it that snaps back = failed break, which often reverses. VWAP confirms the side. Paper guide, not advice.')+'</div></div>'};
+  return '<div class="card" data-nodl style="border-left:4px solid var(--up);padding:10px 12px;margin-bottom:10px"><div style="font-weight:700;margin-bottom:4px">Market direction \u2014 break or fail</div><table data-share-title="Market direction \u2014 break or fail" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--mut);text-align:left;font-size:11px"><th style="padding-right:8px">Underlying</th><th>Direction</th></tr>'+list.map(function(o){return SMPdirBanner(o)}).join('')+'</table><div style="color:var(--mut);font-size:11px;margin-top:5px;border-top:1px solid var(--bd);padding-top:4px">'+(note||'Above the first-hour (opening) range = breakout in that direction; a poke past it that snaps back = failed break, which often reverses. VWAP confirms the side. Paper guide, not advice.')+'</div></div>'};
 function SMPdepthOptSel(){var box=document.getElementById('smpdepth-optsel');if(!box)return;var D=(typeof SMPOPT!=='undefined'&&SMPOPT.d)||{},meta=D.meta||{},box2=document.getElementById('smpdepth-optsel2');
   var keys=(window.SMPdepthOptKeys||[]).filter(function(k){return meta[k]&&(meta[k].strikes||[]).length});
   if(!keys.length){box.innerHTML='<div class="mut" style="font-size:12px">Waiting for the scan to list strikes (during market hours).</div>';SMPdepthSet(null,'');if(box2)box2.innerHTML='';SMPdepth2Set(null,'');return}
