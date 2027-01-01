@@ -27,7 +27,8 @@
       if(g.length){var a=g.reduce(function(s,x){return s+x.chg},0)/g.length;mood='Global markets: '+(a>0.3?'positive':a<-0.3?'negative':'mixed')+' ('+(a>=0?'+':'')+a.toFixed(2)+'% average)';var rg=function(n){var h=g.filter(function(x){return x.group===n});return h.length?h.reduce(function(s,x){return s+x.chg},0)/h.length:null},ps=[['US','US markets'],['Europe','European markets'],['Asia','Asian markets']].map(function(q){var v=rg(q[1]);return v==null?'':q[0]+' '+(v>=0?'+':'')+v.toFixed(2)+'%'}).filter(Boolean);if(ps.length)mood+=' ('+ps.join(', ')+')'}
       var gm=gget();
       if(!gift&&gm&&NC){gift={label:'GIFT Nifty',chg:(gm.v/NC-1)*100,price:gm.v,time:'typed '+gm.t,man:1};it=it.concat([Object.assign({group:'India'},gift)]);groups['India']=groups['India']||(order.push('India'),[]);groups['India'].push(gift)}
-      if(gift)mood+=(mood?' · ':'')+'GIFT Nifty '+(gift.chg>=0?'suggests a gap up':'suggests a gap down')+' ('+(gift.chg>=0?'+':'')+gift.chg.toFixed(2)+'% vs previous close)'}
+      if(gift)mood+=(mood?' · ':'')+'GIFT Nifty '+(gift.chg>=0?'suggests a gap up':'suggests a gap down')+' ('+(gift.chg>=0?'+':'')+gift.chg.toFixed(2)+'% vs previous close)';
+      window.SMPgiftGap=gift?{chg:gift.chg,price:gift.price}:null;try{if(window.SMPdirRefresh)SMPdirRefresh()}catch(e){}}
     var h='<b>Morning view</b> <span class="mut">· overnight cues, updated '+(j.now_ist||'')+'</span>'+(mood?'<div style="margin:4px 0;font-weight:600;font-size:13px">'+mood+'</div>':'');
     // compact layout: one row per group (group name, then small chips); a green dot = live, grey = market closed (hover/tap shows the time)
     h+='<div style="margin-top:4px">';
