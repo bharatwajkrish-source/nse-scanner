@@ -3,8 +3,8 @@
 Rides the Triggered-5 best-buy stocks (top5.json, BUY side), confirmed by the live order book, and manages a
 fixed ₹50,000 of capital on top of them:
 
-  - Holds at most MAX_SLOTS stocks at once; the ₹50,000 is split equally across the slots (each new buy takes the remaining
-    cash ÷ the remaining free slots, whole shares only). So 3 slots ≈ ₹16,700 each; extra best buys wait for a free slot.
+  - Holds at most 3 stocks at once, weighted by entry order: the 1st best buy gets 60%% of the fund (₹30,000), the 2nd 25%%
+    (₹12,500), the 3rd 15%% (₹7,500), whole shares only (each allocation is capped by the cash on hand). Extra best buys wait.
   - A stock is only bought if the live order book has buyers ≥ 55%% (depth confirm).
   - It rides each pick's own trailing stop and R-based targets. When a position hits its stop or a target (the source
     trade exits), the money returns to the pool and the next scan fills the freed slot with the next best buy.
@@ -23,7 +23,8 @@ except Exception:                                      # pragma: no cover
     IST = None
 
 BUDGET = 50000          # total capital
-MAX_SLOTS = 3           # hold at most this many stocks at once; the fund is split equally across them (≈₹16.7k each)
+SLOT_WEIGHTS = [0.60, 0.25, 0.15]   # allocation by entry order: 1st best buy 60% (₹30k), 2nd 25% (₹12.5k), 3rd 15% (₹7.5k)
+MAX_SLOTS = len(SLOT_WEIGHTS)       # number of weighted slots
 MIN_BUYERS_PCT = 55     # depth confirm: the book's buyers must be at least this %
 OPEN_T, STOP_NEW_T = "09:30", "15:00"   # add new buys only inside this window (exits still handled all day)
 
@@ -74,6 +75,16 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
         except Exception:
             pass
     st["budget"], st["asof"] = budget, hm
+    # assign a slot index (weight rank) to any position that predates weighted slots
+    used_slots = {h.get("slot") for h in st.get("pos", []) if h.get("slot") is not None}
+    nxt = 0
+    for h in st.get("pos", []):
+        if h.get("slot") is None:
+            while nxt in used_slots:
+                nxt += 1
+            h["slot"] = nxt
+            used_slots.add(nxt)
+            nxt += 1
     alerts = []
     trig = {t["symbol"]: t for t in _trig_buys(top5, today)}
 
@@ -105,9 +116,10 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
         held = {h["sym"] for h in st["pos"]}
         # best buys first by the source order (rank of trigger)
         for sym, t in trig.items():
-            free = MAX_SLOTS - len(st["pos"])
-            if free <= 0:
-                break                                   # cap reached — extra best buys wait for a free slot
+            taken = {h.get("slot") for h in st["pos"]}
+            slot = next((i for i in range(MAX_SLOTS) if i not in taken), None)
+            if slot is None:
+                break                                   # all weighted slots full — extra best buys wait for a free slot
             if sym in held or st["cash"] < 500:
                 continue
             if t.get("exit") is not None or t.get("status") != "Active":
@@ -119,18 +131,19 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
             bp = buyers_pct(sym, hdr)
             if bp is not None and bp < MIN_BUYERS_PCT:      # book disagrees → skip (unknown book is allowed through)
                 continue
-            per = st["cash"] / free                     # equal share of the remaining cash across the remaining free slots
-            qty = int(per // entry)
+            wpct = int(round(SLOT_WEIGHTS[slot] * 100))
+            alloc = min(SLOT_WEIGHTS[slot] * st["budget"], st["cash"])   # weighted share of the fund, capped by cash on hand
+            qty = int(alloc // entry)
             if qty < 1:
                 continue
             inv = round(qty * entry, 2)
             st["cash"] = round(st["cash"] - inv, 2)
-            why = "Triggered-5 best buy \u00b7 broke its opening range @ \u20b9%.2f" % entry + ((" \u00b7 book %s%% buyers" % bp) if bp is not None else "")
+            why = "Triggered-5 best buy \u00b7 broke its opening range @ \u20b9%.2f \u00b7 %d%% slot" % (entry, wpct) + ((" \u00b7 book %s%% buyers" % bp) if bp is not None else "")
             st["pos"].append(dict(sym=sym, side="BUY", qty=qty, entry=round(entry, 2), stop=t.get("stop"),
-                                  t=t.get("t"), now=round(entry, 2), inv=inv, at=hm, buyers=bp, why=why))
+                                  t=t.get("t"), now=round(entry, 2), inv=inv, at=hm, buyers=bp, slot=slot, weight=wpct, why=why))
             held.add(sym)
-            alerts.append("\U0001F7E2 Bought %s \u00b7 %d sh @ \u20b9%.2f (\u20b9%.0f, book %s)  \u2014 Smart Fund" % (
-                sym, qty, entry, inv, ("%s%% buy" % bp if bp is not None else "n/a")))
+            alerts.append("\U0001F7E2 Bought %s \u00b7 %d sh @ \u20b9%.2f (\u20b9%.0f, %d%% slot, book %s)  \u2014 Smart Fund" % (
+                sym, qty, entry, inv, wpct, ("%s%% buy" % bp if bp is not None else "n/a")))
 
     # 3) totals
     st["invested"] = round(sum(h["inv"] for h in st["pos"]), 2)
