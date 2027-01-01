@@ -1314,6 +1314,10 @@ def main():
             _t5 = _json.load(open(a.top5)) if os.path.exists(a.top5) else {}
             _hdr = {"Authorization": f"{fy_id}:{fy_tok}"} if (fy_id and fy_tok) else None
             _s50, _al50 = intraday50.update("intraday50.json", _t5, _hdr)
+            try:
+                intraday50.update_history("intraday50_hist.json", _s50)   # rolling 30-day record for the Excel download
+            except Exception as _he:
+                print(f"NOTE: Smart Fund history not updated ({_he})")
             for _m in _al50:
                 try:
                     notify.send(_m, owner_only=True)

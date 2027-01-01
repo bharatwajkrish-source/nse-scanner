@@ -154,3 +154,53 @@ def update(path, top5, hdr, now=None, budget=BUDGET):
     if path:
         json.dump(st, open(path, "w"), separators=(",", ":"))
     return st, alerts
+
+
+def _costs(buyval, sellval):
+    """Tentative intraday discount-broker charges on a buy/sell turnover (same formula as the page)."""
+    br = 0.0
+    if buyval > 0:
+        br += min(0.0003 * buyval, 20)
+    if sellval > 0:
+        br += min(0.0003 * sellval, 20)
+    stt = 0.00025 * sellval
+    turn = buyval + sellval
+    txn = 0.0000297 * turn
+    sebi = 0.000001 * turn
+    stamp = 0.00003 * buyval
+    gst = 0.18 * (br + txn + sebi)
+    return br + stt + txn + sebi + stamp + gst
+
+
+def day_charges(st):
+    c = 0.0
+    for d in st.get("done", []):
+        c += _costs((d.get("entry") or 0) * (d.get("qty") or 0), (d.get("exit") or 0) * (d.get("qty") or 0))
+    for h in st.get("pos", []):
+        c += _costs((h.get("entry") or 0) * (h.get("qty") or 0), 0)
+    return round(c, 2)
+
+
+def update_history(hist_path, st, keep=30):
+    """Append/refresh today's Smart Fund summary in a rolling record (keeps the last `keep` days)."""
+    hist = {"days": []}
+    if hist_path and os.path.exists(hist_path):
+        try:
+            hist = json.load(open(hist_path))
+        except Exception:
+            hist = {"days": []}
+    done = st.get("done", [])
+    chg = day_charges(st)
+    booked = round(st.get("realized", 0.0), 2)
+    rec = {"date": st.get("day"), "equity": st.get("equity"), "booked": booked,
+           "day_pnl": st.get("day_pnl"), "charges": chg, "net": round(booked - chg, 2),
+           "closed": len(done), "wins": sum(1 for d in done if (d.get("pnl") or 0) > 0),
+           "losses": sum(1 for d in done if (d.get("pnl") or 0) < 0),
+           "open": len(st.get("pos", [])), "asof": st.get("asof")}
+    days = [d for d in hist.get("days", []) if d.get("date") != rec["date"]]
+    days.append(rec)
+    days = sorted(days, key=lambda d: d.get("date") or "")[-keep:]
+    out = {"days": days, "updated": st.get("asof")}
+    if hist_path:
+        json.dump(out, open(hist_path, "w"), indent=1)
+    return out

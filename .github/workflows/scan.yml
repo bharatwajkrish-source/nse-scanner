@@ -40,7 +40,7 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
 
           # Results are saved to the "data" branch (one force-pushed commit), not to main: see .github/scripts/data.sh
-          FILES="results.json charts.json journal.json history.json base.json top5.json swing.json intraday50.json ohlc"
+          FILES="results.json charts.json journal.json history.json base.json top5.json swing.json intraday50.json intraday50_hist.json ohlc"
           . .github/scripts/data.sh
           run_once() {
             code_update

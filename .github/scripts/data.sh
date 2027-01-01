@@ -18,7 +18,7 @@
 DATA_BRANCH=data
 # Every data path. The first save (when the data branch does not exist yet) copies all of them from main,
 # so no page loses its data during the switch.
-DATA_FILES="results.json charts.json journal.json history.json base.json top5.json swing.json intraday50.json ohlc options.json commodities.json morning.json portfolio.json"
+DATA_FILES="results.json charts.json journal.json history.json base.json top5.json swing.json intraday50.json intraday50_hist.json ohlc options.json commodities.json morning.json portfolio.json"
 
 _data_fetch() {
   git fetch -q --depth=1 origin "+refs/heads/$DATA_BRANCH:refs/remotes/origin/$DATA_BRANCH" 2>/dev/null
