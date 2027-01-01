@@ -379,14 +379,22 @@ window.SMPdirBanner=function(o){o=o||{};var f=function(v){return v==null||!isFin
   if(spot==null||!isFinite(spot))return '<tr style="border-top:1px solid var(--bd)"><td style="white-space:nowrap"><b>'+nm+'</b></td><td style="color:var(--mut)">no price yet</td></tr>';
   if(o.forming)return '<tr style="border-top:1px solid var(--bd)"><td style="white-space:nowrap;vertical-align:top;padding:4px 8px 4px 0"><b>'+nm+' '+f(spot)+'</b></td><td style="padding:4px 0"><span style="color:#6b7280;font-weight:600">Opening range still forming</span><br><span style="color:var(--mut);font-size:12px">break read becomes reliable after '+(o.orEnd||'the opening range')+'</span></td></tr>';
   var vwTxt=(vw!=null&&isFinite(vw))?(spot>=vw?'above VWAP':'below VWAP'):'';
-  var brokeUp=orh!=null&&spot>orh, brokeDn=orl!=null&&spot<orl;
-  var failUp=orh!=null&&dh!=null&&dh>orh&&spot<=orh, failDn=orl!=null&&dl!=null&&dl<orl&&spot>=orl;
+  var buf=spot*0.0006;   // ~0.06% clearance so a 1-tick poke past the range is not called a break
+  var widePct=(orh!=null&&orl!=null&&orh>orl)?(orh-orl)/spot*100:null;
+  var wideThresh=o.wideThresh!=null?o.wideThresh:0.4;
+  var isWide=widePct!=null&&widePct>wideThresh;
+  var wideTag=isWide?' \u00b7 \u26a0 wide range '+widePct.toFixed(2)+'% (volatile open, less reliable)':'';
+  var clearUp=orh!=null&&spot>orh+buf, clearDn=orl!=null&&spot<orl-buf;
+  var failUp=orh!=null&&dh!=null&&dh>orh+buf&&spot<=orh, failDn=orl!=null&&dl!=null&&dl<orl-buf&&spot>=orl;
+  var testUp=orh!=null&&spot>orh&&!clearUp, testDn=orl!=null&&spot<orl&&!clearDn;
   var icon,col,verdict,detail;
-  if(brokeUp){icon='\u25b2';col='#0a7a3d';verdict='Breaking up \u2014 favours '+up;detail='above opening-range high '+f(orh)+(vwTxt?', '+vwTxt:'');}
-  else if(brokeDn){icon='\u25bc';col='#c0392b';verdict='Breaking down \u2014 favours '+dn;detail='below opening-range low '+f(orl)+(vwTxt?', '+vwTxt:'');}
-  else if(failUp){icon='\u26a0';col='#b45309';verdict='Failed break up \u2014 watch for reversal down';detail='poked '+f(dh)+' above the range then fell back inside'+(vwTxt?', now '+vwTxt:'');}
-  else if(failDn){icon='\u26a0';col='#b45309';verdict='Failed break down \u2014 watch for reversal up';detail='dipped '+f(dl)+' below the range then came back inside'+(vwTxt?', now '+vwTxt:'');}
-  else {icon='\u27a1';col='#6b7280';verdict='Inside opening range \u2014 no break yet';detail='range '+f(orl)+'\u2013'+f(orh)+(vwTxt?', '+vwTxt:'');}
+  if(clearUp){icon='\u25b2';col='#0a7a3d';verdict='Breaking up \u2014 favours '+up;detail='above opening-range high '+f(orh)+(vwTxt?', '+vwTxt:'')+wideTag;}
+  else if(clearDn){icon='\u25bc';col='#c0392b';verdict='Breaking down \u2014 favours '+dn;detail='below opening-range low '+f(orl)+(vwTxt?', '+vwTxt:'')+wideTag;}
+  else if(failUp){icon='\u26a0';col='#b45309';verdict='Failed break up \u2014 watch for reversal down';detail='poked '+f(dh)+' above the range then fell back inside'+(vwTxt?', now '+vwTxt:'')+wideTag;}
+  else if(failDn){icon='\u26a0';col='#b45309';verdict='Failed break down \u2014 watch for reversal up';detail='dipped '+f(dl)+' below the range then came back inside'+(vwTxt?', now '+vwTxt:'')+wideTag;}
+  else if(testUp){icon='\u25b3';col='#b45309';verdict='Testing the high \u2014 not a clean break yet';detail='just above '+f(orh)+' but inside the buffer'+(vwTxt?', '+vwTxt:'')+wideTag;}
+  else if(testDn){icon='\u25bd';col='#b45309';verdict='Testing the low \u2014 not a clean break yet';detail='just below '+f(orl)+' but inside the buffer'+(vwTxt?', '+vwTxt:'')+wideTag;}
+  else {icon='\u27a1';col='#6b7280';verdict='Inside opening range \u2014 no break yet';detail='range '+f(orl)+'\u2013'+f(orh)+(widePct!=null?' ('+widePct.toFixed(2)+'%)':'')+(vwTxt?', '+vwTxt:'')+wideTag;}
   return '<tr style="border-top:1px solid var(--bd)"><td style="white-space:nowrap;vertical-align:top;padding:4px 8px 4px 0"><b>'+icon+' '+nm+' '+f(spot)+'</b></td><td style="padding:4px 0"><span style="color:'+col+';font-weight:600">'+verdict+'</span><br><span style="color:var(--mut);font-size:12px">'+detail+'</span></td></tr>'};
 window.SMPdirStrip=function(list,note){list=(list||[]).filter(Boolean);if(!list.length)return '';
   return '<div class="card" data-nodl style="border-left:4px solid var(--up);padding:10px 12px;margin-bottom:10px"><div style="font-weight:700;margin-bottom:4px">Market direction \u2014 break or fail</div><table data-share-title="Market direction \u2014 break or fail" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--mut);text-align:left;font-size:11px"><th style="padding-right:8px">Underlying</th><th>Direction</th></tr>'+list.map(function(o){return SMPdirBanner(o)}).join('')+'</table><div style="color:var(--mut);font-size:11px;margin-top:5px;border-top:1px solid var(--bd);padding-top:4px">'+(note||'Above the opening range (first 15 minutes \u2014 options 9:15\u20139:30, MCX 9:00\u20139:15) = breakout that way; a poke past it that snaps back = failed break, which often reverses. VWAP confirms the side. Paper guide, not advice.')+'</div></div>'};
