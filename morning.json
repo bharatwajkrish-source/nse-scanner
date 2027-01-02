@@ -1,0 +1,402 @@
+{
+ "updated": "2027-01-02T23:59:45+05:30",
+ "now_ist": "02/01/2027, 23:59:45",
+ "items": [
+  {
+   "label": "GIFT Nifty",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 25334.5,
+   "prev": 25356.5,
+   "chg": -0.09,
+   "time": "01 Jan 15:39",
+   "symbol": "NSE website 25-Jan-2027"
+  },
+  {
+   "label": "Nifty 50",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 25275.5,
+   "prev": 25309.9,
+   "chg": -0.14,
+   "time": "02 Jan 23:59",
+   "symbol": "NSE website"
+  },
+  {
+   "label": "Bank Nifty",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 62838.0,
+   "prev": 62959.55,
+   "chg": -0.19,
+   "time": "02 Jan 23:59",
+   "symbol": "NSE website"
+  },
+  {
+   "label": "S&P 500",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 7266.93,
+   "prev": 7331.44,
+   "chg": -0.88,
+   "time": "01 Jan 02:25"
+  },
+  {
+   "label": "Nasdaq",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 24499.64,
+   "prev": 24729.82,
+   "chg": -0.93,
+   "time": "01 Jan 02:25"
+  },
+  {
+   "label": "Dow Jones",
+   "group": "US markets",
+   "use": [
+    "opt"
+   ],
+   "price": 49529.62,
+   "prev": 49962.51,
+   "chg": -0.87,
+   "time": "01 Jan 02:25"
+  },
+  {
+   "label": "FTSE 100 (UK)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 10954.15,
+   "prev": 10948.6,
+   "chg": 0.05,
+   "time": "31 Dec 17:55"
+  },
+  {
+   "label": "DAX (Germany)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 26585.06,
+   "prev": 26493.64,
+   "chg": 0.35,
+   "time": "30 Dec 21:55"
+  },
+  {
+   "label": "CAC 40 (France)",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 8377.92,
+   "prev": 8405.01,
+   "chg": -0.32,
+   "time": "31 Dec 21:55"
+  },
+  {
+   "label": "Euro Stoxx 50",
+   "group": "European markets",
+   "use": [
+    "opt"
+   ],
+   "price": 6308.33,
+   "prev": 6311.32,
+   "chg": -0.05,
+   "time": "30 Dec 21:55"
+  },
+  {
+   "label": "Nikkei (Japan)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 61009.98,
+   "prev": 60755.81,
+   "chg": 0.42,
+   "time": "30 Dec 11:55"
+  },
+  {
+   "label": "Hang Seng (HK)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 22713.64,
+   "prev": 22723.81,
+   "chg": -0.04,
+   "time": "31 Dec 09:30"
+  },
+  {
+   "label": "KOSPI (Korea)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 5165.32,
+   "prev": 5238.44,
+   "chg": -1.4,
+   "time": "30 Dec 11:25"
+  },
+  {
+   "label": "Taiwan",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 38842.78,
+   "prev": 39075.91,
+   "chg": -0.6,
+   "time": "31 Dec 10:55"
+  },
+  {
+   "label": "Shanghai (China)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 3611.04,
+   "prev": 3583.57,
+   "chg": 0.77,
+   "time": "31 Dec 12:25"
+  },
+  {
+   "label": "ASX 200 (Australia)",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 8994.5,
+   "prev": 9075.8,
+   "chg": -0.9,
+   "time": "31 Dec 08:45"
+  },
+  {
+   "label": "Singapore STI",
+   "group": "Asian markets",
+   "use": [
+    "opt"
+   ],
+   "price": 4840.94,
+   "prev": 4858.02,
+   "chg": -0.35,
+   "time": "31 Dec 09:25"
+  },
+  {
+   "label": "S&P 500 futures",
+   "group": "US futures (live)",
+   "use": [
+    "opt"
+   ],
+   "price": 7315.5,
+   "prev": 7391.5,
+   "chg": -1.03,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "Nasdaq futures",
+   "group": "US futures (live)",
+   "use": [
+    "opt"
+   ],
+   "price": 27493.25,
+   "prev": 27819.25,
+   "chg": -1.17,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "US 10-yr yield",
+   "group": "Risk gauges",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 5.2,
+   "prev": 5.056,
+   "chg": 2.85,
+   "time": "01 Jan 01:25",
+   "bp": 14.4
+  },
+  {
+   "label": "US VIX (fear)",
+   "group": "Risk gauges",
+   "use": [
+    "opt"
+   ],
+   "price": 17.68,
+   "prev": 16.82,
+   "chg": 5.11,
+   "time": "01 Jan 02:40"
+  },
+  {
+   "label": "Brent crude",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 90.33,
+   "prev": 87.03,
+   "chg": 3.79,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "WTI crude",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 80.87,
+   "prev": 76.36,
+   "chg": 5.91,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "Gold (COMEX)",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 3596.7,
+   "prev": 3533.6,
+   "chg": 1.79,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "Silver (COMEX)",
+   "group": "Commodities (international)",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 42.44,
+   "prev": 40.27,
+   "chg": 5.38,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "Natural gas",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 2.69,
+   "prev": 2.75,
+   "chg": -2.15,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "Copper",
+   "group": "Commodities (international)",
+   "use": [
+    "com"
+   ],
+   "price": 5.98,
+   "prev": 5.43,
+   "chg": 10.11,
+   "time": "31 Dec 05:30"
+  },
+  {
+   "label": "Dollar index",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 107.45,
+   "prev": 107.0,
+   "chg": 0.42,
+   "time": "01 Jan 04:30"
+  },
+  {
+   "label": "USD / INR",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 93.56,
+   "prev": 93.68,
+   "chg": -0.13,
+   "time": "01 Jan 15:30"
+  },
+  {
+   "label": "USD / JPY",
+   "group": "Currency",
+   "use": [
+    "opt",
+    "com"
+   ],
+   "price": 162.55,
+   "prev": 162.43,
+   "chg": 0.08,
+   "time": "02 Jan 03:25"
+  },
+  {
+   "label": "India VIX",
+   "group": "India",
+   "use": [
+    "opt"
+   ],
+   "price": 13.29,
+   "prev": 13.37,
+   "chg": -0.62,
+   "time": "01 Jan 15:25"
+  }
+ ],
+ "warnings": [
+  "Fyers said: {'message': 'Please provide valid token', 'code': -15, 's': 'error'} (token expired?)"
+ ],
+ "fii": {
+  "dii": -1215.61,
+  "date": "01-Jan-2027",
+  "fii": -683.65
+ },
+ "preopen": null,
+ "events": [],
+ "gift_last": {
+  "label": "GIFT Nifty",
+  "group": "India",
+  "use": [
+   "opt"
+  ],
+  "price": 25334.5,
+  "prev": 25356.5,
+  "chg": -0.09,
+  "time": "01 Jan 15:39",
+  "symbol": "NSE website 25-Jan-2027"
+ },
+ "prestate": {
+  "d": "2027-01-01"
+ },
+ "newsstate": {
+  "try": "2027-01-02T21:23:30+05:30",
+  "ev": [
+   [
+    "2026-12-31T00:30+05:30",
+    "\ud83c\uddfa\ud83c\uddf8 US: FOMC Meeting Minutes"
+   ]
+  ],
+  "ev_at": "2027-01-02T21:23:30+05:30",
+  "sent": [],
+  "list_d": "2027-01-01"
+ },
+ "worldstate": {
+  "d": "2027-01-02",
+  "S&P 500 futures-": 1,
+  "Gold (COMEX)+": 1,
+  "Silver (COMEX)+": 2,
+  "Brent crude+": 1
+ }
+}
